@@ -16,8 +16,9 @@
 //! ids and driver link; the display driver's module parameters (e.g. amdgpu's feature masks);
 //! `drm_info -j`; the compositor's output state (`wayland-info`, `kscreen-doctor -j`,
 //! `wlr-randr --json`, Mutter's `GetCurrentState`, `xrandr --current --verbose`, and this
-//! library's own compositor facts, `displaycaps-compositor.json`); and `vainfo` and
-//! `vulkaninfo --summary`. A tool that isn't installed is recorded as skipped.
+//! library's own compositor facts, `displaycaps-compositor.json`); and `vainfo -a`,
+//! `vulkaninfo --summary` and this library's own decode facts, `displaycaps-decode.json` (render
+//! nodes only: no device is created and nothing is decoded). A tool that isn't installed is recorded as skipped.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -227,7 +228,7 @@ const COMMANDS: &[(&str, &[&str])] = &[
         ],
     ),
     ("xrandr", &["xrandr", "--current", "--verbose"]),
-    ("vainfo", &["vainfo"]),
+    ("vainfo", &["vainfo", "-a"]),
     ("vulkaninfo", &["vulkaninfo", "--summary"]),
 ];
 
@@ -377,6 +378,28 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
         }
     } else {
         rec.skipped = Some("no display session".into());
+    }
+    commands.push(rec);
+
+    // This library's own decode reader (render nodes only), for fixtures to replay.
+    let name = displaycaps_backends::decode::CAPTURED;
+    let file = format!("{name}.json");
+    let mut rec = CapturedCommand {
+        name: name.to_string(),
+        argv: vec!["(in-process)".into()],
+        exit_code: None,
+        output_file: None,
+        skipped: None,
+    };
+    let mut text = serde_json::to_string_pretty(&displaycaps_backends::decode::live_facts())
+        .map_err(io::Error::other)?;
+    text.push('\n');
+    match fs::write(st.dir.join("commands").join(&file), st.redactor.text(&text)) {
+        Ok(()) => {
+            rec.exit_code = Some(0);
+            rec.output_file = Some(file);
+        }
+        Err(e) => rec.skipped = Some(format!("could not write {file}: {e}")),
     }
     commands.push(rec);
 

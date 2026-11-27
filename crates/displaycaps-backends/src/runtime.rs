@@ -139,9 +139,16 @@ impl ProbeOptions {
         self
     }
 
-    /// Opts in to the hardware decode check.
+    /// Opts in to the hardware decode check, with a deadline that allows for driver
+    /// initialisation (2 s unless set).
     pub fn with_decode_check(mut self) -> Self {
         self.decode_check = true;
+        if self.default_deadline.is_some()
+            && !self.deadlines.iter().any(|(b, _)| *b == Backend::Decode)
+        {
+            self.deadlines
+                .push((Backend::Decode, crate::decode::DEFAULT_DEADLINE));
+        }
         self
     }
 

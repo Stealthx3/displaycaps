@@ -10,11 +10,12 @@
 //!   compositor event sources arrive with their backends).
 //!
 //! The environment layer (os-release, kernel, sandbox, display session), the sysfs DRM layers
-//! (sink chain, host hardware, kernel driver) and read-only KMS are read here; the link,
-//! compositor and decode layers report `unknown` with reason `not_implemented` until their
-//! backends exist (phases 4 to 6). Nothing outside the probe scope is read or reported.
+//! (sink chain, host hardware, kernel driver), read-only KMS and the link inferred from it, the
+//! compositor and, when the application opts in, the decode layer are read here. Nothing outside
+//! the probe scope is read or reported.
 
 pub mod compositor;
+pub mod decode;
 pub(crate) mod drm;
 mod environment;
 pub mod manifest;
@@ -53,6 +54,11 @@ pub mod fuzzing {
     /// Compositor facts JSON, through the compositor layer for a few DRM-like endpoints.
     pub fn compositor(data: &[u8]) {
         crate::compositor::fuzz(data);
+    }
+
+    /// Decode facts JSON, through the decode layer for a DRM endpoint and a compositor one.
+    pub fn decode(data: &[u8]) {
+        crate::decode::fuzz(data);
     }
 
     /// An `HDR_OUTPUT_METADATA` blob.

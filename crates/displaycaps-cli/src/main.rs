@@ -21,11 +21,13 @@ USAGE:
   displaycaps version
   displaycaps --version
       Print the tool version and the snapshot schema version.
-  displaycaps probe [--endpoint ID]... [--layer NAME]... [--unbounded] [--repeat N] [--quiet]
+  displaycaps probe [--endpoint ID]... [--layer NAME]... [--decode] [--unbounded] [--repeat N]
+                    [--quiet]
       Probe the live system through the runtime (per-backend deadlines, 150 ms default) and
       print the last snapshot as JSON. --endpoint limits the scope to those endpoints; --layer
       limits it to those layers (sink_chain, host_hardware, kernel_driver, kms, link, compositor,
-      decode, environment); --unbounded waits for every backend; --repeat probes N times and
+      decode, environment); --decode opts in to the hardware decode check (VA-API and Vulkan
+      Video); --unbounded waits for every backend; --repeat probes N times and
       prints each probe's time to stderr; --quiet skips the JSON.
   displaycaps capture [--out DIR] [--label NAME]
       Save a redacted, passive capture of this system as a .tar.gz (default DIR: ./captures).
@@ -59,6 +61,10 @@ USAGE:
       Print what the session's compositor reports (Wayland registry and output protocols,
       Mutter's DisplayConfig, X11 RandR) as JSON, serials redacted. Read-only. Lab tooling for
       the compositor gate; captures save the same facts.
+  displaycaps decode-facts
+      Print what VA-API and Vulkan Video report for every GPU render node, and where the
+      process's drivers come from, as JSON. Read-only: no device is created and nothing is
+      decoded. Lab tooling for the decode gate; captures save the same facts.
   displaycaps sink <edid-file> [--keep-serial]
       Decode an EDID file into the sink record (JSON) with the bundled quirk data. The serial is
       redacted unless --keep-serial is given.
@@ -75,6 +81,11 @@ fn main() -> ExitCode {
             .map(|n| println!("{n} files re-redacted")),
         Some("kms-facts") => cmd_kms_facts(&args[1..]),
         Some("compositor-facts") if args.len() == 1 => cmd_compositor_facts(),
+        Some("decode-facts") if args.len() == 1 => {
+            serde_json::to_string_pretty(&displaycaps_backends::decode::live_facts())
+                .map_err(|e| e.to_string())
+                .map(|s| println!("{s}"))
+        }
         Some("watch") => cmd_watch(&args[1..]),
         Some("link") => cmd_link(&args[1..]),
         Some("replay") if args.len() == 2 => SystemRoot::fixture(&args[1])
@@ -146,6 +157,7 @@ fn cmd_probe(args: &[String]) -> Result<(), String> {
     let mut opts = ProbeOptions::default();
     let mut repeat = 1u32;
     let mut quiet = false;
+    let mut decode = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -169,11 +181,15 @@ fn cmd_probe(args: &[String]) -> Result<(), String> {
                     .ok_or("--repeat needs a positive number")?
             }
             "--quiet" => quiet = true,
+            "--decode" => decode = true,
             other => return Err(format!("unknown option {other}")),
         }
     }
     if !layers.is_empty() {
         scope.layers = Selection::Only(layers);
+    }
+    if decode {
+        opts = opts.with_decode_check();
     }
     let rt = Runtime::new(SystemRoot::Live).map_err(|e| e.to_string())?;
     let mut last = None;
