@@ -53,6 +53,7 @@ case "${1:-}" in
     seed_files drm_info -name drm_info.json
     seed_files compositor -name displaycaps-compositor.json
     seed_files decode -name displaycaps-decode.json
+    for p in tests/fixtures/decode/*.json; do mkdir -p "$F/corpus/decode"; cp "$p" "$F/corpus/decode/seed-$(basename "$p")"; done
     mkdir -p "$F/corpus/uevent" "$F/corpus/hdr_metadata" "$F/corpus/link"
     # A 4K120 CTA timing on HDMI with FRL 4×12 at both ends, RGB/4:2:0 at 8-12 bits.
     printf '\x00\x0f\x70\x08\x60\x20\x12\x00\x30\x11\xca\x08\x05\x00\x00\x43\xc0\x27\x09\x00\x1c\x09\x03\x0a' >"$F/corpus/link/seed-4k120"

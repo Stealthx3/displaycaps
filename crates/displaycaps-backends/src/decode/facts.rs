@@ -108,6 +108,11 @@ pub struct VkDevice {
     pub render: Option<(u32, u32)>,
     /// Whether a queue family offers video decode.
     pub decode_queue: bool,
+    /// The codec operations the decode queue families list
+    /// (`VkQueueFamilyVideoPropertiesKHR::videoCodecOperations`, raw bits: H.264 `0x1`, H.265
+    /// `0x2`, AV1 `0x4`, VP9 `0x8`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decode_ops: Option<u32>,
     /// Decode extensions the device offers (`VK_KHR_video_decode_h265`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extensions: Vec<String>,

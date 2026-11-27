@@ -65,6 +65,7 @@ fn radv() -> VkDevice {
         driver_info: None,
         render: Some((226, 128)),
         decode_queue: true,
+        decode_ops: Some(0b111),
         extensions: vec![],
         profiles: vec![
             VkProfile {
@@ -402,4 +403,98 @@ fn va_names_and_formats() {
 fn fuzz_entry_survives_garbage() {
     fuzz(b"{\"gpus\":[{\"node\":\"\"}],\"vaapi\":{\"ok\":[]}}");
     fuzz(b"not json");
+}
+
+fn fixture(name: &str) -> DecodeFacts {
+    let p = format!(
+        "{}/../../tests/fixtures/decode/{name}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap()
+}
+
+#[test]
+fn rtx4090_host_reads_both_apis() {
+    let mut eps = vec![ep("card1-HDMI-A-1")];
+    let a = attach(
+        &mut eps,
+        &DecRead::Facts(fixture("nvidia-rtx4090")),
+        &ProbeScope::everything(),
+        0,
+    );
+    assert_eq!(a, Availability::Read);
+    let ps = layer(&eps[0]).caps.decode.clone().unwrap();
+    let ps = ps.known().unwrap();
+    let has = |api, codec, profile: &str, depth| {
+        ps.iter().any(|p| {
+            p.api == api && p.codec == codec && p.profile == profile && p.bit_depths.contains(&depth)
+        })
+    };
+    assert!(has(DecodeApi::VaApi, VideoCodec::Hevc, "Main10", 10));
+    assert!(has(DecodeApi::VaApi, VideoCodec::Av1, "Profile0", 10));
+    assert!(has(DecodeApi::VaApi, VideoCodec::Vp9, "Profile2", 10));
+    assert!(has(DecodeApi::VulkanVideo, VideoCodec::Hevc, "Main10", 10));
+    assert!(has(DecodeApi::VulkanVideo, VideoCodec::Av1, "Main", 10));
+    assert!(has(DecodeApi::VulkanVideo, VideoCodec::Vp9, "Profile2", 12));
+    let d = detail(&eps[0]);
+    assert_eq!(d.devices.len(), 2);
+    assert!(d.devices.iter().all(|x| x.drives_endpoint == Some(true)));
+    assert!(d.devices.iter().all(|x| x.driver_gap.is_none()));
+}
+
+#[test]
+fn rtx4090_in_a_flatpak_without_the_gl_extension_flags_the_gap() {
+    let f = fixture("nvidia-rtx4090-flatpak-no-gl-extension");
+    let mut eps = vec![ep("card1-HDMI-A-1")];
+    let a = attach(
+        &mut eps,
+        &DecRead::Facts(f.clone()),
+        &ProbeScope::everything(),
+        0,
+    );
+    assert!(matches!(
+        a,
+        Availability::Unknown {
+            reason: UnknownReason::LibraryMissing,
+            ..
+        }
+    ));
+    let d = detail(&eps[0]);
+    assert_eq!(d.devices.len(), 2);
+    for x in &d.devices {
+        let g = x.driver_gap.as_ref().expect("gap");
+        assert_eq!((g.expected_driver.as_str(), g.kernel_driver.as_str()), ("nvidia", "nvidia"));
+        assert_eq!(g.origin, DriverOrigin::FlatpakExtension);
+    }
+    let g = graphics_driver(&DecRead::Facts(f), 0).unwrap();
+    assert_eq!(
+        g.known().unwrap().detail.as_deref(),
+        Some("no GL extension mounted")
+    );
+}
+
+#[test]
+fn lab_virtio_has_no_decoder_and_no_gap() {
+    let mut eps = vec![ep("card0-Virtual-1")];
+    let a = attach(
+        &mut eps,
+        &DecRead::Facts(fixture("lab-virtio")),
+        &ProbeScope::everything(),
+        0,
+    );
+    // VA-API's driver fails to start on a GPU without 3D; Vulkan has only llvmpipe (left out).
+    assert!(matches!(
+        a,
+        Availability::Unknown {
+            reason: UnknownReason::ReadError,
+            ..
+        }
+    ) || a == Availability::Partial);
+    let d = detail(&eps[0]);
+    assert!(d.devices.iter().all(|x| x.driver_gap.is_none()));
+    assert!(
+        d.devices
+            .iter()
+            .any(|x| x.api == DecodeApi::VaApi && x.driver.as_deref() == Some("virtio_gpu"))
+    );
 }

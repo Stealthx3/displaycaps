@@ -194,6 +194,7 @@ unsafe fn device(
                 )
             }),
             decode_queue,
+            decode_ops: (decode_queue && has(EXT_QUEUE)).then(|| decode_ops(instance, pd)),
             extensions: [EXT_QUEUE, EXT_DECODE, EXT_H264, EXT_H265, EXT_AV1, EXT_VP9]
                 .iter()
                 .filter(|e| has(e))
@@ -226,6 +227,34 @@ unsafe fn device(
             }
         }
         d
+    }
+}
+
+/// The codec operations of the queue families that decode.
+///
+/// # Safety
+/// `pd` is a live physical device that offers `VK_KHR_video_queue`.
+unsafe fn decode_ops(instance: &ash::Instance, pd: vk::PhysicalDevice) -> u32 {
+    // SAFETY: the arrays are sized by the first call and each element's chain lives across the
+    // second.
+    unsafe {
+        let n = instance.get_physical_device_queue_family_properties2_len(pd);
+        let mut video = vec![vk::QueueFamilyVideoPropertiesKHR::default(); n];
+        let mut props: Vec<vk::QueueFamilyProperties2> = video
+            .iter_mut()
+            .map(|v| vk::QueueFamilyProperties2::default().push_next(v))
+            .collect();
+        instance.get_physical_device_queue_family_properties2(pd, &mut props);
+        let flags: Vec<vk::QueueFlags> = props
+            .iter()
+            .map(|p| p.queue_family_properties.queue_flags)
+            .collect();
+        drop(props);
+        flags
+            .iter()
+            .zip(&video)
+            .filter(|(f, _)| f.contains(vk::QueueFlags::VIDEO_DECODE_KHR))
+            .fold(0, |acc, (_, v)| acc | v.video_codec_operations.as_raw())
     }
 }
 

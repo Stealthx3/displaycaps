@@ -68,8 +68,8 @@
       "layer": "decode",
       "availability": {
         "state": "unknown",
-        "reason": "not_implemented",
-        "detail": "no backend for this layer yet"
+        "reason": "not_requested",
+        "detail": "the application has not asked for the decode check"
       }
     },
     {

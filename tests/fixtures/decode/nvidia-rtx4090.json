@@ -1,0 +1,334 @@
+{
+  "gpus": [
+    {
+      "node": "renderD128",
+      "card": "card1",
+      "kernel_driver": "nvidia",
+      "pci_vendor": 4318,
+      "pci_device": 9860,
+      "dev": [
+        226,
+        128
+      ]
+    }
+  ],
+  "vaapi": {
+    "ok": [
+      {
+        "node": "renderD128",
+        "driver": "nvidia",
+        "result": {
+          "ok": {
+            "version": "1.22",
+            "vendor": "VA-API NVDEC driver [direct backend]",
+            "profiles": [
+              {
+                "profile": "MPEG2Simple",
+                "rt_formats": [
+                  "YUV420"
+                ],
+                "max_width": 4080,
+                "max_height": 4080
+              },
+              {
+                "profile": "MPEG2Main",
+                "rt_formats": [
+                  "YUV420"
+                ],
+                "max_width": 4080,
+                "max_height": 4080
+              },
+              {
+                "profile": "VC1Simple",
+                "rt_formats": [
+                  "YUV420"
+                ],
+                "max_width": 2048,
+                "max_height": 2048
+              },
+              {
+                "profile": "VC1Main",
+                "rt_formats": [
+                  "YUV420"
+                ],
+                "max_width": 2048,
+                "max_height": 2048
+              },
+              {
+                "profile": "VC1Advanced",
+                "rt_formats": [
+                  "YUV420"
+                ],
+                "max_width": 2048,
+                "max_height": 2048
+              },
+              {
+                "profile": "H264Main",
+                "rt_formats": [
+                  "YUV420"
+                ],
+                "max_width": 4096,
+                "max_height": 4096
+              },
+              {
+                "profile": "H264High",
+                "rt_formats": [
+                  "YUV420"
+                ],
+                "max_width": 4096,
+                "max_height": 4096
+              },
+              {
+                "profile": "H264ConstrainedBaseline",
+                "rt_formats": [
+                  "YUV420"
+                ],
+                "max_width": 4096,
+                "max_height": 4096
+              },
+              {
+                "profile": "HEVCMain",
+                "rt_formats": [
+                  "YUV420"
+                ],
+                "max_width": 8192,
+                "max_height": 8192
+              },
+              {
+                "profile": "VP8Version0_3",
+                "rt_formats": [
+                  "YUV420"
+                ],
+                "max_width": 4096,
+                "max_height": 4096
+              },
+              {
+                "profile": "VP9Profile0",
+                "rt_formats": [
+                  "YUV420"
+                ],
+                "max_width": 8192,
+                "max_height": 8192
+              },
+              {
+                "profile": "AV1Profile0",
+                "rt_formats": [
+                  "YUV420",
+                  "YUV420_10"
+                ],
+                "max_width": 8192,
+                "max_height": 8192
+              },
+              {
+                "profile": "HEVCMain10",
+                "rt_formats": [
+                  "YUV420",
+                  "YUV420_10"
+                ],
+                "max_width": 8192,
+                "max_height": 8192
+              },
+              {
+                "profile": "HEVCMain12",
+                "rt_formats": [
+                  "YUV420",
+                  "YUV420_10",
+                  "YUV420_12"
+                ],
+                "max_width": 8192,
+                "max_height": 8192
+              },
+              {
+                "profile": "VP9Profile2",
+                "rt_formats": [
+                  "YUV420",
+                  "YUV420_10",
+                  "YUV420_12"
+                ],
+                "max_width": 8192,
+                "max_height": 8192
+              },
+              {
+                "profile": "HEVCMain444",
+                "rt_formats": [
+                  "YUV420",
+                  "YUV444"
+                ],
+                "max_width": 8192,
+                "max_height": 8192
+              },
+              {
+                "profile": "HEVCMain444_10",
+                "rt_formats": [
+                  "YUV420",
+                  "YUV444",
+                  "YUV420_10",
+                  "YUV444_10"
+                ],
+                "max_width": 8192,
+                "max_height": 8192
+              },
+              {
+                "profile": "HEVCMain444_12",
+                "rt_formats": [
+                  "YUV420",
+                  "YUV444",
+                  "YUV420_10",
+                  "YUV444_10",
+                  "YUV420_12",
+                  "YUV444_12"
+                ],
+                "max_width": 8192,
+                "max_height": 8192
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "vulkan": {
+    "ok": {
+      "api_version": "1.4.309",
+      "devices": [
+        {
+          "name": "NVIDIA GeForce RTX 4090",
+          "kind": "discrete",
+          "vendor_id": 4318,
+          "device_id": 9860,
+          "api_version": "1.4.329",
+          "driver_name": "NVIDIA",
+          "driver_info": "595.99.02",
+          "render": [
+            226,
+            128
+          ],
+          "decode_queue": true,
+          "decode_ops": 15,
+          "extensions": [
+            "VK_KHR_video_queue",
+            "VK_KHR_video_decode_queue",
+            "VK_KHR_video_decode_h264",
+            "VK_KHR_video_decode_h265",
+            "VK_KHR_video_decode_av1",
+            "VK_KHR_video_decode_vp9"
+          ],
+          "profiles": [
+            {
+              "codec": "h264",
+              "profile": "Baseline",
+              "chroma": "420",
+              "bit_depth": 8,
+              "max_width": 4096,
+              "max_height": 4096
+            },
+            {
+              "codec": "h264",
+              "profile": "Main",
+              "chroma": "420",
+              "bit_depth": 8,
+              "max_width": 4096,
+              "max_height": 4096
+            },
+            {
+              "codec": "h264",
+              "profile": "High",
+              "chroma": "420",
+              "bit_depth": 8,
+              "max_width": 4096,
+              "max_height": 4096
+            },
+            {
+              "codec": "h265",
+              "profile": "Main",
+              "chroma": "420",
+              "bit_depth": 8,
+              "max_width": 8192,
+              "max_height": 8192
+            },
+            {
+              "codec": "h265",
+              "profile": "Main10",
+              "chroma": "420",
+              "bit_depth": 10,
+              "max_width": 8192,
+              "max_height": 8192
+            },
+            {
+              "codec": "h265",
+              "profile": "FormatRangeExtensions",
+              "chroma": "420",
+              "bit_depth": 12,
+              "max_width": 8192,
+              "max_height": 8192
+            },
+            {
+              "codec": "h265",
+              "profile": "FormatRangeExtensions",
+              "chroma": "444",
+              "bit_depth": 8,
+              "max_width": 8192,
+              "max_height": 8192
+            },
+            {
+              "codec": "h265",
+              "profile": "FormatRangeExtensions",
+              "chroma": "444",
+              "bit_depth": 10,
+              "max_width": 8192,
+              "max_height": 8192
+            },
+            {
+              "codec": "av1",
+              "profile": "Main",
+              "chroma": "420",
+              "bit_depth": 8,
+              "max_width": 8192,
+              "max_height": 8192
+            },
+            {
+              "codec": "av1",
+              "profile": "Main",
+              "chroma": "420",
+              "bit_depth": 10,
+              "max_width": 8192,
+              "max_height": 8192
+            },
+            {
+              "codec": "vp9",
+              "profile": "Profile0",
+              "chroma": "420",
+              "bit_depth": 8,
+              "max_width": 8192,
+              "max_height": 8192
+            },
+            {
+              "codec": "vp9",
+              "profile": "Profile2",
+              "chroma": "420",
+              "bit_depth": 10,
+              "max_width": 8192,
+              "max_height": 8192
+            },
+            {
+              "codec": "vp9",
+              "profile": "Profile2",
+              "chroma": "420",
+              "bit_depth": 12,
+              "max_width": 8192,
+              "max_height": 8192
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "drivers": {
+    "va_dirs": [
+      "/usr/lib/x86_64-linux-gnu/dri"
+    ],
+    "va_drivers": [
+      "nvidia"
+    ]
+  }
+}
