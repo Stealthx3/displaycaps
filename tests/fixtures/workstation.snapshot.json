@@ -205,7 +205,7 @@
               "value": {
                 "card": "card1",
                 "pci_vendor": 4318,
-                "pci_device": 9860,
+                "pci_device": 0,
                 "pci_slot": "0000:0a:00.0",
                 "vendor_name": "NVIDIA",
                 "driver": "nvidia"
@@ -1738,7 +1738,7 @@
               "value": {
                 "card": "card1",
                 "pci_vendor": 4318,
-                "pci_device": 9860,
+                "pci_device": 0,
                 "pci_slot": "0000:0a:00.0",
                 "vendor_name": "NVIDIA",
                 "driver": "nvidia"
@@ -2805,7 +2805,7 @@
               "value": {
                 "card": "card1",
                 "pci_vendor": 4318,
-                "pci_device": 9860,
+                "pci_device": 0,
                 "pci_slot": "0000:0a:00.0",
                 "vendor_name": "NVIDIA",
                 "driver": "nvidia"
@@ -2960,7 +2960,7 @@
               "value": {
                 "card": "card1",
                 "pci_vendor": 4318,
-                "pci_device": 9860,
+                "pci_device": 0,
                 "pci_slot": "0000:0a:00.0",
                 "vendor_name": "NVIDIA",
                 "driver": "nvidia"

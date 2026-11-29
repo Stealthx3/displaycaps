@@ -5,7 +5,7 @@
       "card": "card1",
       "kernel_driver": "nvidia",
       "pci_vendor": 4318,
-      "pci_device": 9860,
+      "pci_device": 0,
       "dev": [
         226,
         128
@@ -192,10 +192,10 @@
       "api_version": "1.4.309",
       "devices": [
         {
-          "name": "NVIDIA GeForce RTX 4090",
+          "name": "NVIDIA [redacted-machine-info]",
           "kind": "discrete",
           "vendor_id": 4318,
-          "device_id": 9860,
+          "device_id": 0,
           "api_version": "1.4.329",
           "driver_name": "NVIDIA",
           "driver_info": "595.99.02",

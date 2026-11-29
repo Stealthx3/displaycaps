@@ -9,8 +9,9 @@ fn amd() -> RenderNode {
         card: Some("card1".into()),
         kernel_driver: Some("amdgpu".into()),
         pci_vendor: Some(0x1002),
-        pci_device: Some(0x7550),
+        pci_device: Some(0x0000),
         dev: Some((226, 128)),
+        accessible: Some(true),
     }
 }
 
@@ -22,6 +23,7 @@ fn intel() -> RenderNode {
         pci_vendor: Some(0x8086),
         pci_device: Some(0x9a49),
         dev: Some((226, 129)),
+        accessible: Some(true),
     }
 }
 
@@ -59,7 +61,7 @@ fn radv() -> VkDevice {
         name: "AMD Radeon (RADV)".into(),
         kind: "discrete".into(),
         vendor_id: 0x1002,
-        device_id: 0x7550,
+        device_id: 0x0000,
         api_version: "1.4.305".into(),
         driver_name: Some("radv".into()),
         driver_info: None,
@@ -239,6 +241,7 @@ fn flatpak_without_the_driver_flags_a_gap() {
         va_dirs: vec!["/usr/lib/x86_64-linux-gnu/dri".into()],
         va_drivers: vec!["iHD".into()],
         snap_gpu: None,
+        nvidia_ctl: None,
     };
     f.vaapi = Some(Read::Ok(vec![VaDevice {
         node: "renderD128".into(),
@@ -414,11 +417,11 @@ fn fixture(name: &str) -> DecodeFacts {
 }
 
 #[test]
-fn rtx4090_host_reads_both_apis() {
+fn workstation_nvidia_host_reads_both_apis() {
     let mut eps = vec![ep("card1-HDMI-A-1")];
     let a = attach(
         &mut eps,
-        &DecRead::Facts(fixture("nvidia-rtx4090")),
+        &DecRead::Facts(fixture("workstation-nvidia")),
         &ProbeScope::everything(),
         0,
     );
@@ -427,7 +430,10 @@ fn rtx4090_host_reads_both_apis() {
     let ps = ps.known().unwrap();
     let has = |api, codec, profile: &str, depth| {
         ps.iter().any(|p| {
-            p.api == api && p.codec == codec && p.profile == profile && p.bit_depths.contains(&depth)
+            p.api == api
+                && p.codec == codec
+                && p.profile == profile
+                && p.bit_depths.contains(&depth)
         })
     };
     assert!(has(DecodeApi::VaApi, VideoCodec::Hevc, "Main10", 10));
@@ -443,8 +449,8 @@ fn rtx4090_host_reads_both_apis() {
 }
 
 #[test]
-fn rtx4090_in_a_flatpak_without_the_gl_extension_flags_the_gap() {
-    let f = fixture("nvidia-rtx4090-flatpak-no-gl-extension");
+fn workstation_nvidia_in_a_flatpak_without_the_gl_extension_flags_the_gap() {
+    let f = fixture("workstation-nvidia-flatpak-no-gl-extension");
     let mut eps = vec![ep("card1-HDMI-A-1")];
     let a = attach(
         &mut eps,
@@ -463,7 +469,10 @@ fn rtx4090_in_a_flatpak_without_the_gl_extension_flags_the_gap() {
     assert_eq!(d.devices.len(), 2);
     for x in &d.devices {
         let g = x.driver_gap.as_ref().expect("gap");
-        assert_eq!((g.expected_driver.as_str(), g.kernel_driver.as_str()), ("nvidia", "nvidia"));
+        assert_eq!(
+            (g.expected_driver.as_str(), g.kernel_driver.as_str()),
+            ("nvidia", "nvidia")
+        );
         assert_eq!(g.origin, DriverOrigin::FlatpakExtension);
     }
     let g = graphics_driver(&DecRead::Facts(f), 0).unwrap();
@@ -483,13 +492,15 @@ fn lab_virtio_has_no_decoder_and_no_gap() {
         0,
     );
     // VA-API's driver fails to start on a GPU without 3D; Vulkan has only llvmpipe (left out).
-    assert!(matches!(
-        a,
-        Availability::Unknown {
-            reason: UnknownReason::ReadError,
-            ..
-        }
-    ) || a == Availability::Partial);
+    assert!(
+        matches!(
+            a,
+            Availability::Unknown {
+                reason: UnknownReason::ReadError,
+                ..
+            }
+        ) || a == Availability::Partial
+    );
     let d = detail(&eps[0]);
     assert!(d.devices.iter().all(|x| x.driver_gap.is_none()));
     assert!(
@@ -497,4 +508,83 @@ fn lab_virtio_has_no_decoder_and_no_gap() {
             .iter()
             .any(|x| x.api == DecodeApi::VaApi && x.driver.as_deref() == Some("virtio_gpu"))
     );
+}
+
+#[test]
+fn a_missing_device_permission_is_not_a_driver_gap() {
+    // A Flatpak without --device=dri: no render node, so no Vulkan device for the GPU.
+    let mut f = host();
+    f.drivers.sandbox = Some("flatpak".into());
+    f.gpus[0].accessible = Some(false);
+    f.vaapi = Some(Read::Ok(vec![VaDevice {
+        node: "renderD128".into(),
+        driver: Some("radeonsi".into()),
+        result: Read::err(UnknownReason::NotGranted, "can't be opened"),
+    }]));
+    f.vulkan = Some(Read::Ok(VulkanFacts::default()));
+    let d = devices(&f, 0);
+    assert!(d.iter().all(|x| x.driver_gap.is_none()));
+    assert!(d.iter().all(|x| matches!(
+        x.profiles,
+        Value::Unknown {
+            reason: UnknownReason::NotGranted,
+            ..
+        }
+    )));
+    // NVIDIA with the render node but no /dev/nvidiactl: also a permission, not a gap.
+    let mut f = fixture("workstation-nvidia-flatpak-no-gl-extension");
+    f.drivers.nvidia_ctl = Some(false);
+    let vk = devices(&f, 0)
+        .into_iter()
+        .find(|x| x.api == DecodeApi::VulkanVideo)
+        .unwrap();
+    assert!(vk.driver_gap.is_none());
+    assert!(matches!(
+        vk.profiles,
+        Value::Unknown {
+            reason: UnknownReason::NotGranted,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_second_driver_for_a_gpu_is_filed_under_it() {
+    let mut f = host();
+    if let Some(Read::Ok(v)) = &mut f.vulkan {
+        let mut amdvlk = radv();
+        amdvlk.name = "AMD Radeon (AMDVLK)".into();
+        amdvlk.driver_name = Some("AMD open-source driver".into());
+        v.devices.push(amdvlk);
+    }
+    let d = devices(&f, 0);
+    let vk: Vec<_> = d
+        .iter()
+        .filter(|x| x.api == DecodeApi::VulkanVideo)
+        .collect();
+    assert_eq!(vk.len(), 2);
+    assert!(
+        vk.iter()
+            .all(|x| x.render_node.as_deref() == Some("renderD128"))
+    );
+    assert!(vk.iter().all(|x| x.card.as_deref() == Some("card1")));
+}
+
+#[test]
+fn failures_a_permission_could_undo_are_not_kept() {
+    assert!(keep(&host()));
+    let mut f = host();
+    f.vaapi = Some(Read::Ok(vec![VaDevice {
+        node: "renderD128".into(),
+        driver: None,
+        result: Read::err(UnknownReason::NotGranted, "no access"),
+    }]));
+    assert!(!keep(&f));
+    let mut f = host();
+    f.vulkan = Some(Read::err(UnknownReason::Timeout, "slow"));
+    assert!(!keep(&f));
+    // A missing library stays missing until the plan (driver files) changes.
+    let mut f = host();
+    f.vulkan = Some(Read::err(UnknownReason::LibraryMissing, "no loader"));
+    assert!(keep(&f));
 }

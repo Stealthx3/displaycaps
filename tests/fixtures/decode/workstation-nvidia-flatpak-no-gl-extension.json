@@ -5,7 +5,7 @@
       "card": "card1",
       "kernel_driver": "nvidia",
       "pci_vendor": 4318,
-      "pci_device": 9860,
+      "pci_device": 0,
       "dev": [
         226,
         128

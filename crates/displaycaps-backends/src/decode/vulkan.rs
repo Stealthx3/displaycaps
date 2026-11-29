@@ -10,6 +10,12 @@
 //!
 //! VP9 (`VK_KHR_video_decode_vp9`, Vulkan 1.4.317) is newer than the ash release used, so its two
 //! structures are declared here.
+//!
+//! Known limits: the Vulkan loader and some drivers print to stderr on their own (a missing
+//! driver, Mesa's lavapipe "not a conformant implementation" warning); only libva's messages can
+//! be routed away. Creating an instance and enumerating devices resumes a runtime-suspended GPU
+//! (a hybrid laptop's sleeping dGPU), as any Vulkan application does; results are kept, so that
+//! happens once per process.
 #![allow(unsafe_code)]
 
 use std::ffi::{CStr, c_void};
@@ -21,6 +27,7 @@ use displaycaps_model::UnknownReason;
 use super::facts::{Read, VkDevice, VkProfile, VulkanFacts};
 
 const EXT_DRM: &CStr = c"VK_EXT_physical_device_drm";
+const EXT_DRIVER_PROPS: &CStr = c"VK_KHR_driver_properties";
 const EXT_QUEUE: &CStr = c"VK_KHR_video_queue";
 const EXT_DECODE: &CStr = c"VK_KHR_video_decode_queue";
 const EXT_H264: &CStr = c"VK_KHR_video_decode_h264";
@@ -90,9 +97,10 @@ pub(crate) fn read() -> Read<VulkanFacts> {
                 ),
             );
         }
+        let instance_api = loader.min(vk::API_VERSION_1_3);
         let app = vk::ApplicationInfo::default()
             .application_name(c"displaycaps")
-            .api_version(loader.min(vk::API_VERSION_1_3));
+            .api_version(instance_api);
         let info = vk::InstanceCreateInfo::default().application_info(&app);
         let instance = match entry.create_instance(&info, None) {
             Ok(i) => i,
@@ -112,7 +120,7 @@ pub(crate) fn read() -> Read<VulkanFacts> {
                     api_version: version(loader),
                     devices: devs
                         .into_iter()
-                        .map(|d| device(&instance, &video, d))
+                        .map(|d| device(&instance, &video, d, instance_api))
                         .collect(),
                 })
             }
@@ -132,6 +140,7 @@ unsafe fn device(
     instance: &ash::Instance,
     video: &ash::khr::video_queue::Instance,
     pd: vk::PhysicalDevice,
+    instance_api: u32,
 ) -> VkDevice {
     // SAFETY: (this block) queries on a valid physical device; structures in a pNext chain are
     // only chained when the device offers them (core 1.2 or the extension).
@@ -147,7 +156,9 @@ unsafe fn device(
         let base = instance.get_physical_device_properties(pd);
         let mut drv = vk::PhysicalDeviceDriverProperties::default();
         let mut drm = vk::PhysicalDeviceDrmPropertiesEXT::default();
-        let with_driver = base.api_version >= vk::API_VERSION_1_2;
+        // Core 1.2 needs both the device and the instance at 1.2; otherwise the extension.
+        let with_driver =
+            base.api_version.min(instance_api) >= vk::API_VERSION_1_2 || has(EXT_DRIVER_PROPS);
         let with_drm = has(EXT_DRM);
         {
             let mut p2 = vk::PhysicalDeviceProperties2::default();

@@ -23,7 +23,7 @@ mod vaapi;
 mod vulkan;
 
 use std::sync::{Mutex, mpsc};
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 use displaycaps_model::{
     Availability, ColorFormat, DecodeApi, DecodeDetail, DecodeDevice, DecodeProfile, DriverGap,
@@ -61,6 +61,9 @@ pub(crate) struct LivePlan {
     drivers: DriverEnv,
     /// `LIBVA_DRIVER_NAME`, which overrides libva's choice.
     va_override: Option<String>,
+    /// Modification times of the VA-API drivers and Vulkan ICD files, and the loader's
+    /// environment, so a driver install or upgrade starts a new read.
+    stamp: Vec<(String, u64)>,
 }
 
 /// Plans the read. `requested` is the application's opt-in.
@@ -82,12 +85,69 @@ pub(crate) fn access(root: &SystemRoot, env: &Env, requested: bool) -> Access {
                 "the capture has no decode facts".into(),
             ),
         }),
-        SystemRoot::Live => Access::Live(LivePlan {
-            gpus: render_nodes(root),
-            drivers: driver_env(root, env),
-            va_override: env.get("LIBVA_DRIVER_NAME"),
-        }),
+        SystemRoot::Live => {
+            let gpus = render_nodes(root);
+            let mut drivers = driver_env(root, env);
+            if gpus
+                .iter()
+                .any(|g| matches!(g.kernel_driver.as_deref(), Some("nvidia" | "nvidia-drm")))
+            {
+                // Existence only: opening nvidiactl talks to the driver.
+                drivers.nvidia_ctl = Some(root.exists("/dev/nvidiactl"));
+            }
+            Access::Live(LivePlan {
+                stamp: stamp(&drivers),
+                gpus,
+                drivers,
+                // libva reads the process environment, whatever the app gave the probe.
+                va_override: proc_env("LIBVA_DRIVER_NAME"),
+            })
+        }
     }
+}
+
+/// A variable from the process environment, which libva and the Vulkan loader read (not the
+/// environment the application gave the probe).
+fn proc_env(key: &str) -> Option<String> {
+    std::env::var(key).ok().filter(|v| !v.is_empty())
+}
+
+/// The modification times of the driver files and the loader's environment (live only).
+fn stamp(d: &DriverEnv) -> Vec<(String, u64)> {
+    let mtime = |p: &std::path::Path| {
+        std::fs::metadata(p)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_secs())
+    };
+    let mut out = vec![];
+    for dir in &d.va_dirs {
+        for n in &d.va_drivers {
+            let p = std::path::Path::new(dir).join(format!("{n}_drv_video.so"));
+            if p.exists() {
+                out.push((p.display().to_string(), mtime(&p)));
+            }
+        }
+    }
+    for dir in [
+        "/usr/share/vulkan/icd.d",
+        "/etc/vulkan/icd.d",
+        "/usr/local/share/vulkan/icd.d",
+    ] {
+        if let Ok(rd) = std::fs::read_dir(dir) {
+            for e in rd.flatten() {
+                out.push((e.path().display().to_string(), mtime(&e.path())));
+            }
+        }
+    }
+    for k in ["VK_DRIVER_FILES", "VK_ICD_FILENAMES", "VK_ADD_DRIVER_FILES"] {
+        if let Some(v) = proc_env(k) {
+            out.push((format!("${k}={v}"), 0));
+        }
+    }
+    out.sort();
+    out
 }
 
 /// The GPUs' render nodes from `/sys/class/drm`.
@@ -131,6 +191,7 @@ fn render_nodes(root: &SystemRoot) -> Vec<RenderNode> {
                         let (a, b) = s.trim().split_once(':')?;
                         Some((a.parse().ok()?, b.parse().ok()?))
                     }),
+                accessible: Some(root.can_open(&format!("/dev/dri/{n}"))),
             }
         })
         .collect();
@@ -167,12 +228,12 @@ fn driver_env(root: &SystemRoot, env: &Env) -> DriverEnv {
         }
     } else if environment::in_snap(root, env) {
         d.sandbox = Some("snap".into());
-        d.snap_gpu = env.get("SNAP").map(|s| {
+        d.snap_gpu = proc_env("SNAP").map(|s| {
             root.read_dir(&format!("{s}/gpu-2404"))
                 .is_ok_and(|e| !e.is_empty())
         });
     }
-    let mut dirs: Vec<String> = match env.get("LIBVA_DRIVERS_PATH") {
+    let mut dirs: Vec<String> = match proc_env("LIBVA_DRIVERS_PATH") {
         Some(p) => p
             .split(':')
             .filter(|s| !s.is_empty())
@@ -245,32 +306,101 @@ fn has_decoder(kernel: &str) -> bool {
 /// Results kept for the process: the plan they were read under and the facts.
 static CACHE: Mutex<Option<(LivePlan, DecodeFacts)>> = Mutex::new(None);
 
-/// Reads on a helper thread; the backend task polls the channel.
+/// The read in progress, if any: its plan and everyone waiting for it. A probe whose deadline
+/// passes leaves the read running; later probes for the same plan wait on it instead of starting
+/// another (a driver that never returns holds one thread, not one per probe).
+type Waiters = Vec<mpsc::Sender<DecRead>>;
+static PENDING: Mutex<Option<(LivePlan, Waiters)>> = Mutex::new(None);
+
+fn cached(plan: &LivePlan) -> Option<DecodeFacts> {
+    let c = CACHE.lock().ok()?;
+    let (p, f) = c.as_ref()?;
+    (p == plan).then(|| f.clone())
+}
+
+/// Reads on a helper thread (or joins the read in progress); the backend task polls the channel.
 pub(crate) fn start_live(plan: LivePlan) -> mpsc::Receiver<DecRead> {
     let (tx, rx) = mpsc::channel();
+    if let Some(f) = cached(&plan) {
+        let _ = tx.send(DecRead::Facts(f));
+        return rx;
+    }
+    let Ok(mut pending) = PENDING.lock() else {
+        let _ = tx.send(DecRead::Unreadable(
+            UnknownReason::ReadError,
+            "the decode reader's state is poisoned".into(),
+        ));
+        return rx;
+    };
+    match &mut *pending {
+        Some((p, waiters)) if *p == plan => {
+            waiters.push(tx);
+            return rx;
+        }
+        Some(_) => {
+            // Another plan is being read (the GPUs or drivers changed meanwhile): read this one
+            // on its own, without sharing.
+            drop(pending);
+            spawn_read(plan, false, tx);
+            return rx;
+        }
+        None => *pending = Some((plan.clone(), vec![])),
+    }
+    drop(pending);
+    spawn_read(plan, true, tx);
+    rx
+}
+
+/// `shared`: this read is the pending one, whose waiters get its result too.
+fn spawn_read(plan: LivePlan, shared: bool, tx: mpsc::Sender<DecRead>) {
+    let fail = tx.clone();
     let spawned = std::thread::Builder::new()
         .name("displaycaps-decode".into())
         .spawn(move || {
-            let _ = tx.send(DecRead::Facts(read_live(&plan)));
+            let f = read_live(&plan);
+            let mut all = vec![tx];
+            if shared
+                && let Ok(mut p) = PENDING.lock()
+                && let Some((_, waiters)) = p.take()
+            {
+                all.extend(waiters);
+            }
+            for t in all {
+                let _ = t.send(DecRead::Facts(f.clone()));
+            }
         });
     if spawned.is_err() {
-        let (tx, rx2) = mpsc::channel();
-        let _ = tx.send(DecRead::Unreadable(
+        if shared && let Ok(mut p) = PENDING.lock() {
+            *p = None;
+        }
+        let _ = fail.send(DecRead::Unreadable(
             UnknownReason::ReadError,
             "could not start the decode reader".into(),
         ));
-        return rx2;
     }
-    rx
+}
+
+/// Whether a result may be kept: failures that a permission change or a slow driver could undo
+/// are read again next time.
+fn keep(f: &DecodeFacts) -> bool {
+    let passing =
+        |r: UnknownReason| !matches!(r, UnknownReason::NotGranted | UnknownReason::Timeout);
+    let va = match &f.vaapi {
+        Some(Read::Err { reason, .. }) => passing(*reason),
+        Some(Read::Ok(v)) => v.iter().all(|d| match &d.result {
+            Read::Err { reason, .. } => passing(*reason),
+            Read::Ok(_) => true,
+        }),
+        None => true,
+    };
+    let vk = !matches!(&f.vulkan, Some(Read::Err { reason, .. }) if !passing(*reason));
+    va && vk
 }
 
 /// Reads VA-API on every render node and Vulkan, or returns the kept result for the same plan.
 pub(crate) fn read_live(plan: &LivePlan) -> DecodeFacts {
-    if let Ok(c) = CACHE.lock()
-        && let Some((p, f)) = &*c
-        && p == plan
-    {
-        return f.clone();
+    if let Some(f) = cached(plan) {
+        return f;
     }
     let mut f = DecodeFacts {
         gpus: plan.gpus.clone(),
@@ -279,54 +409,60 @@ pub(crate) fn read_live(plan: &LivePlan) -> DecodeFacts {
     };
     f.vaapi = Some(match vaapi::available() {
         Err(e) => Read::err(UnknownReason::LibraryMissing, format!("libva: {e}")),
-        Ok(()) => Read::Ok(
-            plan.gpus
-                .iter()
-                .map(|g| {
-                    let driver = plan.va_override.clone().or_else(|| {
-                        let k = g.kernel_driver.as_deref().unwrap_or("");
-                        let c = va_drivers_for(k);
-                        c.iter()
-                            .find(|d| plan.drivers.va_drivers.iter().any(|x| x == *d))
-                            .or(c.first())
-                            .map(|s| s.to_string())
-                    });
-                    // Judged only when libva's directories could be listed.
-                    let missing = !plan.drivers.va_dirs.is_empty()
-                        && driver
-                            .as_ref()
-                            .is_some_and(|d| !plan.drivers.va_drivers.iter().any(|x| x == d));
-                    let result = if missing {
-                        // libva would only fail to find it; say which and where.
-                        Read::err(
-                            UnknownReason::LibraryMissing,
-                            format!(
-                                "no VA-API driver {} in {}",
-                                driver.as_deref().unwrap_or("?"),
-                                if plan.drivers.va_dirs.is_empty() {
-                                    "any driver directory".to_string()
-                                } else {
-                                    plan.drivers.va_dirs.join(", ")
-                                }
-                            ),
-                        )
-                    } else {
-                        vaapi::read(&format!("/dev/dri/{}", g.node))
-                    };
-                    VaDevice {
-                        node: g.node.clone(),
-                        driver,
-                        result,
-                    }
-                })
-                .collect(),
-        ),
+        Ok(()) => Read::Ok(plan.gpus.iter().map(|g| va_device(plan, g)).collect()),
     });
     f.vulkan = Some(vulkan::read());
-    if let Ok(mut c) = CACHE.lock() {
+    if keep(&f)
+        && let Ok(mut c) = CACHE.lock()
+    {
         *c = Some((plan.clone(), f.clone()));
     }
     f
+}
+
+/// VA-API on one render node: libva decides; the directory listing only explains a failure.
+fn va_device(plan: &LivePlan, g: &RenderNode) -> VaDevice {
+    let driver = plan.va_override.clone().or_else(|| {
+        let c = va_drivers_for(g.kernel_driver.as_deref().unwrap_or(""));
+        c.iter()
+            .find(|d| plan.drivers.va_drivers.iter().any(|x| x == *d))
+            .or(c.first())
+            .map(|s| s.to_string())
+    });
+    let path = format!("/dev/dri/{}", g.node);
+    let result = if g.accessible == Some(false) {
+        Read::err(
+            UnknownReason::NotGranted,
+            format!("{path} can't be opened (a sandbox needs --device=dri or the opengl plug)"),
+        )
+    } else {
+        match vaapi::read(&path) {
+            Read::Err { reason, detail } => {
+                let listed = !plan.drivers.va_dirs.is_empty();
+                let absent = driver
+                    .as_ref()
+                    .is_some_and(|d| !plan.drivers.va_drivers.iter().any(|x| x == d));
+                if reason == UnknownReason::ReadError && listed && absent {
+                    Read::err(
+                        UnknownReason::LibraryMissing,
+                        format!(
+                            "no VA-API driver {} in {} ({detail})",
+                            driver.as_deref().unwrap_or("?"),
+                            plan.drivers.va_dirs.join(", ")
+                        ),
+                    )
+                } else {
+                    Read::Err { reason, detail }
+                }
+            }
+            ok => ok,
+        }
+    };
+    VaDevice {
+        node: g.node.clone(),
+        driver,
+        result,
+    }
 }
 
 /// The live facts, for `displaycaps decode-facts` and captures. Uses the process environment.
@@ -514,6 +650,19 @@ fn devices(f: &DecodeFacts, now: u64) -> Vec<DecodeDevice> {
         profiles: Value::unknown(UnknownReason::NotExposed, None),
         driver_gap: None,
     };
+    // A Vulkan driver missing for a GPU is a runtime gap only when the GPU's device nodes are
+    // reachable; otherwise it is a missing device permission.
+    let blocked = |g: &RenderNode| -> Option<String> {
+        if g.accessible == Some(false) {
+            return Some(format!(
+                "/dev/dri/{} can't be opened (a sandbox needs --device=dri or the opengl plug)",
+                g.node
+            ));
+        }
+        let nv = matches!(g.kernel_driver.as_deref(), Some("nvidia" | "nvidia-drm"));
+        (nv && f.drivers.nvidia_ctl == Some(false))
+            .then(|| "/dev/nvidiactl is not available to this process".to_string())
+    };
     let mut out = vec![];
     // VA-API.
     match &f.vaapi {
@@ -561,11 +710,15 @@ fn devices(f: &DecodeFacts, now: u64) -> Vec<DecodeDevice> {
         Some(Read::Err { reason, detail }) => {
             for g in &f.gpus {
                 let mut d = base(DecodeApi::VulkanVideo, g);
-                d.profiles = Value::unknown(*reason, detail.clone());
-                if *reason == UnknownReason::LibraryMissing
-                    && let Some(e) = g.kernel_driver.as_deref().and_then(vk_driver_for)
-                {
-                    d.driver_gap = gap(g, e, "Vulkan driver");
+                if let Some(why) = blocked(g) {
+                    d.profiles = Value::unknown(UnknownReason::NotGranted, why);
+                } else {
+                    d.profiles = Value::unknown(*reason, detail.clone());
+                    if *reason == UnknownReason::LibraryMissing
+                        && let Some(e) = g.kernel_driver.as_deref().and_then(vk_driver_for)
+                    {
+                        d.driver_gap = gap(g, e, "Vulkan driver");
+                    }
                 }
                 out.push(d);
             }
@@ -604,6 +757,9 @@ fn devices(f: &DecodeFacts, now: u64) -> Vec<DecodeDevice> {
                             ),
                         );
                     }
+                    None if let Some(why) = blocked(g) => {
+                        d.profiles = Value::unknown(UnknownReason::NotGranted, why);
+                    }
                     None => {
                         let e = g.kernel_driver.as_deref().and_then(vk_driver_for);
                         d.profiles = Value::unknown(
@@ -620,17 +776,23 @@ fn devices(f: &DecodeFacts, now: u64) -> Vec<DecodeDevice> {
                 }
                 out.push(d);
             }
-            // Devices with no render node of their own in sysfs (software, or a GPU the sandbox
-            // hides from /sys): reported apart, except CPU implementations.
+            // Further devices: a second driver for a GPU already listed (radv and amdvlk), filed
+            // under that GPU; or a device with no render node in sysfs (a GPU the sandbox hides
+            // from /sys). CPU implementations are left out.
             for (i, v) in vkf.devices.iter().enumerate() {
                 if used[i] || v.kind == "cpu" {
                     continue;
                 }
+                let g = f.gpus.iter().find(|g| {
+                    (v.render.is_some() && v.render == g.dev)
+                        || (Some(v.vendor_id) == g.pci_vendor.map(u32::from)
+                            && Some(v.device_id) == g.pci_device.map(u32::from))
+                });
                 out.push(DecodeDevice {
                     api: DecodeApi::VulkanVideo,
-                    render_node: None,
-                    card: None,
-                    kernel_driver: None,
+                    render_node: g.map(|g| g.node.clone()),
+                    card: g.and_then(|g| g.card.clone()),
+                    kernel_driver: g.and_then(|g| g.kernel_driver.clone()),
                     name: Some(v.name.clone()),
                     driver: v.driver_name.clone(),
                     drives_endpoint: None,

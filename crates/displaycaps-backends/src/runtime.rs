@@ -141,6 +141,13 @@ impl ProbeOptions {
 
     /// Opts in to the hardware decode check, with a deadline that allows for driver
     /// initialisation (2 s unless set).
+    ///
+    /// The check loads libva and the Vulkan loader and asks every GPU's drivers for their decode
+    /// profiles: no device, surface or decode session is created and nothing reaches the
+    /// display, but a runtime-suspended GPU (a hybrid laptop's sleeping dGPU) is woken while its
+    /// drivers start, and the Vulkan loader or a driver may print warnings to stderr. Results
+    /// are kept for the process while the GPUs and driver files are unchanged, so this happens
+    /// once.
     pub fn with_decode_check(mut self) -> Self {
         self.decode_check = true;
         if self.default_deadline.is_some()

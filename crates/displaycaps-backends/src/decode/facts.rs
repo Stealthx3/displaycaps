@@ -44,6 +44,10 @@ pub struct RenderNode {
     /// The node's device number (`major`, `minor`), to match Vulkan devices.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dev: Option<(u32, u32)>,
+    /// Whether this process can open `/dev/dri/<node>` (a sandbox without `--device=dri` or the
+    /// `opengl` plug can't).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accessible: Option<bool>,
 }
 
 /// VA-API on one render node.
@@ -153,6 +157,10 @@ pub struct DriverEnv {
     /// For a snap: whether the `gpu-2404` content is mounted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub snap_gpu: Option<bool>,
+    /// With an NVIDIA GPU (proprietary driver): whether `/dev/nvidiactl` exists here; its
+    /// user-space drivers need it besides the render node.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nvidia_ctl: Option<bool>,
 }
 
 impl DecodeFacts {
