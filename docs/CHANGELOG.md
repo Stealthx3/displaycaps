@@ -61,5 +61,14 @@ All notable changes to this project are documented here. The format follows
   the display protocols it offers.
 - Watch events for compositor changes (Wayland output events, RandR
   notifications).
+- Decode layer (opt-in, `ProbeOptions::with_decode_check`, `probe --decode`):
+  VA-API and Vulkan Video decode profiles per GPU, with bit depths, chroma
+  formats and largest size; libva and the Vulkan loader are loaded only when
+  asked. Each endpoint lists every decoder and their union of profiles; in a
+  Flatpak or snap a GPU whose driver is missing from the runtime is flagged
+  with a driver gap. The environment layer says where the drivers come from
+  (host, Flatpak GL extensions, snap `gpu-2404`).
+- `displaycaps decode-facts` (lab tooling); captures save the decode facts and
+  `vainfo -a`.
 - `displaycaps compositor-facts` (lab tooling); captures save the
   compositor facts too.
