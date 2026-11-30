@@ -2490,6 +2490,11 @@
                 "read_at_ms": 1795262827698
               }
             },
+            "hdr": {
+              "state": "unknown",
+              "reason": "not_exposed",
+              "detail": "the EDID has no HDR static metadata or dynamic HDR block (SDR display)"
+            },
             "colorimetry": {
               "state": "known",
               "value": [
@@ -2504,6 +2509,11 @@
                 },
                 "read_at_ms": 1795262827698
               }
+            },
+            "quantization": {
+              "state": "unknown",
+              "reason": "not_exposed",
+              "detail": "no CTA-861 video capability data block"
             },
             "link": {
               "state": "known",
@@ -2959,6 +2969,11 @@
                 "read_at_ms": 1795262827698
               }
             },
+            "hdr": {
+              "state": "unknown",
+              "reason": "not_exposed",
+              "detail": "the EDID has no HDR static metadata or dynamic HDR block (SDR display)"
+            },
             "colorimetry": {
               "state": "known",
               "value": [
@@ -2973,6 +2988,11 @@
                 },
                 "read_at_ms": 1795262827698
               }
+            },
+            "quantization": {
+              "state": "unknown",
+              "reason": "not_exposed",
+              "detail": "no CTA-861 video capability data block"
             },
             "link": {
               "state": "known",
@@ -3428,6 +3448,11 @@
                 "read_at_ms": 1795262827698
               }
             },
+            "hdr": {
+              "state": "unknown",
+              "reason": "not_exposed",
+              "detail": "the EDID has no HDR static metadata or dynamic HDR block (SDR display)"
+            },
             "colorimetry": {
               "state": "known",
               "value": [
@@ -3442,6 +3467,11 @@
                 },
                 "read_at_ms": 1795262827698
               }
+            },
+            "quantization": {
+              "state": "unknown",
+              "reason": "not_exposed",
+              "detail": "no CTA-861 video capability data block"
             },
             "link": {
               "state": "known",

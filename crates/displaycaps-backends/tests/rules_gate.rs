@@ -168,6 +168,8 @@ struct Case {
     session: SessionKind,
     color_managed: bool,
     content: Option<ContentRequest>,
+    /// KMS `color format` forced (Linux 7.3+), `None` for automatic.
+    forced: Option<ColorFormat>,
     edit: fn(&mut Endpoint),
     fires: &'static [&'static str],
 }
@@ -204,6 +206,7 @@ fn base(name: &'static str, fires: &'static [&'static str]) -> Case {
         session: SessionKind::Wayland,
         color_managed: true,
         content: None,
+        forced: None,
         edit: no_edit,
         fires,
     }
@@ -212,10 +215,8 @@ fn base(name: &'static str, fires: &'static [&'static str]) -> Case {
 fn cases() -> Vec<Case> {
     vec![
         // 4K60 with max bpc 10 on HDMI 2.0: 10-bit RGB needs 742.5 MHz, TMDS stops at 600.
-        base(
-            "desktop, HDR off",
-            &["HDR_AVAILABLE_NOT_ENABLED", "LINK_TMDS_CAPPED"],
-        ),
+        // SDR at 8 bits loses nothing to TMDS.
+        base("desktop, HDR off", &["HDR_AVAILABLE_NOT_ENABLED"]),
         Case {
             hdr: true,
             ..base("desktop, HDR on", &["LINK_TMDS_CAPPED"])
@@ -272,11 +273,7 @@ fn cases() -> Vec<Case> {
             color_managed: false,
             ..base(
                 "Wayland without color management",
-                &[
-                    "HDR_AVAILABLE_NOT_ENABLED",
-                    "LINK_TMDS_CAPPED",
-                    "NO_COLOR_MANAGEMENT",
-                ],
+                &["HDR_AVAILABLE_NOT_ENABLED", "NO_COLOR_MANAGEMENT"],
             )
         },
         // An HDMI 2.1 sink (simulated FRL 4x12) on amdgpu 7.3 without dcfeaturemask bit 0x400.
@@ -318,14 +315,114 @@ fn cases() -> Vec<Case> {
             ..base("Broadcast RGB Full on a TV mode", &[])
         },
         Case {
-            // No EDID: no sink record, and the link can't be worked out without one.
+            // The kernel has no EDID cached: the sink layer says so; no link without a sink.
+            edit: |e| {
+                e.sink = None;
+                e.layers.retain(|l| l.layer != LayerKind::Link);
+                e.layers.push(LayerCapabilities {
+                    layer: LayerKind::SinkChain,
+                    availability: Availability::Unknown {
+                        reason: displaycaps_model::UnknownReason::NotExposed,
+                        detail: Some("the kernel has no EDID cached for this connector".into()),
+                    },
+                    caps: Default::default(),
+                    detail: None,
+                });
+            },
+            ..base("connected without an EDID", &["SINK_NOT_PRESENT"])
+        },
+        Case {
+            // The sink out of scope (or unreadable): no claim about the cable.
             edit: |e| {
                 e.sink = None;
                 e.layers.retain(|l| l.layer != LayerKind::Link);
             },
-            ..base("connected without an EDID", &["SINK_NOT_PRESENT"])
+            ..base("sink not in the scope", &[])
+        },
+        Case {
+            // A 59.94 Hz TV mode (the 1000/1001 rate of a CTA mode), limited RGB, to a sink that
+            // ignores the signalled range: limited is right for a CE mode.
+            hdr: true,
+            mode: (3840, 2160, 30_000),
+            edit: |e| {
+                at_5994(e);
+                no_qs(e);
+                kms_mut(e).broadcast_rgb = Some(Value::measured(
+                    "Limited 16:235".into(),
+                    prov(LayerKind::Kms),
+                ));
+            },
+            ..base("limited RGB on a 59.94 Hz TV mode", &[])
+        },
+        Case {
+            hdr: true,
+            mode: (3840, 2160, 30_000),
+            edit: |e| {
+                at_5994(e);
+                no_qs(e);
+                kms_mut(e).broadcast_rgb =
+                    Some(Value::measured("Full".into(), prov(LayerKind::Kms)));
+            },
+            ..base("full RGB on a 59.94 Hz TV mode", &["RANGE_MISMATCH"])
+        },
+        Case {
+            // 4:2:0 forced by `color format`: Broadcast RGB can't apply, the desktop is subsampled.
+            forced: Some(ColorFormat::Ycbcr420),
+            edit: |e| {
+                kms_mut(e).broadcast_rgb =
+                    Some(Value::measured("Full".into(), prov(LayerKind::Kms)));
+            },
+            ..base(
+                "forced 4:2:0 with Broadcast RGB Full",
+                &[
+                    "CHROMA_SUBSAMPLED",
+                    "HDR_AVAILABLE_NOT_ENABLED",
+                    "RANGE_SETTING_INEFFECTIVE",
+                ],
+            )
+        },
+        Case {
+            hdr: true,
+            mode: (3840, 2160, 30_000),
+            edit: |e| {
+                comp_mut(e).wide_color_enabled =
+                    Some(Value::measured(false, prov(LayerKind::Compositor)));
+            },
+            ..base("HDR on without wide colour", &["HDR_WITHOUT_WIDE_COLOR"])
         },
     ]
+}
+
+/// The active mode at 59.94 Hz (the 1000/1001 rate of the TV's 4K60 CTA mode), as the kernel
+/// lists it.
+fn at_5994(e: &mut Endpoint) {
+    let k = kms_mut(e);
+    if let Some(Some(m)) = k.active_mode.known_mut() {
+        m.refresh_millihz = 59_940;
+        m.vic = None;
+    }
+}
+
+/// A sink that ignores the signalled RGB range (QS=0).
+fn no_qs(e: &mut Endpoint) {
+    if let Some(q) = e
+        .sink
+        .as_mut()
+        .and_then(|s| s.video.quantization.as_mut())
+        .and_then(|q| q.known_mut())
+    {
+        q.rgb_selectable = false;
+    }
+}
+
+fn comp_mut(e: &mut Endpoint) -> &mut CompositorOutput {
+    e.layers
+        .iter_mut()
+        .find_map(|l| match &mut l.detail {
+            Some(LayerDetail::Compositor(c)) => Some(c),
+            _ => None,
+        })
+        .unwrap()
 }
 
 #[test]
@@ -333,6 +430,7 @@ fn each_starter_rule_fires_only_when_it_should() {
     let mut bad = vec![];
     for c in cases() {
         let mut sc = htpc(c.kernel, c.mode);
+        sc.color_format = c.forced;
         if c.sink_frl {
             sc.sink_frl = Some(FrlRate {
                 lanes: 4,
@@ -413,9 +511,10 @@ fn content_reports_and_recommendations() {
     );
     // Content queries: yes on the colour-managed path, no on plain Wayland (compositor).
     use displaycaps_rules::query::{Answer, can_show};
+    // Decode is advisory: software decode still shows the film (DECODE_SOFTWARE_ONLY says so).
     assert_eq!(
         can_show(&s, &e.id, PresentationPath::WaylandColorManaged, &movie()),
-        Answer::Unknown("not known: decode profiles (opt-in decode check)".into())
+        Answer::Yes
     );
     let no_codec = ContentRequest {
         codec: None,
@@ -444,4 +543,26 @@ fn content_reports_and_recommendations() {
             ..
         }
     ));
+}
+
+#[test]
+fn a_different_sink_on_the_connector_is_reported() {
+    let mut e = link_scenario_endpoint(&htpc("7.4.0", (3840, 2160, 30_000))).unwrap();
+    kwin(&mut e, true, VrrPolicy::Automatic);
+    let before = snapshot(e, "7.4.0", SessionKind::Wayland, None, true);
+    // The same sink again: nothing changed.
+    let mut again = before.clone();
+    displaycaps_rules::analyze(&mut again, Some(&before), &RuleSet::bundled());
+    assert!(again.findings.iter().all(|f| f.code.0 != "SINK_CHANGED"));
+    // Another display answers on the connector.
+    let mut swapped = before.clone();
+    if let Some(k) = swapped.endpoints[0]
+        .sink
+        .as_mut()
+        .and_then(|s| s.identity.sink_key.known_mut())
+    {
+        *k = "0000000000000000".into();
+    }
+    displaycaps_rules::analyze(&mut swapped, Some(&before), &RuleSet::bundled());
+    assert!(swapped.findings.iter().any(|f| f.code.0 == "SINK_CHANGED"));
 }

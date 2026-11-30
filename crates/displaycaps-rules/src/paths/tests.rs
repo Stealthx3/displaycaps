@@ -116,9 +116,22 @@ fn reports_list_hops_in_order_with_the_link() {
     let r = report(&s, e, eff(e, PresentationPath::Wayland), Some(&c));
     let renderer = &r.hops[1];
     assert!(renderer.losses.iter().any(|l| l.kind == LossKind::Hdr));
-    assert!(renderer.losses.iter().any(|l| l.kind == LossKind::BitDepth));
+    // The depth cut belongs to the hop that makes it (max bpc 8 at KMS), counted once.
+    assert!(renderer.losses.iter().all(|l| l.kind != LossKind::BitDepth));
     assert_eq!(r.bottleneck, Some(1));
-    assert!(r.hops[3].losses.iter().any(|l| l.kind == LossKind::Refresh));
+    let kms = &r.hops[3];
+    assert!(kms.losses.iter().any(|l| l.kind == LossKind::Refresh));
+    let depth: usize = r
+        .hops
+        .iter()
+        .map(|h| {
+            h.losses
+                .iter()
+                .filter(|l| l.kind == LossKind::BitDepth)
+                .count()
+        })
+        .sum();
+    assert!(depth <= 1, "{r:?}");
 }
 
 #[test]

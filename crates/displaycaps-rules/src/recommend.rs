@@ -19,9 +19,9 @@ use displaycaps_model::{
     Loss, LossKind, Mode, PresentationPath, Recommendation, Snapshot,
 };
 
-use crate::paths::{alternate_rate, at_rate, compositor, driver, rate_fits};
+use crate::paths::{alternate_rate, at_rate, chroma_rank, compositor, driver, layer, rate_fits};
 
-fn link_kind(e: &Endpoint) -> Option<LinkKind> {
+pub(crate) fn link_kind(e: &Endpoint) -> Option<LinkKind> {
     match e.connector.known()? {
         ConnectorType::Hdmi => Some(LinkKind::Hdmi),
         ConnectorType::DisplayPort | ConnectorType::UsbC | ConnectorType::Edp => {
@@ -46,20 +46,17 @@ fn frl_gate(e: &Endpoint) -> FrlGate {
 type RankKey = (bool, bool, u8, u8, u32);
 
 /// A link format: colour format, depth, and whether it was worked out (not assumed).
-type LinkFormat = (ColorFormat, u8, bool);
-
-fn chroma_rank(f: ColorFormat) -> u8 {
-    match f {
-        ColorFormat::Rgb | ColorFormat::Ycbcr444 => 3,
-        ColorFormat::Ycbcr422 => 2,
-        ColorFormat::Ycbcr420 => 1,
-    }
-}
+pub(crate) type LinkFormat = (ColorFormat, u8, bool);
 
 /// The link format for one mode: `(format, depth, worked out)`. When the link can't be worked
 /// out (a DisplayPort rate, an unknown GPU limit), the sink's best format at the asked depth is
 /// assumed and `worked out` is false.
-fn link_format(e: &Endpoint, mode: &Mode, depth: u8, kind: Option<LinkKind>) -> Option<LinkFormat> {
+pub(crate) fn link_format(
+    e: &Endpoint,
+    mode: &Mode,
+    depth: u8,
+    kind: Option<LinkKind>,
+) -> Option<LinkFormat> {
     let sink = e.sink.as_ref()?;
     let drv = driver(e)
         .and_then(|d| d.driver.known())
@@ -183,6 +180,15 @@ pub fn best_mode_for(
         .bit_depth
         .unwrap_or(if hdr.is_some() { 10 } else { 8 })
         .max(if hdr.is_some() { 10 } else { 8 });
+    // The path's own depth limit (max bpc under a compositor, the compositor's request).
+    let path_max = eff
+        .caps
+        .color_formats
+        .as_ref()
+        .and_then(|c| c.known())
+        .and_then(|c| c.iter().flat_map(|x| x.bit_depths.iter().copied()).max());
+    let asked_depth = want_depth;
+    let want_depth = path_max.map_or(want_depth, |m| want_depth.min(m));
     let need_full = matches!(
         content.needs_chroma,
         Some(ColorFormat::Rgb | ColorFormat::Ycbcr444)
@@ -191,11 +197,18 @@ pub fn best_mode_for(
     // Candidates at that size.
     let kind = link_kind(e);
     let mut best: Option<(RankKey, &Mode, LinkFormat)> = None;
-    // Each mode at its own rate and, for a CTA-861 mode, at its 1000/1001 rate.
+    // Each mode at its own rate and, for a CTA-861 mode, at its 1000/1001 rate, but only when the
+    // driver's mode list is not known (when it is, it already lists those rates; anything else
+    // can't be set).
+    let kms_listed = layer(e, displaycaps_model::LayerKind::Kms)
+        .and_then(|l| l.caps.modes.as_ref())
+        .and_then(|m| m.known())
+        .is_some();
     let mut candidates: Vec<Mode> = vec![];
     for m in modes.iter().filter(|m| (m.width, m.height) == size) {
         candidates.push((*m).clone());
-        if let Some(alt) = alternate_rate(m)
+        if !kms_listed
+            && let Some(alt) = alternate_rate(m)
             && !modes
                 .iter()
                 .any(|x| x.width == m.width && x.height == m.height && x.refresh_millihz == alt)
@@ -248,10 +261,15 @@ pub fn best_mode_for(
             format!("{w}×{h} content on a {}×{} mode", mode.width, mode.height),
         ));
     }
-    if depth < want_depth {
+    if depth < asked_depth {
         compromises.push(loss(
             LossKind::BitDepth,
-            format!("{want_depth} → {depth} bit on the link"),
+            match path_max {
+                Some(m) if m < asked_depth => {
+                    format!("{asked_depth} → {depth} bit (the path allows {m} bits)")
+                }
+                _ => format!("{asked_depth} → {depth} bit on the link"),
+            },
         ));
     }
     if chroma_rank(cf) < 3 && (need_full || content.needs_chroma.is_none()) {

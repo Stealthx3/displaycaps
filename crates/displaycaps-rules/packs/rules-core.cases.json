@@ -152,7 +152,9 @@
         "e.link.chroma_subsampled": false,
         "e.link.rejected": [
           "TMDS needs 742.5 MHz (limit 600.0 MHz)"
-        ]
+        ],
+        "e.compositor.hdr_enabled": true,
+        "e.compositor.wide_color_enabled": true
       },
       "fires": [
         "LINK_TMDS_CAPPED"
@@ -1014,6 +1016,64 @@
       "fires": [],
       "silent": [
         "CONTENT_EXCEEDS_PATH"
+      ]
+    },
+    {
+      "name": "SDR desktop on TMDS at 8 bits",
+      "facts": {
+        "e.link.tmds_capped": true,
+        "e.link.signal": "tmds",
+        "e.link.color_format": "rgb",
+        "e.link.bit_depth": 8,
+        "e.link.chroma_subsampled": false,
+        "e.compositor.hdr_enabled": false
+      },
+      "fires": [],
+      "silent": [
+        "LINK_TMDS_CAPPED"
+      ]
+    },
+    {
+      "name": "10-bit content on TMDS at 8 bits",
+      "facts": {
+        "e.link.tmds_capped": true,
+        "e.link.signal": "tmds",
+        "e.link.color_format": "rgb",
+        "e.link.bit_depth": 8,
+        "e.link.chroma_subsampled": false,
+        "app.bit_depth": 10,
+        "e.kms.max_bpc": 10
+      },
+      "fires": [
+        "LINK_TMDS_CAPPED",
+        "BIT_DEPTH_REDUCED"
+      ],
+      "silent": []
+    },
+    {
+      "name": "4:2:2 content over a 4:2:0 link",
+      "facts": {
+        "e.link.chroma_subsampled": true,
+        "e.link.color_format": "ycbcr420",
+        "e.link.signal": "tmds",
+        "app.needs_chroma": "ycbcr422"
+      },
+      "fires": [
+        "CHROMA_SUBSAMPLED"
+      ],
+      "silent": []
+    },
+    {
+      "name": "4:2:2 content over a 4:2:2 link",
+      "facts": {
+        "e.link.chroma_subsampled": true,
+        "e.link.color_format": "ycbcr422",
+        "e.link.signal": "tmds",
+        "app.needs_chroma": "ycbcr422"
+      },
+      "fires": [],
+      "silent": [
+        "CHROMA_SUBSAMPLED"
       ]
     }
   ]

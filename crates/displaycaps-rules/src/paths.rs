@@ -265,6 +265,19 @@ impl Acc {
     }
 }
 
+/// The effective value, or the sink's own unknown (with its reason) when the path has none: a field
+/// the sink couldn't state stays unknown, never "out of scope".
+fn carry<T>(mine: Option<Value<T>>, sink: &Option<Value<T>>) -> Option<Value<T>> {
+    match (mine, sink) {
+        (Some(x), _) => Some(x),
+        (None, Some(Value::Unknown { reason, detail })) => Some(Value::Unknown {
+            reason: *reason,
+            detail: detail.clone(),
+        }),
+        (None, _) => None,
+    }
+}
+
 fn known<T>(v: &Option<Value<T>>) -> Option<&T> {
     v.as_ref().and_then(|v| v.known())
 }
@@ -348,12 +361,17 @@ fn effective(s: &Snapshot, e: &Endpoint, path: PresentationPath) -> EffectiveSet
         if acc.static_hdr_only() {
             acc.limit(LayerKind::Kms, FieldGroup::Hdr);
         }
-        if path == PresentationPath::DirectKms {
-            match &k.hdr_output_metadata {
-                None => acc.partial = true,
-                Some(Value::Known { .. }) => {}
-                Some(_) => acc.partial = true,
+        // A connector without HDR_OUTPUT_METADATA can't signal HDR on any path.
+        match &k.hdr_output_metadata {
+            None if !unreadable(kl) => {
+                if acc.sdr_only() {
+                    acc.limit(LayerKind::Kms, FieldGroup::Hdr);
+                }
             }
+            Some(Value::Known { .. }) => {}
+            _ => acc.partial = true,
+        }
+        if path == PresentationPath::DirectKms {
             if k.colorspace.is_none() && acc.narrow_colorimetry() {
                 acc.limit(LayerKind::Kms, FieldGroup::Colorimetry);
             }
@@ -459,17 +477,27 @@ fn effective(s: &Snapshot, e: &Endpoint, path: PresentationPath) -> EffectiveSet
         "intersection of the path's layers",
     );
     let iv = |x| Value::inferred(x, p.clone());
+    let sv = &sink.video;
     let caps = CapabilitySet {
-        modes: acc.modes.map(iv),
+        modes: carry(acc.modes.map(iv), &sv.modes),
         vrr: if acc.vrr_known || acc.vrr.is_some() {
             acc.vrr.map(|v| Value::inferred(v, p.clone()))
         } else {
             None
         },
-        color_formats: acc.color_formats.map(|v| Value::inferred(v, p.clone())),
-        hdr: acc.hdr.map(|v| Value::inferred(v, p.clone())),
-        colorimetry: acc.colorimetry.map(|v| Value::inferred(v, p.clone())),
-        quantization: acc.quantization.map(|v| Value::inferred(v, p.clone())),
+        color_formats: carry(
+            acc.color_formats.map(|v| Value::inferred(v, p.clone())),
+            &sv.color_formats,
+        ),
+        hdr: carry(acc.hdr.map(|v| Value::inferred(v, p.clone())), &sv.hdr),
+        colorimetry: carry(
+            acc.colorimetry.map(|v| Value::inferred(v, p.clone())),
+            &sv.colorimetry,
+        ),
+        quantization: carry(
+            acc.quantization.map(|v| Value::inferred(v, p.clone())),
+            &sv.quantization,
+        ),
         link: acc.link.map(|v| Value::inferred(v, p.clone())),
         decode: acc.decode.map(|v| Value::inferred(v, p.clone())),
     };
@@ -549,6 +577,15 @@ fn unknown_v<T>(d: &str) -> Value<T> {
     Value::unknown(UnknownReason::NotExposed, Some(d.to_string()))
 }
 
+/// Chroma resolution: 4:4:4 (RGB or YCbCr) 3, 4:2:2 2, 4:2:0 1.
+pub fn chroma_rank(f: ColorFormat) -> u8 {
+    match f {
+        ColorFormat::Rgb | ColorFormat::Ycbcr444 => 3,
+        ColorFormat::Ycbcr422 => 2,
+        ColorFormat::Ycbcr420 => 1,
+    }
+}
+
 fn fmt_name(f: ColorFormat) -> &'static str {
     match f {
         ColorFormat::Rgb => "RGB",
@@ -598,9 +635,11 @@ pub fn fitting_rate(m: &Mode, frame: u32) -> Option<u32> {
     rate_fits(alt, frame).then_some(alt)
 }
 
-/// The 1000/1001 rate of a CTA-861 mode at a whole-hertz rate.
+/// The 1000/1001 rate of a CTA-861 mode at a multiple of 6 Hz.
 pub fn alternate_rate(m: &Mode) -> Option<u32> {
-    ((m.vic.is_some() || m.hdmi_vic.is_some()) && m.refresh_millihz.is_multiple_of(1000))
+    // The kernel adds the 1000/1001 variant only for CTA modes whose rate is a multiple of 6 Hz
+    // (24, 30, 60, 120, 240), never for the 25/50/100 Hz family.
+    ((m.vic.is_some() || m.hdmi_vic.is_some()) && m.refresh_millihz.is_multiple_of(6000))
         .then(|| u32::try_from(u64::from(m.refresh_millihz) * 1000 / 1001).unwrap_or(0))
 }
 
@@ -636,14 +675,6 @@ pub fn hw_decode(caps: &CapabilitySet, c: &ContentRequest) -> Option<bool> {
                 .zip(p.max_height)
                 .is_none_or(|(h, mh)| u32::from(h) <= mh)
     }))
-}
-
-/// The best depth the effective set carries for any format.
-fn max_depth(caps: &CapabilitySet) -> Option<u8> {
-    known(&caps.color_formats)?
-        .iter()
-        .flat_map(|c| c.bit_depths.iter().copied())
-        .max()
 }
 
 fn hdr_formats(caps: &CapabilitySet) -> Vec<HdrFormat> {
@@ -768,15 +799,6 @@ pub fn report(
             finding: None,
         });
     }
-    if let (Some(want), Some(max)) = (content.and_then(|c| c.bit_depth), max_depth(&eff.caps))
-        && want > max
-    {
-        r_losses.push(Loss {
-            kind: LossKind::BitDepth,
-            detail: format!("{want} → {max} bit"),
-            finding: Some(displaycaps_model::FindingCode("BIT_DEPTH_REDUCED".into())),
-        });
-    }
     hops.push(Hop {
         kind: HopKind::Renderer,
         label: match render_hdr {
@@ -816,6 +838,17 @@ pub fn report(
                 finding: Some(displaycaps_model::FindingCode(
                     "HDR_AVAILABLE_NOT_ENABLED".into(),
                 )),
+            });
+        }
+        if let (Some(want), Some(max)) = (
+            content.and_then(|c| c.bit_depth),
+            c.and_then(|c| known(&c.max_bpc)).copied(),
+        ) && want > max
+        {
+            losses.push(Loss {
+                kind: LossKind::BitDepth,
+                detail: format!("the compositor asks for {max} bits for {want}-bit content"),
+                finding: Some(displaycaps_model::FindingCode("BIT_DEPTH_REDUCED".into())),
             });
         }
         let label = match c {
@@ -937,8 +970,7 @@ pub fn report(
         let bd = l.bit_depth.known().copied();
         let needs = content.and_then(|c| c.needs_chroma);
         if let Some(f) = cf
-            && matches!(f, ColorFormat::Ycbcr422 | ColorFormat::Ycbcr420)
-            && needs.is_none_or(|n| matches!(n, ColorFormat::Rgb | ColorFormat::Ycbcr444))
+            && chroma_rank(f) < chroma_rank(needs.unwrap_or(ColorFormat::Rgb))
         {
             losses.push(Loss {
                 kind: LossKind::Chroma,
@@ -946,7 +978,11 @@ pub fn report(
                 finding: Some(displaycaps_model::FindingCode("CHROMA_SUBSAMPLED".into())),
             });
         }
-        let want = content.and_then(|c| c.bit_depth).or(max_bpc);
+        // A cut KMS already explains (max bpc below the content) is not counted again here.
+        let want = match (content.and_then(|c| c.bit_depth), max_bpc) {
+            (Some(c), Some(m)) => Some(c.min(m)),
+            (c, m) => c.or(m),
+        };
         if let (Some(b), Some(w)) = (bd, want)
             && b < w
         {

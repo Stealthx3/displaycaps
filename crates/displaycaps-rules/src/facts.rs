@@ -257,14 +257,24 @@ pub fn endpoint(s: &Snapshot, e: &Endpoint, prev: Option<&Endpoint>) -> Facts {
 }
 
 fn sink_facts(f: &mut Facts, e: &Endpoint, prev: Option<&Endpoint>) {
-    let connected = e.status.known().map(enum_name) == Some(json!("connected"));
-    if !connected && e.sink.is_none() {
-        return;
-    }
-    f.set("e.sink.present", json!(e.sink.is_some()));
+    // "No sink" only when the sink layer says the kernel has no EDID (or read it and found none),
+    // not when the sink is out of scope or its EDID couldn't be read (a sandbox, an I/O error).
     let Some(sink) = &e.sink else {
+        let connected = e.status.known().map(enum_name) == Some(json!("connected"));
+        let no_edid = match paths::layer(e, LayerKind::SinkChain).map(|l| &l.availability) {
+            Some(Availability::Read) => true,
+            Some(Availability::Unknown {
+                reason: displaycaps_model::UnknownReason::NotExposed,
+                detail: Some(d),
+            }) => d.contains("no EDID"),
+            _ => false,
+        };
+        if connected && no_edid {
+            f.set("e.sink.present", json!(false));
+        }
         return;
     };
+    f.set("e.sink.present", json!(true));
     f.set_value("e.sink.edid_valid", &sink.edid, |i| {
         json!(i.checksums_valid)
     });
@@ -347,7 +357,8 @@ fn sink_facts(f: &mut Facts, e: &Endpoint, prev: Option<&Endpoint>) {
     }
     if let Some(i) = sink.edid.known()
         && i.range_limits.is_none()
-        && i.version.starts_with("1.4")
+        // Required in EDID 1.3; optional in 1.4 (unless continuous frequency, not kept here).
+        && i.version.starts_with("1.3")
         && !e.class.eq(&displaycaps_model::EndpointClass::Internal)
     {
         suspect.push(json!("no_range_limits"));
@@ -391,9 +402,16 @@ fn kms_facts(f: &mut Facts, s: &Snapshot, e: &Endpoint) {
         if let (Some(Some(m)), Some(sink)) = (k.active_mode.known(), &e.sink)
             && let Some(Value::Known { value: modes, .. }) = &sink.video.modes
         {
-            let ce = modes
-                .iter()
-                .any(|x| paths::same_mode(x, m) && (x.vic.is_some() || x.hdmi_vic.is_some()));
+            // The sink lists CTA modes at whole-hertz rates; 59.94 Hz is the same CTA mode.
+            let ce = modes.iter().any(|x| {
+                (x.vic.is_some() || x.hdmi_vic.is_some())
+                    && (paths::same_mode(x, m)
+                        || (x.width == m.width
+                            && x.height == m.height
+                            && x.interlaced == m.interlaced
+                            && paths::alternate_rate(x)
+                                .is_some_and(|a| paths::same_rate(a, m.refresh_millihz))))
+            });
             f.set("e.mode.ce", json!(ce));
         }
     }

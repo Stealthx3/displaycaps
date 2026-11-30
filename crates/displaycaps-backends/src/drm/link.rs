@@ -428,7 +428,8 @@ fn parts(s: &Scenario) -> Result<ScenarioParts, String> {
         max_bpc: s.max_bpc.map(|b| Value::measured(b, prov.clone())),
         colorspace: None,
         color_format: s.color_format.map(|f| Value::measured(f, prov.clone())),
-        hdr_output_metadata: None,
+        // amdgpu has HDR_OUTPUT_METADATA on HDMI; unset (SDR).
+        hdr_output_metadata: Some(Value::measured(None, prov.clone())),
         broadcast_rgb: None,
         vrr_capable: None,
         vrr_enabled: None,
@@ -499,7 +500,29 @@ pub fn scenario_endpoint(s: &Scenario) -> Result<displaycaps_model::Endpoint, St
         },
         read_at_ms: 0,
     };
-    let kms_modes = p.sink.video.modes.clone();
+    // The kernel's mode list: the sink's modes plus the 1000/1001 rate of every CTA mode at a
+    // multiple of 6 Hz (as drm_edid adds them).
+    let mut kms_modes = p.sink.video.modes.clone();
+    if let Some(modes) = kms_modes.as_mut().and_then(|m| m.known_mut()) {
+        let alts: Vec<Mode> = modes
+            .iter()
+            .filter(|m| {
+                (m.vic.is_some() || m.hdmi_vic.is_some()) && m.refresh_millihz.is_multiple_of(6000)
+            })
+            .map(|m| {
+                let mut a = m.clone();
+                a.refresh_millihz =
+                    u32::try_from(u64::from(m.refresh_millihz) * 1000 / 1001).unwrap_or(0);
+                if let Some(t) = &mut a.timing {
+                    t.pixel_clock_khz =
+                        u32::try_from(u64::from(t.pixel_clock_khz) * 1000 / 1001).unwrap_or(0);
+                }
+                a.preferred = false;
+                a
+            })
+            .collect();
+        modes.extend(alts);
+    }
     let layer = |layer, caps, detail| LayerCapabilities {
         layer,
         availability: Availability::Read,

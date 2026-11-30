@@ -134,7 +134,7 @@
       "code": "LINK_TMDS_CAPPED",
       "severity": "warning",
       "hop": "link",
-      "description": "A better format for the active mode needs more than the TMDS limit and no FRL link is up.",
+      "description": "A better format for the active mode needs more than the TMDS limit, no FRL link is up, and something is lost for it: more than 8 bits wanted (content depth or HDR on) or the link subsampled.",
       "when": {
         "all": [
           {
@@ -148,6 +148,28 @@
               "e.link.signal",
               "frl"
             ]
+          },
+          {
+            "any": [
+              {
+                "gt": [
+                  "app.bit_depth",
+                  "$e.link.bit_depth"
+                ]
+              },
+              {
+                "eq": [
+                  "e.compositor.hdr_enabled",
+                  true
+                ]
+              },
+              {
+                "eq": [
+                  "e.link.chroma_subsampled",
+                  true
+                ]
+              }
+            ]
           }
         ]
       },
@@ -156,11 +178,12 @@
         "e.link.color_format",
         "e.link.bit_depth",
         "e.link.rejected",
-        "e.sink.max_tmds_mhz"
+        "e.sink.max_tmds_mhz",
+        "e.sink.frl"
       ],
       "confidence": "inferred",
       "hint": {
-        "generic": "The link runs TMDS, which can't carry this mode at full quality ({e.link.rejected}); it sends {e.link.color_format} {e.link.bit_depth}-bit instead. HDMI 2.1 FRL (a 48G cable and FRL on in the driver) or a lower refresh carries more."
+        "generic": "The link runs TMDS, which can't carry this mode at full quality ({e.link.rejected}); it sends {e.link.color_format} {e.link.bit_depth}-bit instead. A lower refresh (for film, 23.976 Hz) carries more; HDMI 2.1 FRL needs it at both ends (this display: FRL {e.sink.frl})."
       }
     },
     {
@@ -198,7 +221,7 @@
       "code": "CHROMA_SUBSAMPLED",
       "severity": "warning",
       "hop": "link",
-      "description": "The link runs YCbCr 4:2:2 or 4:2:0 while the content or the desktop needs 4:4:4.",
+      "description": "The link carries less chroma than the content or desktop needs (4:2:2 or 4:2:0 for 4:4:4, 4:2:0 for 4:2:2).",
       "when": {
         "all": [
           {
@@ -221,6 +244,22 @@
                     "rgb",
                     "ycbcr444"
                   ]
+                ]
+              },
+              {
+                "all": [
+                  {
+                    "eq": [
+                      "app.needs_chroma",
+                      "ycbcr422"
+                    ]
+                  },
+                  {
+                    "eq": [
+                      "e.link.color_format",
+                      "ycbcr420"
+                    ]
+                  }
                 ]
               }
             ]
@@ -607,7 +646,7 @@
         "e.path.fitting_mode"
       ],
       "hint": {
-        "generic": "{app.frame_rate_hz} fps content on a {e.mode.refresh_hz} Hz mode judders. Switch to {e.path.fitting_mode} (mpv: --display-fps-override or a refresh-switch script; Kodi: adjust display refresh rate)."
+        "generic": "{app.frame_rate_hz} fps content on a {e.mode.refresh_hz} Hz mode judders. Switch to {e.path.fitting_mode} (players can do it per file: Kodi's adjust display refresh rate, or a refresh-switching script for mpv)."
       }
     },
     {

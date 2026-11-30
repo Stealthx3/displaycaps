@@ -3,15 +3,17 @@
 // type and the effective-set lookup are kept; the audio checks (rates, channels, codecs) are
 // replaced by video ones (size and frame rate, HDR, colorimetry, depth, chroma, decode).
 //! Content queries on a snapshot: "can this endpoint show HEVC Main10, PQ, BT.2020, 3840×2160 at
-//! 23.976 fps via a colour-managed Wayland surface?", answered from the effective set with the hop
-//! that blocks it. Pure, no I/O, no locks.
+//! 23.976 fps via a colour-managed Wayland surface?", answered from the effective set and the link
+//! budget with the hop that blocks it. Hardware decode is not part of the answer (software decode
+//! still shows it); see `paths::hw_decode`. Pure, no I/O, no locks.
 
 use displaycaps_model::{
     Availability, ColorFormat, ContentRequest, EndpointId, HdrFormat, HopKind, LayerKind,
     PresentationPath, Snapshot,
 };
 
-use crate::paths::{fitting_rate, hw_decode};
+use crate::paths::{Session, at_rate, chroma_rank, compositor, fitting_rate, session};
+use crate::recommend::{link_format, link_kind};
 
 /// The answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,7 +43,7 @@ fn hop_of(l: LayerKind) -> HopKind {
 }
 
 /// Whether `endpoint` can show `content` via `path`. Needs effective sets in the snapshot (scope
-/// field group `effective`); a decode answer needs the opt-in decode check.
+/// field group `effective`).
 pub fn can_show(
     s: &Snapshot,
     endpoint: &EndpointId,
@@ -194,18 +196,71 @@ pub fn can_show(
         }
     }
 
-    // Hardware decode.
-    if content.codec.is_some() {
-        match hw_decode(&eff.caps, content) {
-            None => missing.push("decode profiles (opt-in decode check)"),
-            Some(false) => {
+    // One mode that carries it all together over the link: size, frame rate, depth and chroma.
+    if let (Some(w), Some(h)) = (content.width, content.height)
+        && let Some(modes) = eff.caps.modes.as_ref().and_then(|m| m.known())
+    {
+        let depth = content
+            .bit_depth
+            .unwrap_or(if content.hdr.is_some() { 10 } else { 8 });
+        let need = content.needs_chroma.map_or(1, chroma_rank);
+        let kind = link_kind(e);
+        let candidates: Vec<_> = modes
+            .iter()
+            .filter(|m| m.width >= w && m.height >= h && !m.interlaced)
+            .filter_map(|m| match content.frame_rate_millihz {
+                Some(fr) => fitting_rate(m, fr).map(|r| at_rate(m, r)),
+                None => Some(m.clone()),
+            })
+            .collect();
+        let mut unsure = false;
+        let mut fits = false;
+        for m in &candidates {
+            match link_format(e, m, depth, kind) {
+                Some((f, d, worked_out)) if d >= depth && chroma_rank(f) >= need => {
+                    if worked_out {
+                        fits = true;
+                    } else {
+                        unsure = true;
+                    }
+                }
+                Some((_, _, false)) => unsure = true,
+                _ => {}
+            }
+        }
+        if !fits && !candidates.is_empty() {
+            if unsure {
+                missing.push("the link's capacity (the GPU's or DisplayPort limits)");
+            } else {
                 return Answer::No {
-                    hop: HopKind::Decoder,
-                    reason: "no hardware decoder for the codec, profile, depth or size".into(),
+                    hop: HopKind::Link,
+                    reason: format!(
+                        "no {w}×{h} mode at this frame rate fits the link at {depth} bits{}",
+                        match content.needs_chroma {
+                            Some(c) => format!(" in {c:?}"),
+                            None => String::new(),
+                        }
+                    ),
                 };
             }
-            Some(true) => {}
         }
+    }
+
+    // Hardware decode is not a block: software decode still shows the content (the
+    // DECODE_SOFTWARE_ONLY finding says so).
+
+    // What a partly read path can't vouch for.
+    if session(s, e) == Session::Unknown {
+        missing.push("the session (so whether this path exists)");
+    }
+    if path == PresentationPath::WaylandColorManaged
+        && content.hdr.is_some()
+        && compositor(e)
+            .and_then(|c| c.hdr_enabled.as_ref())
+            .and_then(|v| v.known())
+            .is_none()
+    {
+        missing.push("the compositor's HDR switch");
     }
 
     // A partly read path answers from what is known; only a field the question needs and the
