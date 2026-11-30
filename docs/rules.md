@@ -33,7 +33,7 @@ group:
 - **KMS**: the driver's mode list replaces the sink's (it is what passed the driver's checks; the
   sink's VIC, preferred and 4:2:0 flags are carried over); `vrr_capable` false removes VRR;
   dynamic HDR (Dolby Vision, HDR10+) is removed on every path, since KMS carries static HDR
-  metadata only. Under a compositor, `max bpc` caps the depths; a direct-KMS application sets it
+  metadata only; a connector without `HDR_OUTPUT_METADATA` is SDR on every path. Under a compositor, `max bpc` caps the depths; a direct-KMS application sets it
   itself.
 - **Link**: its `max bpc` (compositor paths).
 - **Compositor** (compositor paths): its mode list; plain Wayland and X11 are SDR with default
@@ -42,7 +42,8 @@ group:
 - **Decode** (opt-in): the same on every path.
 
 Modes match within 0.05% of their refresh (75 and 74.994 Hz are one mode; 24 and 23.976 Hz are
-not). A CTA-861 mode at a whole-hertz rate also runs at 1000/1001 of it (the kernel lists both).
+not). A CTA-861 mode at a multiple of 6 Hz also runs at 1000/1001 of it (the kernel lists both;
+not the 25/50 Hz family). A field the sink couldn't state stays unknown with its reason.
 
 ## Path reports
 
@@ -54,7 +55,11 @@ loses something. Without content, the report describes the desktop as it is.
 ## Content queries and recommendations
 
 `query::can_show(snapshot, endpoint, path, content)` answers yes, no with the hop that blocks
-it, or unknown with what is missing (a decode answer needs the opt-in decode check).
+it, or unknown with what is missing. It checks that one mode carries the size, frame rate, depth
+and chroma together over the link (unknown when the GPU's or DisplayPort limits are), and a
+partly read path answers unknown for what it can't vouch for (the session, the compositor's HDR
+switch). Hardware decode is not part of the answer: software decode still shows the content, and
+`DECODE_SOFTWARE_ONLY` says so.
 
 `recommend::best_mode_for(snapshot, endpoint, path, content)` picks the native size when it holds
 the content (else the smallest that does), a refresh that is a whole multiple of the frame rate,
@@ -90,14 +95,14 @@ Rules compare facts. An absent fact never matches, and a hint shows it as `unkno
 
 | Code | Severity | Fires when |
 |---|---|---|
-| SINK_NOT_PRESENT | warning | connected, but no EDID or a damaged one |
+| SINK_NOT_PRESENT | warning | connected, and the sink layer says the kernel has no EDID, or the EDID is damaged (not when the sink is out of scope or unreadable) |
 | SINK_CHANGED | info | the sink key differs from the previous snapshot's (a watch) |
 | SINK_CHAIN_NARROWS | warning | pending: needs the display behind a receiver |
 | SINK_EDID_FIXED | info | pending: needs fixed-EDID detection |
-| SINK_DATA_SUSPECT | info | zero peak luminance, EDID 1.4 without range limits, a quirk correcting the EDID |
-| LINK_TMDS_CAPPED | warning | a better format was rejected for TMDS and no FRL link is up |
+| SINK_DATA_SUSPECT | info | zero peak luminance, EDID 1.3 without range limits, a quirk correcting the EDID |
+| LINK_TMDS_CAPPED | warning | a better format was rejected for TMDS, no FRL link is up, and more than 8 bits (content or HDR on) or chroma is lost |
 | FRL_DISABLED_BY_DRIVER | warning | FRL sink, driver FRL gate `disabled_by_driver` |
-| CHROMA_SUBSAMPLED | warning | link 4:2:2/4:2:0 and the desktop or content needs 4:4:4 |
+| CHROMA_SUBSAMPLED | warning | the link carries less chroma than the desktop (4:4:4) or the content needs |
 | BIT_DEPTH_REDUCED | warning | content depth above the link's depth or `max bpc` |
 | RANGE_SETTING_INEFFECTIVE | info | Broadcast RGB set, link YCbCr |
 | RANGE_MISMATCH | warning | RGB link, sink ignores the signalled range, Full on a CE mode or Limited on an IT mode |
