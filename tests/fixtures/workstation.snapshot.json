@@ -1824,6 +1824,2771 @@
           },
           "caps": {}
         }
+      ],
+      "effective": [
+        {
+          "presentation_path": "wayland_color_managed",
+          "availability": {
+            "state": "partial"
+          },
+          "caps": {
+            "modes": {
+              "state": "known",
+              "value": [
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 164999,
+                  "timing": {
+                    "pixel_clock_khz": 879710,
+                    "h_total": 3600,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 120000,
+                  "timing": {
+                    "pixel_clock_khz": 639790,
+                    "h_total": 3600,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 99982,
+                  "timing": {
+                    "pixel_clock_khz": 543500,
+                    "h_total": 3600,
+                    "v_total": 1510
+                  },
+                  "preferred": true,
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 59973,
+                  "timing": {
+                    "pixel_clock_khz": 319750,
+                    "h_total": 3600,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 164999,
+                  "timing": {
+                    "pixel_clock_khz": 664670,
+                    "h_total": 2720,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 119998,
+                  "timing": {
+                    "pixel_clock_khz": 497750,
+                    "h_total": 2720,
+                    "v_total": 1525,
+                    "h_sync_positive": true,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 99946,
+                  "timing": {
+                    "pixel_clock_khz": 410500,
+                    "h_total": 2720,
+                    "v_total": 1510
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 59951,
+                  "timing": {
+                    "pixel_clock_khz": 241500,
+                    "h_total": 2720,
+                    "v_total": 1481,
+                    "h_sync_positive": true,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 164997,
+                  "timing": {
+                    "pixel_clock_khz": 384720,
+                    "h_total": 2080,
+                    "v_total": 1121,
+                    "h_sync_positive": true,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 120000,
+                  "timing": {
+                    "pixel_clock_khz": 297000,
+                    "h_total": 2200,
+                    "v_total": 1125
+                  },
+                  "vic": 63,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 100000,
+                  "timing": {
+                    "pixel_clock_khz": 297000,
+                    "h_total": 2640,
+                    "v_total": 1125
+                  },
+                  "vic": 64,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2200,
+                    "v_total": 1125,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 16,
+                  "sources": [
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2640,
+                    "v_total": 1125
+                  },
+                  "vic": 31,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1680,
+                  "height": 1050,
+                  "refresh_millihz": 59954,
+                  "timing": {
+                    "pixel_clock_khz": 146250,
+                    "h_total": 2240,
+                    "v_total": 1089
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1600,
+                  "height": 900,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1800,
+                    "v_total": 1000
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 75025,
+                  "timing": {
+                    "pixel_clock_khz": 135000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 60020,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1440,
+                  "height": 900,
+                  "refresh_millihz": 59887,
+                  "timing": {
+                    "pixel_clock_khz": 106500,
+                    "h_total": 1904,
+                    "v_total": 934
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 800,
+                  "refresh_millihz": 59810,
+                  "timing": {
+                    "pixel_clock_khz": 83500,
+                    "h_total": 1680,
+                    "v_total": 831
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1152,
+                  "height": 870,
+                  "refresh_millihz": 75062,
+                  "timing": {
+                    "pixel_clock_khz": 100000,
+                    "h_total": 1456,
+                    "v_total": 915
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1152,
+                  "height": 864,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1600,
+                    "v_total": 900
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1650,
+                    "v_total": 750
+                  },
+                  "vic": 4,
+                  "sources": [
+                    "standard",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1980,
+                    "v_total": 750
+                  },
+                  "vic": 19,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 75029,
+                  "timing": {
+                    "pixel_clock_khz": 78750,
+                    "h_total": 1312,
+                    "v_total": 800
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 70069,
+                  "timing": {
+                    "pixel_clock_khz": 75000,
+                    "h_total": 1328,
+                    "v_total": 806
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 60004,
+                  "timing": {
+                    "pixel_clock_khz": 65000,
+                    "h_total": 1344,
+                    "v_total": 806
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 832,
+                  "height": 624,
+                  "refresh_millihz": 74551,
+                  "timing": {
+                    "pixel_clock_khz": 57284,
+                    "h_total": 1152,
+                    "v_total": 667
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 49500,
+                    "h_total": 1056,
+                    "v_total": 625
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 72188,
+                  "timing": {
+                    "pixel_clock_khz": 50000,
+                    "h_total": 1040,
+                    "v_total": 666
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 60317,
+                  "timing": {
+                    "pixel_clock_khz": 40000,
+                    "h_total": 1056,
+                    "v_total": 628
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 56250,
+                  "timing": {
+                    "pixel_clock_khz": 36000,
+                    "h_total": 1024,
+                    "v_total": 625
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 576,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 864,
+                    "v_total": 625
+                  },
+                  "vic": 18,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 858,
+                    "v_total": 525
+                  },
+                  "vic": 3,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 31500,
+                    "h_total": 840,
+                    "v_total": 500
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 72809,
+                  "timing": {
+                    "pixel_clock_khz": 31500,
+                    "h_total": 832,
+                    "v_total": 520
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 66667,
+                  "timing": {
+                    "pixel_clock_khz": 30240,
+                    "h_total": 864,
+                    "v_total": 525
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 25175,
+                    "h_total": 800,
+                    "v_total": 525
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 400,
+                  "refresh_millihz": 70082,
+                  "timing": {
+                    "pixel_clock_khz": 28320,
+                    "h_total": 900,
+                    "v_total": 449
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "vrr": {
+              "state": "known",
+              "value": {
+                "min_millihz": 60000,
+                "max_millihz": 165000,
+                "kind": "adaptive_sync"
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "color_formats": {
+              "state": "known",
+              "value": [
+                {
+                  "format": "rgb",
+                  "bit_depths": [
+                    8,
+                    10
+                  ]
+                },
+                {
+                  "format": "ycbcr444",
+                  "bit_depths": [
+                    8
+                  ]
+                },
+                {
+                  "format": "ycbcr422",
+                  "bit_depths": [
+                    8,
+                    10
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "hdr": {
+              "state": "known",
+              "value": {
+                "eotfs": [
+                  "traditional_sdr",
+                  "pq"
+                ],
+                "formats": [
+                  "hdr10"
+                ],
+                "static_metadata_types": [
+                  1
+                ]
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "colorimetry": {
+              "state": "known",
+              "value": [
+                "default",
+                "bt2020_ycc",
+                "bt2020_rgb"
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "link": {
+              "state": "known",
+              "value": {
+                "max_bpc": 10
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            }
+          }
+        },
+        {
+          "presentation_path": "wayland",
+          "availability": {
+            "state": "partial"
+          },
+          "caps": {
+            "modes": {
+              "state": "known",
+              "value": [
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 164999,
+                  "timing": {
+                    "pixel_clock_khz": 879710,
+                    "h_total": 3600,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 120000,
+                  "timing": {
+                    "pixel_clock_khz": 639790,
+                    "h_total": 3600,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 99982,
+                  "timing": {
+                    "pixel_clock_khz": 543500,
+                    "h_total": 3600,
+                    "v_total": 1510
+                  },
+                  "preferred": true,
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 59973,
+                  "timing": {
+                    "pixel_clock_khz": 319750,
+                    "h_total": 3600,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 164999,
+                  "timing": {
+                    "pixel_clock_khz": 664670,
+                    "h_total": 2720,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 119998,
+                  "timing": {
+                    "pixel_clock_khz": 497750,
+                    "h_total": 2720,
+                    "v_total": 1525,
+                    "h_sync_positive": true,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 99946,
+                  "timing": {
+                    "pixel_clock_khz": 410500,
+                    "h_total": 2720,
+                    "v_total": 1510
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 59951,
+                  "timing": {
+                    "pixel_clock_khz": 241500,
+                    "h_total": 2720,
+                    "v_total": 1481,
+                    "h_sync_positive": true,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 164997,
+                  "timing": {
+                    "pixel_clock_khz": 384720,
+                    "h_total": 2080,
+                    "v_total": 1121,
+                    "h_sync_positive": true,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 120000,
+                  "timing": {
+                    "pixel_clock_khz": 297000,
+                    "h_total": 2200,
+                    "v_total": 1125
+                  },
+                  "vic": 63,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 100000,
+                  "timing": {
+                    "pixel_clock_khz": 297000,
+                    "h_total": 2640,
+                    "v_total": 1125
+                  },
+                  "vic": 64,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2200,
+                    "v_total": 1125,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 16,
+                  "sources": [
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2640,
+                    "v_total": 1125
+                  },
+                  "vic": 31,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1680,
+                  "height": 1050,
+                  "refresh_millihz": 59954,
+                  "timing": {
+                    "pixel_clock_khz": 146250,
+                    "h_total": 2240,
+                    "v_total": 1089
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1600,
+                  "height": 900,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1800,
+                    "v_total": 1000
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 75025,
+                  "timing": {
+                    "pixel_clock_khz": 135000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 60020,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1440,
+                  "height": 900,
+                  "refresh_millihz": 59887,
+                  "timing": {
+                    "pixel_clock_khz": 106500,
+                    "h_total": 1904,
+                    "v_total": 934
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 800,
+                  "refresh_millihz": 59810,
+                  "timing": {
+                    "pixel_clock_khz": 83500,
+                    "h_total": 1680,
+                    "v_total": 831
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1152,
+                  "height": 870,
+                  "refresh_millihz": 75062,
+                  "timing": {
+                    "pixel_clock_khz": 100000,
+                    "h_total": 1456,
+                    "v_total": 915
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1152,
+                  "height": 864,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1600,
+                    "v_total": 900
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1650,
+                    "v_total": 750
+                  },
+                  "vic": 4,
+                  "sources": [
+                    "standard",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1980,
+                    "v_total": 750
+                  },
+                  "vic": 19,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 75029,
+                  "timing": {
+                    "pixel_clock_khz": 78750,
+                    "h_total": 1312,
+                    "v_total": 800
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 70069,
+                  "timing": {
+                    "pixel_clock_khz": 75000,
+                    "h_total": 1328,
+                    "v_total": 806
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 60004,
+                  "timing": {
+                    "pixel_clock_khz": 65000,
+                    "h_total": 1344,
+                    "v_total": 806
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 832,
+                  "height": 624,
+                  "refresh_millihz": 74551,
+                  "timing": {
+                    "pixel_clock_khz": 57284,
+                    "h_total": 1152,
+                    "v_total": 667
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 49500,
+                    "h_total": 1056,
+                    "v_total": 625
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 72188,
+                  "timing": {
+                    "pixel_clock_khz": 50000,
+                    "h_total": 1040,
+                    "v_total": 666
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 60317,
+                  "timing": {
+                    "pixel_clock_khz": 40000,
+                    "h_total": 1056,
+                    "v_total": 628
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 56250,
+                  "timing": {
+                    "pixel_clock_khz": 36000,
+                    "h_total": 1024,
+                    "v_total": 625
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 576,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 864,
+                    "v_total": 625
+                  },
+                  "vic": 18,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 858,
+                    "v_total": 525
+                  },
+                  "vic": 3,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 31500,
+                    "h_total": 840,
+                    "v_total": 500
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 72809,
+                  "timing": {
+                    "pixel_clock_khz": 31500,
+                    "h_total": 832,
+                    "v_total": 520
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 66667,
+                  "timing": {
+                    "pixel_clock_khz": 30240,
+                    "h_total": 864,
+                    "v_total": 525
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 25175,
+                    "h_total": 800,
+                    "v_total": 525
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 400,
+                  "refresh_millihz": 70082,
+                  "timing": {
+                    "pixel_clock_khz": 28320,
+                    "h_total": 900,
+                    "v_total": 449
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "vrr": {
+              "state": "known",
+              "value": {
+                "min_millihz": 60000,
+                "max_millihz": 165000,
+                "kind": "adaptive_sync"
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "color_formats": {
+              "state": "known",
+              "value": [
+                {
+                  "format": "rgb",
+                  "bit_depths": [
+                    8,
+                    10
+                  ]
+                },
+                {
+                  "format": "ycbcr444",
+                  "bit_depths": [
+                    8
+                  ]
+                },
+                {
+                  "format": "ycbcr422",
+                  "bit_depths": [
+                    8,
+                    10
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "hdr": {
+              "state": "known",
+              "value": {
+                "eotfs": [
+                  "traditional_sdr"
+                ]
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "colorimetry": {
+              "state": "known",
+              "value": [
+                "default"
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "link": {
+              "state": "known",
+              "value": {
+                "max_bpc": 10
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            }
+          },
+          "limited_by": [
+            {
+              "layer": "compositor",
+              "field": "hdr"
+            },
+            {
+              "layer": "compositor",
+              "field": "colorimetry"
+            }
+          ]
+        },
+        {
+          "presentation_path": "x11",
+          "availability": {
+            "state": "partial"
+          },
+          "caps": {
+            "modes": {
+              "state": "known",
+              "value": [
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 164999,
+                  "timing": {
+                    "pixel_clock_khz": 879710,
+                    "h_total": 3600,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 120000,
+                  "timing": {
+                    "pixel_clock_khz": 639790,
+                    "h_total": 3600,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 99982,
+                  "timing": {
+                    "pixel_clock_khz": 543500,
+                    "h_total": 3600,
+                    "v_total": 1510
+                  },
+                  "preferred": true,
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 59973,
+                  "timing": {
+                    "pixel_clock_khz": 319750,
+                    "h_total": 3600,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 164999,
+                  "timing": {
+                    "pixel_clock_khz": 664670,
+                    "h_total": 2720,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 119998,
+                  "timing": {
+                    "pixel_clock_khz": 497750,
+                    "h_total": 2720,
+                    "v_total": 1525,
+                    "h_sync_positive": true,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 99946,
+                  "timing": {
+                    "pixel_clock_khz": 410500,
+                    "h_total": 2720,
+                    "v_total": 1510
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 59951,
+                  "timing": {
+                    "pixel_clock_khz": 241500,
+                    "h_total": 2720,
+                    "v_total": 1481,
+                    "h_sync_positive": true,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 164997,
+                  "timing": {
+                    "pixel_clock_khz": 384720,
+                    "h_total": 2080,
+                    "v_total": 1121,
+                    "h_sync_positive": true,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 120000,
+                  "timing": {
+                    "pixel_clock_khz": 297000,
+                    "h_total": 2200,
+                    "v_total": 1125
+                  },
+                  "vic": 63,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 100000,
+                  "timing": {
+                    "pixel_clock_khz": 297000,
+                    "h_total": 2640,
+                    "v_total": 1125
+                  },
+                  "vic": 64,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2200,
+                    "v_total": 1125,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 16,
+                  "sources": [
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2640,
+                    "v_total": 1125
+                  },
+                  "vic": 31,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1680,
+                  "height": 1050,
+                  "refresh_millihz": 59954,
+                  "timing": {
+                    "pixel_clock_khz": 146250,
+                    "h_total": 2240,
+                    "v_total": 1089
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1600,
+                  "height": 900,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1800,
+                    "v_total": 1000
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 75025,
+                  "timing": {
+                    "pixel_clock_khz": 135000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 60020,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1440,
+                  "height": 900,
+                  "refresh_millihz": 59887,
+                  "timing": {
+                    "pixel_clock_khz": 106500,
+                    "h_total": 1904,
+                    "v_total": 934
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 800,
+                  "refresh_millihz": 59810,
+                  "timing": {
+                    "pixel_clock_khz": 83500,
+                    "h_total": 1680,
+                    "v_total": 831
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1152,
+                  "height": 870,
+                  "refresh_millihz": 75062,
+                  "timing": {
+                    "pixel_clock_khz": 100000,
+                    "h_total": 1456,
+                    "v_total": 915
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1152,
+                  "height": 864,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1600,
+                    "v_total": 900
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1650,
+                    "v_total": 750
+                  },
+                  "vic": 4,
+                  "sources": [
+                    "standard",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1980,
+                    "v_total": 750
+                  },
+                  "vic": 19,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 75029,
+                  "timing": {
+                    "pixel_clock_khz": 78750,
+                    "h_total": 1312,
+                    "v_total": 800
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 70069,
+                  "timing": {
+                    "pixel_clock_khz": 75000,
+                    "h_total": 1328,
+                    "v_total": 806
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 60004,
+                  "timing": {
+                    "pixel_clock_khz": 65000,
+                    "h_total": 1344,
+                    "v_total": 806
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 832,
+                  "height": 624,
+                  "refresh_millihz": 74551,
+                  "timing": {
+                    "pixel_clock_khz": 57284,
+                    "h_total": 1152,
+                    "v_total": 667
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 49500,
+                    "h_total": 1056,
+                    "v_total": 625
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 72188,
+                  "timing": {
+                    "pixel_clock_khz": 50000,
+                    "h_total": 1040,
+                    "v_total": 666
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 60317,
+                  "timing": {
+                    "pixel_clock_khz": 40000,
+                    "h_total": 1056,
+                    "v_total": 628
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 56250,
+                  "timing": {
+                    "pixel_clock_khz": 36000,
+                    "h_total": 1024,
+                    "v_total": 625
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 576,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 864,
+                    "v_total": 625
+                  },
+                  "vic": 18,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 858,
+                    "v_total": 525
+                  },
+                  "vic": 3,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 31500,
+                    "h_total": 840,
+                    "v_total": 500
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 72809,
+                  "timing": {
+                    "pixel_clock_khz": 31500,
+                    "h_total": 832,
+                    "v_total": 520
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 66667,
+                  "timing": {
+                    "pixel_clock_khz": 30240,
+                    "h_total": 864,
+                    "v_total": 525
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 25175,
+                    "h_total": 800,
+                    "v_total": 525
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 400,
+                  "refresh_millihz": 70082,
+                  "timing": {
+                    "pixel_clock_khz": 28320,
+                    "h_total": 900,
+                    "v_total": 449
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "vrr": {
+              "state": "known",
+              "value": {
+                "min_millihz": 60000,
+                "max_millihz": 165000,
+                "kind": "adaptive_sync"
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "color_formats": {
+              "state": "known",
+              "value": [
+                {
+                  "format": "rgb",
+                  "bit_depths": [
+                    8,
+                    10
+                  ]
+                },
+                {
+                  "format": "ycbcr444",
+                  "bit_depths": [
+                    8
+                  ]
+                },
+                {
+                  "format": "ycbcr422",
+                  "bit_depths": [
+                    8,
+                    10
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "hdr": {
+              "state": "known",
+              "value": {
+                "eotfs": [
+                  "traditional_sdr"
+                ]
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "colorimetry": {
+              "state": "known",
+              "value": [
+                "default"
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "link": {
+              "state": "known",
+              "value": {
+                "max_bpc": 10
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            }
+          },
+          "limited_by": [
+            {
+              "layer": "compositor",
+              "field": "hdr"
+            },
+            {
+              "layer": "compositor",
+              "field": "colorimetry"
+            }
+          ]
+        },
+        {
+          "presentation_path": "direct_kms",
+          "availability": {
+            "state": "partial"
+          },
+          "caps": {
+            "modes": {
+              "state": "known",
+              "value": [
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 164999,
+                  "timing": {
+                    "pixel_clock_khz": 879710,
+                    "h_total": 3600,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 120000,
+                  "timing": {
+                    "pixel_clock_khz": 639790,
+                    "h_total": 3600,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 99982,
+                  "timing": {
+                    "pixel_clock_khz": 543500,
+                    "h_total": 3600,
+                    "v_total": 1510
+                  },
+                  "preferred": true,
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 3440,
+                  "height": 1440,
+                  "refresh_millihz": 59973,
+                  "timing": {
+                    "pixel_clock_khz": 319750,
+                    "h_total": 3600,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 164999,
+                  "timing": {
+                    "pixel_clock_khz": 664670,
+                    "h_total": 2720,
+                    "v_total": 1481
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 119998,
+                  "timing": {
+                    "pixel_clock_khz": 497750,
+                    "h_total": 2720,
+                    "v_total": 1525,
+                    "h_sync_positive": true,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 99946,
+                  "timing": {
+                    "pixel_clock_khz": 410500,
+                    "h_total": 2720,
+                    "v_total": 1510
+                  },
+                  "sources": [
+                    "display_id"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1440,
+                  "refresh_millihz": 59951,
+                  "timing": {
+                    "pixel_clock_khz": 241500,
+                    "h_total": 2720,
+                    "v_total": 1481,
+                    "h_sync_positive": true,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 164997,
+                  "timing": {
+                    "pixel_clock_khz": 384720,
+                    "h_total": 2080,
+                    "v_total": 1121,
+                    "h_sync_positive": true,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 120000,
+                  "timing": {
+                    "pixel_clock_khz": 297000,
+                    "h_total": 2200,
+                    "v_total": 1125
+                  },
+                  "vic": 63,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 100000,
+                  "timing": {
+                    "pixel_clock_khz": 297000,
+                    "h_total": 2640,
+                    "v_total": 1125
+                  },
+                  "vic": 64,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2200,
+                    "v_total": 1125,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 16,
+                  "sources": [
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2640,
+                    "v_total": 1125
+                  },
+                  "vic": 31,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1680,
+                  "height": 1050,
+                  "refresh_millihz": 59954,
+                  "timing": {
+                    "pixel_clock_khz": 146250,
+                    "h_total": 2240,
+                    "v_total": 1089
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1600,
+                  "height": 900,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1800,
+                    "v_total": 1000
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 75025,
+                  "timing": {
+                    "pixel_clock_khz": 135000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 60020,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1440,
+                  "height": 900,
+                  "refresh_millihz": 59887,
+                  "timing": {
+                    "pixel_clock_khz": 106500,
+                    "h_total": 1904,
+                    "v_total": 934
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 800,
+                  "refresh_millihz": 59810,
+                  "timing": {
+                    "pixel_clock_khz": 83500,
+                    "h_total": 1680,
+                    "v_total": 831
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1152,
+                  "height": 870,
+                  "refresh_millihz": 75062,
+                  "timing": {
+                    "pixel_clock_khz": 100000,
+                    "h_total": 1456,
+                    "v_total": 915
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1152,
+                  "height": 864,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1600,
+                    "v_total": 900
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1650,
+                    "v_total": 750
+                  },
+                  "vic": 4,
+                  "sources": [
+                    "standard",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1980,
+                    "v_total": 750
+                  },
+                  "vic": 19,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 75029,
+                  "timing": {
+                    "pixel_clock_khz": 78750,
+                    "h_total": 1312,
+                    "v_total": 800
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 70069,
+                  "timing": {
+                    "pixel_clock_khz": 75000,
+                    "h_total": 1328,
+                    "v_total": 806
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 60004,
+                  "timing": {
+                    "pixel_clock_khz": 65000,
+                    "h_total": 1344,
+                    "v_total": 806
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 832,
+                  "height": 624,
+                  "refresh_millihz": 74551,
+                  "timing": {
+                    "pixel_clock_khz": 57284,
+                    "h_total": 1152,
+                    "v_total": 667
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 49500,
+                    "h_total": 1056,
+                    "v_total": 625
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 72188,
+                  "timing": {
+                    "pixel_clock_khz": 50000,
+                    "h_total": 1040,
+                    "v_total": 666
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 60317,
+                  "timing": {
+                    "pixel_clock_khz": 40000,
+                    "h_total": 1056,
+                    "v_total": 628
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 56250,
+                  "timing": {
+                    "pixel_clock_khz": 36000,
+                    "h_total": 1024,
+                    "v_total": 625
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 576,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 864,
+                    "v_total": 625
+                  },
+                  "vic": 18,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 858,
+                    "v_total": 525
+                  },
+                  "vic": 3,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 31500,
+                    "h_total": 840,
+                    "v_total": 500
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 72809,
+                  "timing": {
+                    "pixel_clock_khz": 31500,
+                    "h_total": 832,
+                    "v_total": 520
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 66667,
+                  "timing": {
+                    "pixel_clock_khz": 30240,
+                    "h_total": 864,
+                    "v_total": 525
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 25175,
+                    "h_total": 800,
+                    "v_total": 525
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 400,
+                  "refresh_millihz": 70082,
+                  "timing": {
+                    "pixel_clock_khz": 28320,
+                    "h_total": 900,
+                    "v_total": 449
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "vrr": {
+              "state": "known",
+              "value": {
+                "min_millihz": 60000,
+                "max_millihz": 165000,
+                "kind": "adaptive_sync"
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "color_formats": {
+              "state": "known",
+              "value": [
+                {
+                  "format": "rgb",
+                  "bit_depths": [
+                    8,
+                    10
+                  ]
+                },
+                {
+                  "format": "ycbcr444",
+                  "bit_depths": [
+                    8
+                  ]
+                },
+                {
+                  "format": "ycbcr422",
+                  "bit_depths": [
+                    8,
+                    10
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "hdr": {
+              "state": "known",
+              "value": {
+                "eotfs": [
+                  "traditional_sdr",
+                  "pq"
+                ],
+                "formats": [
+                  "hdr10"
+                ],
+                "static_metadata_types": [
+                  1
+                ]
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "colorimetry": {
+              "state": "known",
+              "value": [
+                "default",
+                "bt2020_ycc",
+                "bt2020_rgb"
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "link": {
+              "state": "known",
+              "value": {
+                "max_bpc": 10
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            }
+          }
+        }
+      ],
+      "paths": [
+        {
+          "presentation_path": "wayland_color_managed",
+          "hops": [
+            {
+              "kind": "application",
+              "label": "application",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "renderer",
+              "label": "render SDR",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "compositor",
+              "label": "compositor",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the compositor's mode is not known"
+              }
+            },
+            {
+              "kind": "kms_driver",
+              "label": "nvidia",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            },
+            {
+              "kind": "sink",
+              "label": "LC34G55T",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            }
+          ]
+        },
+        {
+          "presentation_path": "wayland",
+          "hops": [
+            {
+              "kind": "application",
+              "label": "application",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "renderer",
+              "label": "render SDR",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "compositor",
+              "label": "compositor",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the compositor's mode is not known"
+              }
+            },
+            {
+              "kind": "kms_driver",
+              "label": "nvidia",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            },
+            {
+              "kind": "sink",
+              "label": "LC34G55T",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            }
+          ]
+        },
+        {
+          "presentation_path": "x11",
+          "hops": [
+            {
+              "kind": "application",
+              "label": "application",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "renderer",
+              "label": "render SDR",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "compositor",
+              "label": "X server",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the compositor's mode is not known"
+              }
+            },
+            {
+              "kind": "kms_driver",
+              "label": "nvidia",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            },
+            {
+              "kind": "sink",
+              "label": "LC34G55T",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            }
+          ]
+        },
+        {
+          "presentation_path": "direct_kms",
+          "hops": [
+            {
+              "kind": "application",
+              "label": "application",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "renderer",
+              "label": "render SDR",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "kms_driver",
+              "label": "nvidia",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            },
+            {
+              "kind": "sink",
+              "label": "LC34G55T",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            }
+          ]
+        }
       ]
     },
     {
@@ -2891,6 +5656,1821 @@
           },
           "caps": {}
         }
+      ],
+      "effective": [
+        {
+          "presentation_path": "wayland_color_managed",
+          "availability": {
+            "state": "partial"
+          },
+          "caps": {
+            "modes": {
+              "state": "known",
+              "value": [
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 74973,
+                  "timing": {
+                    "pixel_clock_khz": 174500,
+                    "h_total": 2080,
+                    "v_total": 1119
+                  },
+                  "preferred": true,
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2200,
+                    "v_total": 1125
+                  },
+                  "vic": 16,
+                  "sources": [
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2640,
+                    "v_total": 1125
+                  },
+                  "vic": 31,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1680,
+                  "height": 1050,
+                  "refresh_millihz": 59954,
+                  "timing": {
+                    "pixel_clock_khz": 146250,
+                    "h_total": 2240,
+                    "v_total": 1089
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1400,
+                  "height": 1050,
+                  "refresh_millihz": 59978,
+                  "timing": {
+                    "pixel_clock_khz": 121750,
+                    "h_total": 1864,
+                    "v_total": 1089
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1600,
+                  "height": 900,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1800,
+                    "v_total": 1000
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 75025,
+                  "timing": {
+                    "pixel_clock_khz": 135000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 60020,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1440,
+                  "height": 900,
+                  "refresh_millihz": 59887,
+                  "timing": {
+                    "pixel_clock_khz": 106500,
+                    "h_total": 1904,
+                    "v_total": 934
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 800,
+                  "refresh_millihz": 59810,
+                  "timing": {
+                    "pixel_clock_khz": 83500,
+                    "h_total": 1680,
+                    "v_total": 831
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1152,
+                  "height": 864,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1600,
+                    "v_total": 900
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1650,
+                    "v_total": 750
+                  },
+                  "vic": 4,
+                  "sources": [
+                    "standard",
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1980,
+                    "v_total": 750
+                  },
+                  "vic": 19,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 75029,
+                  "timing": {
+                    "pixel_clock_khz": 78750,
+                    "h_total": 1312,
+                    "v_total": 800
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 60004,
+                  "timing": {
+                    "pixel_clock_khz": 65000,
+                    "h_total": 1344,
+                    "v_total": 806
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 49500,
+                    "h_total": 1056,
+                    "v_total": 625
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 60317,
+                  "timing": {
+                    "pixel_clock_khz": 40000,
+                    "h_total": 1056,
+                    "v_total": 628
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 576,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 864,
+                    "v_total": 625
+                  },
+                  "vic": 18,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 858,
+                    "v_total": 525,
+                    "h_sync_positive": false,
+                    "v_sync_positive": false
+                  },
+                  "vic": 3,
+                  "sources": [
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 31500,
+                    "h_total": 840,
+                    "v_total": 500
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 25175,
+                    "h_total": 800,
+                    "v_total": 525
+                  },
+                  "vic": 1,
+                  "sources": [
+                    "established",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 400,
+                  "refresh_millihz": 70082,
+                  "timing": {
+                    "pixel_clock_khz": 28320,
+                    "h_total": 900,
+                    "v_total": 449
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "vrr": {
+              "state": "known",
+              "value": {
+                "min_millihz": 48000,
+                "max_millihz": 75000,
+                "kind": "adaptive_sync"
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "color_formats": {
+              "state": "known",
+              "value": [
+                {
+                  "format": "rgb",
+                  "bit_depths": [
+                    8
+                  ]
+                },
+                {
+                  "format": "ycbcr444",
+                  "bit_depths": [
+                    8
+                  ]
+                },
+                {
+                  "format": "ycbcr422",
+                  "bit_depths": [
+                    8,
+                    10,
+                    12
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "colorimetry": {
+              "state": "known",
+              "value": [
+                "default"
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "link": {
+              "state": "known",
+              "value": {
+                "max_tmds_character_rate_khz": 165000,
+                "max_bpc": 8
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            }
+          }
+        },
+        {
+          "presentation_path": "wayland",
+          "availability": {
+            "state": "partial"
+          },
+          "caps": {
+            "modes": {
+              "state": "known",
+              "value": [
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 74973,
+                  "timing": {
+                    "pixel_clock_khz": 174500,
+                    "h_total": 2080,
+                    "v_total": 1119
+                  },
+                  "preferred": true,
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2200,
+                    "v_total": 1125
+                  },
+                  "vic": 16,
+                  "sources": [
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2640,
+                    "v_total": 1125
+                  },
+                  "vic": 31,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1680,
+                  "height": 1050,
+                  "refresh_millihz": 59954,
+                  "timing": {
+                    "pixel_clock_khz": 146250,
+                    "h_total": 2240,
+                    "v_total": 1089
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1400,
+                  "height": 1050,
+                  "refresh_millihz": 59978,
+                  "timing": {
+                    "pixel_clock_khz": 121750,
+                    "h_total": 1864,
+                    "v_total": 1089
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1600,
+                  "height": 900,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1800,
+                    "v_total": 1000
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 75025,
+                  "timing": {
+                    "pixel_clock_khz": 135000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 60020,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1440,
+                  "height": 900,
+                  "refresh_millihz": 59887,
+                  "timing": {
+                    "pixel_clock_khz": 106500,
+                    "h_total": 1904,
+                    "v_total": 934
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 800,
+                  "refresh_millihz": 59810,
+                  "timing": {
+                    "pixel_clock_khz": 83500,
+                    "h_total": 1680,
+                    "v_total": 831
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1152,
+                  "height": 864,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1600,
+                    "v_total": 900
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1650,
+                    "v_total": 750
+                  },
+                  "vic": 4,
+                  "sources": [
+                    "standard",
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1980,
+                    "v_total": 750
+                  },
+                  "vic": 19,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 75029,
+                  "timing": {
+                    "pixel_clock_khz": 78750,
+                    "h_total": 1312,
+                    "v_total": 800
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 60004,
+                  "timing": {
+                    "pixel_clock_khz": 65000,
+                    "h_total": 1344,
+                    "v_total": 806
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 49500,
+                    "h_total": 1056,
+                    "v_total": 625
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 60317,
+                  "timing": {
+                    "pixel_clock_khz": 40000,
+                    "h_total": 1056,
+                    "v_total": 628
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 576,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 864,
+                    "v_total": 625
+                  },
+                  "vic": 18,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 858,
+                    "v_total": 525,
+                    "h_sync_positive": false,
+                    "v_sync_positive": false
+                  },
+                  "vic": 3,
+                  "sources": [
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 31500,
+                    "h_total": 840,
+                    "v_total": 500
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 25175,
+                    "h_total": 800,
+                    "v_total": 525
+                  },
+                  "vic": 1,
+                  "sources": [
+                    "established",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 400,
+                  "refresh_millihz": 70082,
+                  "timing": {
+                    "pixel_clock_khz": 28320,
+                    "h_total": 900,
+                    "v_total": 449
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "vrr": {
+              "state": "known",
+              "value": {
+                "min_millihz": 48000,
+                "max_millihz": 75000,
+                "kind": "adaptive_sync"
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "color_formats": {
+              "state": "known",
+              "value": [
+                {
+                  "format": "rgb",
+                  "bit_depths": [
+                    8
+                  ]
+                },
+                {
+                  "format": "ycbcr444",
+                  "bit_depths": [
+                    8
+                  ]
+                },
+                {
+                  "format": "ycbcr422",
+                  "bit_depths": [
+                    8,
+                    10,
+                    12
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "colorimetry": {
+              "state": "known",
+              "value": [
+                "default"
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "link": {
+              "state": "known",
+              "value": {
+                "max_tmds_character_rate_khz": 165000,
+                "max_bpc": 8
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            }
+          }
+        },
+        {
+          "presentation_path": "x11",
+          "availability": {
+            "state": "partial"
+          },
+          "caps": {
+            "modes": {
+              "state": "known",
+              "value": [
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 74973,
+                  "timing": {
+                    "pixel_clock_khz": 174500,
+                    "h_total": 2080,
+                    "v_total": 1119
+                  },
+                  "preferred": true,
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2200,
+                    "v_total": 1125
+                  },
+                  "vic": 16,
+                  "sources": [
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2640,
+                    "v_total": 1125
+                  },
+                  "vic": 31,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1680,
+                  "height": 1050,
+                  "refresh_millihz": 59954,
+                  "timing": {
+                    "pixel_clock_khz": 146250,
+                    "h_total": 2240,
+                    "v_total": 1089
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1400,
+                  "height": 1050,
+                  "refresh_millihz": 59978,
+                  "timing": {
+                    "pixel_clock_khz": 121750,
+                    "h_total": 1864,
+                    "v_total": 1089
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1600,
+                  "height": 900,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1800,
+                    "v_total": 1000
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 75025,
+                  "timing": {
+                    "pixel_clock_khz": 135000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 60020,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1440,
+                  "height": 900,
+                  "refresh_millihz": 59887,
+                  "timing": {
+                    "pixel_clock_khz": 106500,
+                    "h_total": 1904,
+                    "v_total": 934
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 800,
+                  "refresh_millihz": 59810,
+                  "timing": {
+                    "pixel_clock_khz": 83500,
+                    "h_total": 1680,
+                    "v_total": 831
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1152,
+                  "height": 864,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1600,
+                    "v_total": 900
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1650,
+                    "v_total": 750
+                  },
+                  "vic": 4,
+                  "sources": [
+                    "standard",
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1980,
+                    "v_total": 750
+                  },
+                  "vic": 19,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 75029,
+                  "timing": {
+                    "pixel_clock_khz": 78750,
+                    "h_total": 1312,
+                    "v_total": 800
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 60004,
+                  "timing": {
+                    "pixel_clock_khz": 65000,
+                    "h_total": 1344,
+                    "v_total": 806
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 49500,
+                    "h_total": 1056,
+                    "v_total": 625
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 60317,
+                  "timing": {
+                    "pixel_clock_khz": 40000,
+                    "h_total": 1056,
+                    "v_total": 628
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 576,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 864,
+                    "v_total": 625
+                  },
+                  "vic": 18,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 858,
+                    "v_total": 525,
+                    "h_sync_positive": false,
+                    "v_sync_positive": false
+                  },
+                  "vic": 3,
+                  "sources": [
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 31500,
+                    "h_total": 840,
+                    "v_total": 500
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 25175,
+                    "h_total": 800,
+                    "v_total": 525
+                  },
+                  "vic": 1,
+                  "sources": [
+                    "established",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 400,
+                  "refresh_millihz": 70082,
+                  "timing": {
+                    "pixel_clock_khz": 28320,
+                    "h_total": 900,
+                    "v_total": 449
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "vrr": {
+              "state": "known",
+              "value": {
+                "min_millihz": 48000,
+                "max_millihz": 75000,
+                "kind": "adaptive_sync"
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "color_formats": {
+              "state": "known",
+              "value": [
+                {
+                  "format": "rgb",
+                  "bit_depths": [
+                    8
+                  ]
+                },
+                {
+                  "format": "ycbcr444",
+                  "bit_depths": [
+                    8
+                  ]
+                },
+                {
+                  "format": "ycbcr422",
+                  "bit_depths": [
+                    8,
+                    10,
+                    12
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "colorimetry": {
+              "state": "known",
+              "value": [
+                "default"
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "link": {
+              "state": "known",
+              "value": {
+                "max_tmds_character_rate_khz": 165000,
+                "max_bpc": 8
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            }
+          }
+        },
+        {
+          "presentation_path": "direct_kms",
+          "availability": {
+            "state": "partial"
+          },
+          "caps": {
+            "modes": {
+              "state": "known",
+              "value": [
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 74973,
+                  "timing": {
+                    "pixel_clock_khz": 174500,
+                    "h_total": 2080,
+                    "v_total": 1119
+                  },
+                  "preferred": true,
+                  "sources": [
+                    "detailed"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2200,
+                    "v_total": 1125
+                  },
+                  "vic": 16,
+                  "sources": [
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2640,
+                    "v_total": 1125
+                  },
+                  "vic": 31,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1680,
+                  "height": 1050,
+                  "refresh_millihz": 59954,
+                  "timing": {
+                    "pixel_clock_khz": 146250,
+                    "h_total": 2240,
+                    "v_total": 1089
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1400,
+                  "height": 1050,
+                  "refresh_millihz": 59978,
+                  "timing": {
+                    "pixel_clock_khz": 121750,
+                    "h_total": 1864,
+                    "v_total": 1089
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1600,
+                  "height": 900,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1800,
+                    "v_total": 1000
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 75025,
+                  "timing": {
+                    "pixel_clock_khz": 135000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 60020,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1688,
+                    "v_total": 1066
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1440,
+                  "height": 900,
+                  "refresh_millihz": 59887,
+                  "timing": {
+                    "pixel_clock_khz": 106500,
+                    "h_total": 1904,
+                    "v_total": 934
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 800,
+                  "refresh_millihz": 59810,
+                  "timing": {
+                    "pixel_clock_khz": 83500,
+                    "h_total": 1680,
+                    "v_total": 831
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1152,
+                  "height": 864,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1600,
+                    "v_total": 900
+                  },
+                  "sources": [
+                    "standard"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1650,
+                    "v_total": 750
+                  },
+                  "vic": 4,
+                  "sources": [
+                    "standard",
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 720,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 74250,
+                    "h_total": 1980,
+                    "v_total": 750
+                  },
+                  "vic": 19,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 75029,
+                  "timing": {
+                    "pixel_clock_khz": 78750,
+                    "h_total": 1312,
+                    "v_total": 800
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 60004,
+                  "timing": {
+                    "pixel_clock_khz": 65000,
+                    "h_total": 1344,
+                    "v_total": 806
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 49500,
+                    "h_total": 1056,
+                    "v_total": 625
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 60317,
+                  "timing": {
+                    "pixel_clock_khz": 40000,
+                    "h_total": 1056,
+                    "v_total": 628
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 576,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 864,
+                    "v_total": 625
+                  },
+                  "vic": 18,
+                  "sources": [
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 27000,
+                    "h_total": 858,
+                    "v_total": 525,
+                    "h_sync_positive": false,
+                    "v_sync_positive": false
+                  },
+                  "vic": 3,
+                  "sources": [
+                    "detailed",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 75000,
+                  "timing": {
+                    "pixel_clock_khz": 31500,
+                    "h_total": 840,
+                    "v_total": 500
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                },
+                {
+                  "width": 640,
+                  "height": 480,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 25175,
+                    "h_total": 800,
+                    "v_total": 525
+                  },
+                  "vic": 1,
+                  "sources": [
+                    "established",
+                    "cta_vic"
+                  ]
+                },
+                {
+                  "width": 720,
+                  "height": 400,
+                  "refresh_millihz": 70082,
+                  "timing": {
+                    "pixel_clock_khz": 28320,
+                    "h_total": 900,
+                    "v_total": 449
+                  },
+                  "sources": [
+                    "established"
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "vrr": {
+              "state": "known",
+              "value": {
+                "min_millihz": 48000,
+                "max_millihz": 75000,
+                "kind": "adaptive_sync"
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "color_formats": {
+              "state": "known",
+              "value": [
+                {
+                  "format": "rgb",
+                  "bit_depths": [
+                    8
+                  ]
+                },
+                {
+                  "format": "ycbcr444",
+                  "bit_depths": [
+                    8
+                  ]
+                },
+                {
+                  "format": "ycbcr422",
+                  "bit_depths": [
+                    8,
+                    10,
+                    12
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "colorimetry": {
+              "state": "known",
+              "value": [
+                "default"
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            },
+            "link": {
+              "state": "known",
+              "value": {
+                "max_tmds_character_rate_khz": 165000,
+                "max_bpc": 8
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262845660
+              }
+            }
+          }
+        }
+      ],
+      "paths": [
+        {
+          "presentation_path": "wayland_color_managed",
+          "hops": [
+            {
+              "kind": "application",
+              "label": "application",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "renderer",
+              "label": "render SDR",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "compositor",
+              "label": "compositor",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the compositor's mode is not known"
+              }
+            },
+            {
+              "kind": "kms_driver",
+              "label": "nvidia",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            },
+            {
+              "kind": "sink",
+              "label": "LG FHD",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            }
+          ]
+        },
+        {
+          "presentation_path": "wayland",
+          "hops": [
+            {
+              "kind": "application",
+              "label": "application",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "renderer",
+              "label": "render SDR",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "compositor",
+              "label": "compositor",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the compositor's mode is not known"
+              }
+            },
+            {
+              "kind": "kms_driver",
+              "label": "nvidia",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            },
+            {
+              "kind": "sink",
+              "label": "LG FHD",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            }
+          ]
+        },
+        {
+          "presentation_path": "x11",
+          "hops": [
+            {
+              "kind": "application",
+              "label": "application",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "renderer",
+              "label": "render SDR",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "compositor",
+              "label": "X server",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the compositor's mode is not known"
+              }
+            },
+            {
+              "kind": "kms_driver",
+              "label": "nvidia",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            },
+            {
+              "kind": "sink",
+              "label": "LG FHD",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            }
+          ]
+        },
+        {
+          "presentation_path": "direct_kms",
+          "hops": [
+            {
+              "kind": "application",
+              "label": "application",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "renderer",
+              "label": "render SDR",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "kms_driver",
+              "label": "nvidia",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            },
+            {
+              "kind": "sink",
+              "label": "LG FHD",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "no active mode is known"
+              }
+            }
+          ]
+        }
       ]
     },
     {
@@ -3047,6 +7627,84 @@
           "caps": {}
         }
       ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "HDR_LUMINANCE_UNKNOWN",
+      "severity": "info",
+      "endpoint": "card1-DP-2",
+      "presentation_path": "wayland_color_managed",
+      "hop": "sink",
+      "evidence": [
+        {
+          "label": "e.sink.hdr_formats",
+          "value": [
+            "hdr10"
+          ],
+          "provenance": {
+            "layer": "sink_chain",
+            "source": {
+              "kind": "file",
+              "path": "/sys/class/drm/card1-DP-2/edid"
+            },
+            "read_at_ms": 1795262845660
+          }
+        },
+        {
+          "label": "e.sink.model",
+          "value": "LC34G55T",
+          "provenance": {
+            "layer": "sink_chain",
+            "source": {
+              "kind": "file",
+              "path": "/sys/class/drm/card1-DP-2/edid"
+            },
+            "read_at_ms": 1795262845660
+          }
+        }
+      ],
+      "confidence": "measured",
+      "hint": {
+        "text": "The display states no peak luminance, so players guess when they tone-map (mpv: set target-peak to the display's measured or specified peak)."
+      }
+    },
+    {
+      "code": "VRR_RANGE_NARROW",
+      "severity": "info",
+      "endpoint": "card1-DP-3",
+      "presentation_path": "wayland_color_managed",
+      "hop": "sink",
+      "evidence": [
+        {
+          "label": "e.sink.vrr_min_hz",
+          "value": 48.0,
+          "provenance": {
+            "layer": "sink_chain",
+            "source": {
+              "kind": "file",
+              "path": "/sys/class/drm/card1-DP-3/edid"
+            },
+            "read_at_ms": 1795262845660
+          }
+        },
+        {
+          "label": "e.sink.vrr_max_hz",
+          "value": 75.0,
+          "provenance": {
+            "layer": "sink_chain",
+            "source": {
+              "kind": "file",
+              "path": "/sys/class/drm/card1-DP-3/edid"
+            },
+            "read_at_ms": 1795262845660
+          }
+        }
+      ],
+      "confidence": "measured",
+      "hint": {
+        "text": "The VRR range 48.0–75.0 Hz is too narrow for low-framerate compensation: below 48.0 fps it stutters. Some displays offer a wider range in their own menu."
+      }
     }
   ]
 }

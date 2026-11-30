@@ -66,7 +66,10 @@ fn lab_desktops_get_a_set_per_path() {
         let modes = set.caps.modes.as_ref().unwrap().known().unwrap();
         assert!(modes.iter().any(|m| m.width == 1280 && m.height == 800));
         let cf = set.caps.color_formats.as_ref().unwrap().known().unwrap();
-        assert!(cf.iter().all(|c| c.bit_depths.iter().all(|d| *d <= 8)), "{name}");
+        assert!(
+            cf.iter().all(|c| c.bit_depths.iter().all(|d| *d <= 8)),
+            "{name}"
+        );
         // SDR-only paths: no HDR, default colorimetry only.
         if let Some(h) = set.caps.hdr.as_ref().and_then(|h| h.known()) {
             assert!(h.formats.is_empty(), "{name}");

@@ -11,7 +11,7 @@ use displaycaps_model::{
     PresentationPath, Snapshot,
 };
 
-use crate::paths::{hw_decode, rate_fits};
+use crate::paths::{fitting_rate, hw_decode};
 
 /// The answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,7 +58,11 @@ pub fn can_show(
         ));
     };
     if let Availability::Unknown { detail, .. } = &eff.availability {
-        return Answer::Unknown(detail.clone().unwrap_or_else(|| "path not available".into()));
+        return Answer::Unknown(
+            detail
+                .clone()
+                .unwrap_or_else(|| "path not available".into()),
+        );
     }
     let by = |field| {
         eff.limited_by
@@ -85,7 +89,7 @@ pub fn can_show(
                     };
                 }
                 if let Some(fr) = content.frame_rate_millihz
-                    && !big.iter().any(|m| rate_fits(m.refresh_millihz, fr))
+                    && !big.iter().any(|m| fitting_rate(m, fr).is_some())
                 {
                     return Answer::No {
                         hop: by(F::Modes).unwrap_or(HopKind::Sink),
@@ -104,18 +108,39 @@ pub fn can_show(
         match eff.caps.hdr.as_ref().and_then(|h| h.known()) {
             None => missing.push("hdr"),
             Some(h) => {
-                let ok = h.formats.contains(&want);
-                if !ok {
-                    let hop = by(F::Hdr).unwrap_or(HopKind::Sink);
-                    let reason = match (want, hop) {
-                        (HdrFormat::DolbyVision | HdrFormat::Hdr10Plus, HopKind::KmsDriver) => {
-                            format!("{want:?} needs dynamic metadata, which KMS can't send")
-                        }
-                        (_, HopKind::Compositor) => format!(
-                            "{want:?} doesn't pass the compositor on this path (HDR off, or a \
-                             path without colour management)"
-                        ),
-                        _ => format!("the sink doesn't accept {want:?}"),
+                if !h.formats.contains(&want) {
+                    // Which layer removed this format: the sink never had it; dynamic HDR stops at
+                    // KMS; anything else the sink takes was dropped by the compositor.
+                    let sink_has = e
+                        .sink
+                        .as_ref()
+                        .and_then(|s| s.video.hdr.as_ref())
+                        .and_then(|h| h.known())
+                        .is_some_and(|h| h.formats.contains(&want));
+                    let dynamic = matches!(want, HdrFormat::DolbyVision | HdrFormat::Hdr10Plus);
+                    let (hop, reason) = if !sink_has {
+                        (HopKind::Sink, format!("the sink doesn't accept {want:?}"))
+                    } else if dynamic {
+                        (
+                            HopKind::KmsDriver,
+                            format!("{want:?} needs dynamic metadata, which KMS can't send"),
+                        )
+                    } else {
+                        (
+                            by(F::Hdr)
+                                .filter(|h| *h != HopKind::KmsDriver)
+                                .or_else(|| {
+                                    eff.limited_by
+                                        .iter()
+                                        .find(|l| l.field == F::Hdr && l.layer != LayerKind::Kms)
+                                        .map(|l| hop_of(l.layer))
+                                })
+                                .unwrap_or(HopKind::Compositor),
+                            format!(
+                                "{want:?} doesn't pass the compositor on this path (HDR off, or a \
+                                 path without colour management)"
+                            ),
+                        )
                     };
                     return Answer::No { hop, reason };
                 }

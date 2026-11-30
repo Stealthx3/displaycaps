@@ -8,8 +8,10 @@
 //! sink's limits are used and the layer is `partial`; when a better format was rejected only for
 //! lack of knowledge, the format is reported unknown with both candidates named.
 
-pub(crate) use displaycaps_link::policy::{frl_gate, kernel_version, normalize_driver, source_limits};
 use displaycaps_link::policy::sink_formats;
+pub(crate) use displaycaps_link::policy::{
+    frl_gate, kernel_version, normalize_driver, source_limits,
+};
 use displaycaps_link::{FrlGate, LinkKind, Request, SinkFormats, SourceLimits};
 use displaycaps_model::{
     Availability, CapabilitySet, ChainDevice, ChainDeviceKind, ColorFormat, Confidence,
@@ -351,8 +353,7 @@ pub struct Scenario {
 }
 
 /// Works out the link for a [`Scenario`]: the layer, or why the mode isn't in the EDID.
-#[doc(hidden)]
-pub fn explain(s: &Scenario) -> Result<LayerCapabilities, String> {
+fn parts(s: &Scenario) -> Result<ScenarioParts, String> {
     use displaycaps_model::Selection;
     let mut sink = crate::sink::sink_record(
         &s.edid,
@@ -448,18 +449,102 @@ pub fn explain(s: &Scenario) -> Result<LayerCapabilities, String> {
     source.max_tmds_khz = s.source_tmds_khz;
     source.max_frl = s.source_frl;
     source.dsc = s.source_dsc;
-    Ok(link_layer(&Inputs {
+    let link = link_layer(&Inputs {
         connector: &s.connector,
         subconnector: s.subconnector.as_deref(),
         sink: Some(&sink),
         kms: Some(&kms),
         mst: false,
         driver: Some(&s.driver),
-        frl,
+        frl: frl.clone(),
         source: Some(source),
         with_detail: true,
         now: 0,
-    }))
+    });
+    Ok(ScenarioParts {
+        sink,
+        kms,
+        params,
+        frl,
+        link,
+    })
+}
+
+/// What a scenario simulates, before it becomes a link layer or an endpoint.
+struct ScenarioParts {
+    sink: SinkRecord,
+    kms: KmsState,
+    params: Vec<ModuleParameter>,
+    frl: FrlGate,
+    link: LayerCapabilities,
+}
+
+/// The link layer a scenario works out (`displaycaps link`, the phase 4 gate).
+#[doc(hidden)]
+pub fn explain(s: &Scenario) -> Result<LayerCapabilities, String> {
+    parts(s).map(|p| p.link)
+}
+
+/// A whole simulated endpoint for a scenario: the sink record, the kernel driver (name,
+/// parameters, FRL gate), KMS and the link, each `read`. Lab tooling and gate tests (phase 7
+/// rules on the simulated HTPC), not part of the API.
+#[doc(hidden)]
+pub fn scenario_endpoint(s: &Scenario) -> Result<displaycaps_model::Endpoint, String> {
+    use displaycaps_model::{ConnectionStatus, DriverDetail, Endpoint, EndpointClass, EndpointId};
+    let p = parts(s)?;
+    let prov = |layer| Provenance {
+        layer,
+        source: Source::Command {
+            name: "displaycaps link (simulated)".into(),
+        },
+        read_at_ms: 0,
+    };
+    let kms_modes = p.sink.video.modes.clone();
+    let layer = |layer, caps, detail| LayerCapabilities {
+        layer,
+        availability: Availability::Read,
+        caps,
+        detail: Some(detail),
+    };
+    let driver = DriverDetail {
+        driver: Value::measured(s.driver.clone(), prov(LayerKind::KernelDriver)),
+        parameters: Value::measured(p.params.clone(), prov(LayerKind::KernelDriver)),
+        features: frl_feature(&p.frl, 0).into_iter().collect(),
+    };
+    Ok(Endpoint {
+        id: EndpointId(format!(
+            "card0-{}-1",
+            match s.connector {
+                ConnectorType::Hdmi => "HDMI-A",
+                ConnectorType::DisplayPort => "DP",
+                _ => "Virtual",
+            }
+        )),
+        class: EndpointClass::External,
+        connector: Value::measured(s.connector.clone(), prov(LayerKind::HostHardware)),
+        status: Value::measured(ConnectionStatus::Connected, prov(LayerKind::Kms)),
+        name: None,
+        correlation: vec![],
+        sink: Some(p.sink),
+        layers: vec![
+            layer(
+                LayerKind::KernelDriver,
+                CapabilitySet::default(),
+                LayerDetail::KernelDriver(driver),
+            ),
+            layer(
+                LayerKind::Kms,
+                CapabilitySet {
+                    modes: kms_modes,
+                    ..CapabilitySet::default()
+                },
+                LayerDetail::Kms(p.kms),
+            ),
+            p.link,
+        ],
+        effective: vec![],
+        paths: vec![],
+    })
 }
 
 #[cfg(test)]

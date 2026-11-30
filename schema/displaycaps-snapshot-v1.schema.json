@@ -6559,6 +6559,13 @@
           "items": {
             "$ref": "#/$defs/Loss"
           }
+        },
+        "unverified": {
+          "description": "What could not be checked, e.g. the GPU's link limits (the sink's were assumed).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [

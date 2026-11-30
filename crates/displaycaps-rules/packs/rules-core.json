@@ -272,8 +272,7 @@
       ],
       "confidence": "inferred",
       "hint": {
-        "generic": "{app.bit_depth}-bit content reaches the display at {e.link.bit_depth} bits (max bpc {e.kms.max_bpc}); expect banding in gradients.",
-        "kwin": "{app.bit_depth}-bit content reaches the display at {e.link.bit_depth} bits (max bpc {e.kms.max_bpc}). KWin raises max bpc when HDR is on: System Settings → Display & Monitor → High Dynamic Range."
+        "generic": "{app.bit_depth}-bit content reaches the display at {e.link.bit_depth} bits (max bpc {e.kms.max_bpc}); expect banding in gradients. When max bpc is below the content's depth, the compositor sets it (KWin and GNOME raise it with HDR on); otherwise the link can't carry more at this mode: a lower refresh (for film, 23.976 Hz) frees bandwidth."
       }
     },
     {

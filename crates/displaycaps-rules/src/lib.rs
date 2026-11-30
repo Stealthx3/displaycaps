@@ -64,7 +64,8 @@ pub fn analyze(s: &mut Snapshot, previous: Option<&Snapshot>, rules: &RuleSet) {
 }
 
 fn findings(s: &mut Snapshot, previous: Option<&Snapshot>, rules: &RuleSet) {
-    let g = facts::global(s);
+    let mut g = facts::global(s);
+    g.extend(&facts::global_extra(s));
     let family = s
         .environment
         .as_ref()
@@ -86,7 +87,12 @@ fn findings(s: &mut Snapshot, previous: Option<&Snapshot>, rules: &RuleSet) {
             f.extend(&facts::endpoint(s, e, prev));
             // The endpoint's own compositor wins for hints when the session didn't name one.
             let comp = compositor.or_else(|| paths::compositor(e).map(|c| c.compositor));
-            (e.id.clone(), f, comp, paths::preferred_path(e, s.content.as_ref()))
+            (
+                e.id.clone(),
+                f,
+                comp,
+                paths::preferred_path(e, s.content.as_ref()),
+            )
         })
         .collect();
     let mut out = vec![];

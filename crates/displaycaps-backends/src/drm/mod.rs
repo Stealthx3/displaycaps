@@ -505,20 +505,30 @@ fn connector_in_scope(scope: &ProbeScope, c: &SysConnector) -> bool {
     scope.includes_endpoint(class, &EndpointId(c.name.clone()))
 }
 
-/// Loads quirk data: the bundled pack, then `/etc/displaycaps/quirks/*.json`, then the app's
-/// directories, later ones overriding earlier ones.
-pub(crate) fn quirks(root: &SystemRoot, opts: &ProbeOptions) -> QuirkSet {
+/// Pack texts of one kind: `/etc/displaycaps/<kind>/*.json`, then the app's directories, in
+/// order (later ones override earlier ones by id or code).
+fn pack_texts(
+    root: &SystemRoot,
+    kind: &str,
+    app_dirs: &[std::path::PathBuf],
+) -> Vec<(String, String)> {
     let mut texts: Vec<(String, String)> = vec![];
-    let sys = "/etc/displaycaps/quirks";
-    if let Ok(entries) = root.read_dir(sys) {
-        for e in entries.iter().filter(|e| e.name.ends_with(".json")) {
-            let p = format!("{sys}/{}", e.name);
+    let sys = format!("/etc/displaycaps/{kind}");
+    if let Ok(entries) = root.read_dir(&sys) {
+        let mut names: Vec<_> = entries
+            .iter()
+            .filter(|e| e.name.ends_with(".json"))
+            .map(|e| e.name.clone())
+            .collect();
+        names.sort();
+        for n in names {
+            let p = format!("{sys}/{n}");
             if let Ok(t) = root.read_string(&p) {
                 texts.push((p, t));
             }
         }
     }
-    for dir in &opts.quirk_dirs {
+    for dir in app_dirs {
         let mut files: Vec<_> = std::fs::read_dir(dir)
             .into_iter()
             .flatten()
@@ -533,14 +543,31 @@ pub(crate) fn quirks(root: &SystemRoot, opts: &ProbeOptions) -> QuirkSet {
             }
         }
     }
-    let bundled = QuirkSet::bundled();
+    texts
+}
+
+/// Loads quirk data: the bundled pack, then `/etc/displaycaps/quirks/*.json`, then the app's
+/// directories, later ones overriding earlier ones.
+pub(crate) fn quirks(root: &SystemRoot, opts: &ProbeOptions) -> QuirkSet {
+    let texts = pack_texts(root, "quirks", &opts.quirk_dirs);
     if texts.is_empty() {
-        return bundled;
+        return QuirkSet::bundled();
     }
     let mut packs: Vec<(String, &str)> =
         vec![("bundled".into(), displaycaps_rules::quirks::BUNDLED)];
     packs.extend(texts.iter().map(|(o, t)| (o.clone(), t.as_str())));
     QuirkSet::load(packs)
+}
+
+/// Loads rule packs: the bundled starter pack, then `/etc/displaycaps/rules/*.json`, then the
+/// app's directories; a later rule replaces an earlier one with the same code, and a rule with a
+/// `null` condition turns the code off.
+pub(crate) fn rules(root: &SystemRoot, opts: &ProbeOptions) -> displaycaps_rules::RuleSet {
+    let texts = pack_texts(root, "rules", &opts.rule_dirs);
+    let mut packs: Vec<(String, &str)> =
+        vec![("bundled".into(), displaycaps_rules::engine::BUNDLED)];
+    packs.extend(texts.iter().map(|(o, t)| (o.clone(), t.as_str())));
+    displaycaps_rules::RuleSet::load(packs)
 }
 
 fn prov(layer: LayerKind, source: Source, at: u64) -> Provenance {

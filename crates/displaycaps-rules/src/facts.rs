@@ -16,9 +16,8 @@ use serde::Serialize;
 use serde_json::{Value as J, json};
 
 use displaycaps_model::{
-    Availability, ColorFormat, Confidence, DynamicHdr, Endpoint, Eotf, HdrFormat,
-    LayerDetail, LayerKind, LinkSignal, Provenance, QuantRange, QuirkEffect,
-    Sandbox, Snapshot, Source, Value,
+    Availability, ColorFormat, Confidence, DynamicHdr, Endpoint, Eotf, HdrFormat, LayerDetail,
+    LayerKind, LinkSignal, Provenance, QuantRange, QuirkEffect, Sandbox, Snapshot, Source, Value,
 };
 
 use crate::paths;
@@ -215,7 +214,10 @@ pub fn global_extra(s: &Snapshot) -> Facts {
                     let line = format!(
                         "{api} driver {} for {} ({})",
                         g.expected_driver,
-                        dev.card.as_deref().or(dev.render_node.as_deref()).unwrap_or("a GPU"),
+                        dev.card
+                            .as_deref()
+                            .or(dev.render_node.as_deref())
+                            .unwrap_or("a GPU"),
                         g.kernel_driver
                     );
                     if !gaps.contains(&line) {
@@ -255,7 +257,7 @@ pub fn endpoint(s: &Snapshot, e: &Endpoint, prev: Option<&Endpoint>) -> Facts {
 }
 
 fn sink_facts(f: &mut Facts, e: &Endpoint, prev: Option<&Endpoint>) {
-    let connected = e.status.known().map(|s| enum_name(s)) == Some(json!("connected"));
+    let connected = e.status.known().map(enum_name) == Some(json!("connected"));
     if !connected && e.sink.is_none() {
         return;
     }
@@ -263,7 +265,9 @@ fn sink_facts(f: &mut Facts, e: &Endpoint, prev: Option<&Endpoint>) {
     let Some(sink) = &e.sink else {
         return;
     };
-    f.set_value("e.sink.edid_valid", &sink.edid, |i| json!(i.checksums_valid));
+    f.set_value("e.sink.edid_valid", &sink.edid, |i| {
+        json!(i.checksums_valid)
+    });
     if let (Some(p), Some(now)) = (
         prev.and_then(|p| p.sink.as_ref())
             .and_then(|s| s.identity.sink_key.known()),
@@ -313,9 +317,13 @@ fn sink_facts(f: &mut Facts, e: &Endpoint, prev: Option<&Endpoint>) {
         f.set_value("e.sink.vrr_lfc", vrr, |r| json!(r.supports_lfc()));
     }
     if let Some(q) = &v.quantization {
-        f.set_value("e.sink.rgb_range_selectable", q, |q| json!(q.rgb_selectable));
+        f.set_value("e.sink.rgb_range_selectable", q, |q| {
+            json!(q.rgb_selectable)
+        });
     }
-    f.set_value("e.sink.allm", &sink.link, |l| l.allm.map_or(J::Null, |a| json!(a)));
+    f.set_value("e.sink.allm", &sink.link, |l| {
+        l.allm.map_or(J::Null, |a| json!(a))
+    });
     f.set_value("e.sink.frl", &sink.link, |l| json!(l.max_frl.is_some()));
     f.set_value("e.sink.max_tmds_mhz", &sink.link, |l| {
         l.max_tmds_character_rate_khz
@@ -492,11 +500,15 @@ fn path_facts(f: &mut Facts, s: &Snapshot, e: &Endpoint) {
     }
     // Dynamic HDR on any path (none carries it today, but a path that did would count).
     let any_dynamic = e.effective.iter().any(|x| {
-        x.caps.hdr.as_ref().and_then(|h| h.known()).is_some_and(|h| {
-            h.formats
-                .iter()
-                .any(|f| matches!(f, HdrFormat::DolbyVision | HdrFormat::Hdr10Plus))
-        })
+        x.caps
+            .hdr
+            .as_ref()
+            .and_then(|h| h.known())
+            .is_some_and(|h| {
+                h.formats
+                    .iter()
+                    .any(|f| matches!(f, HdrFormat::DolbyVision | HdrFormat::Hdr10Plus))
+            })
     });
     if !e.effective.is_empty() {
         f.set("e.paths.dynamic_hdr", json!(any_dynamic));
@@ -527,21 +539,20 @@ fn path_facts(f: &mut Facts, s: &Snapshot, e: &Endpoint) {
         );
         f.set("e.mode.refresh_hz", hz(m.refresh_millihz));
         if let Some(Value::Known { value: modes, .. }) = &eff.caps.modes {
-            let better = modes.iter().find(|x| {
-                x.width == m.width
-                    && x.height == m.height
-                    && !x.interlaced
-                    && paths::rate_fits(x.refresh_millihz, fr)
+            let better = modes.iter().find_map(|x| {
+                (x.width == m.width && x.height == m.height && !x.interlaced)
+                    .then(|| paths::fitting_rate(x, fr).map(|r| (x, r)))
+                    .flatten()
             });
             f.set("e.path.fitting_mode_exists", json!(better.is_some()));
-            if let Some(b) = better {
+            if let Some((b, r)) = better {
                 f.set(
                     "e.path.fitting_mode",
                     json!(format!(
                         "{}×{} at {:.3} Hz",
                         b.width,
                         b.height,
-                        f64::from(b.refresh_millihz) / 1000.0
+                        f64::from(r) / 1000.0
                     )),
                 );
             }

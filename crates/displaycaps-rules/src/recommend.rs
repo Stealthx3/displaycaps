@@ -19,7 +19,7 @@ use displaycaps_model::{
     Loss, LossKind, Mode, PresentationPath, Recommendation, Snapshot,
 };
 
-use crate::paths::{compositor, driver, rate_fits};
+use crate::paths::{alternate_rate, at_rate, compositor, driver, rate_fits};
 
 fn link_kind(e: &Endpoint) -> Option<LinkKind> {
     match e.connector.known()? {
@@ -41,6 +41,13 @@ fn frl_gate(e: &Endpoint) -> FrlGate {
     }
 }
 
+/// Ranking of a candidate: refresh fits, carries the content's depth and chroma, depth, chroma,
+/// refresh. Higher wins.
+type RankKey = (bool, bool, u8, u8, u32);
+
+/// A link format: colour format, depth, and whether it was worked out (not assumed).
+type LinkFormat = (ColorFormat, u8, bool);
+
 fn chroma_rank(f: ColorFormat) -> u8 {
     match f {
         ColorFormat::Rgb | ColorFormat::Ycbcr444 => 3,
@@ -52,12 +59,7 @@ fn chroma_rank(f: ColorFormat) -> u8 {
 /// The link format for one mode: `(format, depth, worked out)`. When the link can't be worked
 /// out (a DisplayPort rate, an unknown GPU limit), the sink's best format at the asked depth is
 /// assumed and `worked out` is false.
-fn link_format(
-    e: &Endpoint,
-    mode: &Mode,
-    depth: u8,
-    kind: Option<LinkKind>,
-) -> Option<(ColorFormat, u8, bool)> {
+fn link_format(e: &Endpoint, mode: &Mode, depth: u8, kind: Option<LinkKind>) -> Option<LinkFormat> {
     let sink = e.sink.as_ref()?;
     let drv = driver(e)
         .and_then(|d| d.driver.known())
@@ -117,7 +119,9 @@ pub fn best_mode_for(
         .find(|x| x.presentation_path == path)
         .ok_or("no effective set for the path (no sink, or `effective` not in the scope)")?;
     if let Availability::Unknown { detail, .. } = &eff.availability {
-        return Err(detail.clone().unwrap_or_else(|| "path not available".into()));
+        return Err(detail
+            .clone()
+            .unwrap_or_else(|| "path not available".into()));
     }
     let modes: Vec<&Mode> = eff
         .caps
@@ -136,7 +140,11 @@ pub fn best_mode_for(
     let native = modes
         .iter()
         .find(|m| m.preferred)
-        .or_else(|| modes.iter().max_by_key(|m| u32::from(m.width) * u32::from(m.height)))
+        .or_else(|| {
+            modes
+                .iter()
+                .max_by_key(|m| u32::from(m.width) * u32::from(m.height))
+        })
         .copied();
     let fits = |m: &Mode| {
         content.width.is_none_or(|w| m.width >= w) && content.height.is_none_or(|h| m.height >= h)
@@ -182,8 +190,20 @@ pub fn best_mode_for(
 
     // Candidates at that size.
     let kind = link_kind(e);
-    let mut best: Option<((bool, bool, u8, u8, u32), &Mode, (ColorFormat, u8, bool))> = None;
+    let mut best: Option<(RankKey, &Mode, LinkFormat)> = None;
+    // Each mode at its own rate and, for a CTA-861 mode, at its 1000/1001 rate.
+    let mut candidates: Vec<Mode> = vec![];
     for m in modes.iter().filter(|m| (m.width, m.height) == size) {
+        candidates.push((*m).clone());
+        if let Some(alt) = alternate_rate(m)
+            && !modes
+                .iter()
+                .any(|x| x.width == m.width && x.height == m.height && x.refresh_millihz == alt)
+        {
+            candidates.push(at_rate(m, alt));
+        }
+    }
+    for m in &candidates {
         let rate_ok = content
             .frame_rate_millihz
             .is_none_or(|fr| rate_fits(m.refresh_millihz, fr));

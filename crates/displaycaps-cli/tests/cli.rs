@@ -68,6 +68,20 @@ fn probe_rejects_unknown_options_and_layers() {
     assert!(!bin().args(["probe", "--bogus"]).status().unwrap().success());
     assert!(
         !bin()
+            .args(["probe", "--hdr", "hdr11"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    assert!(
+        !bin()
+            .args(["probe", "--content", "4k@24"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    assert!(
+        !bin()
             .args(["probe", "--layer", "audio"])
             .status()
             .unwrap()

@@ -2108,6 +2108,1735 @@
             }
           }
         }
+      ],
+      "effective": [
+        {
+          "presentation_path": "wayland_color_managed",
+          "availability": {
+            "state": "read"
+          },
+          "caps": {
+            "modes": {
+              "state": "known",
+              "value": [
+                {
+                  "width": 1280,
+                  "height": 800,
+                  "refresh_millihz": 74994,
+                  "timing": {
+                    "pixel_clock_khz": 107300,
+                    "h_total": 1728,
+                    "v_total": 828,
+                    "h_sync_positive": false,
+                    "v_sync_positive": false
+                  },
+                  "preferred": true,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 5120,
+                  "height": 2160,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 742500,
+                    "h_total": 6600,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 125,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 4096,
+                  "height": 2160,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 594000,
+                    "h_total": 5280,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 101,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 3840,
+                  "height": 2160,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 594000,
+                    "h_total": 4400,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 97,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 3840,
+                  "height": 2160,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 593407,
+                    "h_total": 4400,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 3840,
+                  "height": 2160,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 594000,
+                    "h_total": 5280,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 96,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1440,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 234000,
+                    "h_total": 2600,
+                    "v_total": 1500,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1080,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 185625,
+                    "h_total": 3300,
+                    "v_total": 1125,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 89,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1856,
+                  "height": 1392,
+                  "refresh_millihz": 59995,
+                  "timing": {
+                    "pixel_clock_khz": 218250,
+                    "h_total": 2528,
+                    "v_total": 1439,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1792,
+                  "height": 1344,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 204750,
+                    "h_total": 2448,
+                    "v_total": 1394,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 2048,
+                  "height": 1152,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 162000,
+                    "h_total": 2250,
+                    "v_total": 1200,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1200,
+                  "refresh_millihz": 59885,
+                  "timing": {
+                    "pixel_clock_khz": 193250,
+                    "h_total": 2592,
+                    "v_total": 1245,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2200,
+                    "v_total": 1125,
+                    "h_sync_positive": false,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2640,
+                    "v_total": 1125,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 31,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1600,
+                  "height": 1200,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 162000,
+                    "h_total": 2160,
+                    "v_total": 1250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1680,
+                  "height": 1050,
+                  "refresh_millihz": 59954,
+                  "timing": {
+                    "pixel_clock_khz": 146250,
+                    "h_total": 2240,
+                    "v_total": 1089,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1400,
+                  "height": 1050,
+                  "refresh_millihz": 59978,
+                  "timing": {
+                    "pixel_clock_khz": 121750,
+                    "h_total": 1864,
+                    "v_total": 1089,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 60020,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1688,
+                    "v_total": 1066,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1440,
+                  "height": 900,
+                  "refresh_millihz": 59887,
+                  "timing": {
+                    "pixel_clock_khz": 106500,
+                    "h_total": 1904,
+                    "v_total": 934,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 960,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1800,
+                    "v_total": 1000,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1360,
+                  "height": 768,
+                  "refresh_millihz": 60015,
+                  "timing": {
+                    "pixel_clock_khz": 85500,
+                    "h_total": 1792,
+                    "v_total": 795,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 768,
+                  "refresh_millihz": 59870,
+                  "timing": {
+                    "pixel_clock_khz": 79500,
+                    "h_total": 1664,
+                    "v_total": 798,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 60004,
+                  "timing": {
+                    "pixel_clock_khz": 65000,
+                    "h_total": 1344,
+                    "v_total": 806,
+                    "h_sync_positive": false,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 60317,
+                  "timing": {
+                    "pixel_clock_khz": 40000,
+                    "h_total": 1056,
+                    "v_total": 628,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262765032
+              }
+            },
+            "color_formats": {
+              "state": "known",
+              "value": [
+                {
+                  "format": "rgb",
+                  "bit_depths": [
+                    8
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262765032
+              }
+            },
+            "colorimetry": {
+              "state": "known",
+              "value": [
+                "default"
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262765032
+              }
+            },
+            "link": {
+              "state": "known",
+              "value": {
+                "max_bpc": 8
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262765032
+              }
+            }
+          },
+          "limited_by": [
+            {
+              "layer": "compositor",
+              "field": "modes"
+            }
+          ]
+        },
+        {
+          "presentation_path": "wayland",
+          "availability": {
+            "state": "read"
+          },
+          "caps": {
+            "modes": {
+              "state": "known",
+              "value": [
+                {
+                  "width": 1280,
+                  "height": 800,
+                  "refresh_millihz": 74994,
+                  "timing": {
+                    "pixel_clock_khz": 107300,
+                    "h_total": 1728,
+                    "v_total": 828,
+                    "h_sync_positive": false,
+                    "v_sync_positive": false
+                  },
+                  "preferred": true,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 5120,
+                  "height": 2160,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 742500,
+                    "h_total": 6600,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 125,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 4096,
+                  "height": 2160,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 594000,
+                    "h_total": 5280,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 101,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 3840,
+                  "height": 2160,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 594000,
+                    "h_total": 4400,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 97,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 3840,
+                  "height": 2160,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 593407,
+                    "h_total": 4400,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 3840,
+                  "height": 2160,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 594000,
+                    "h_total": 5280,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 96,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1440,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 234000,
+                    "h_total": 2600,
+                    "v_total": 1500,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1080,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 185625,
+                    "h_total": 3300,
+                    "v_total": 1125,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 89,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1856,
+                  "height": 1392,
+                  "refresh_millihz": 59995,
+                  "timing": {
+                    "pixel_clock_khz": 218250,
+                    "h_total": 2528,
+                    "v_total": 1439,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1792,
+                  "height": 1344,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 204750,
+                    "h_total": 2448,
+                    "v_total": 1394,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 2048,
+                  "height": 1152,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 162000,
+                    "h_total": 2250,
+                    "v_total": 1200,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1200,
+                  "refresh_millihz": 59885,
+                  "timing": {
+                    "pixel_clock_khz": 193250,
+                    "h_total": 2592,
+                    "v_total": 1245,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2200,
+                    "v_total": 1125,
+                    "h_sync_positive": false,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2640,
+                    "v_total": 1125,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 31,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1600,
+                  "height": 1200,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 162000,
+                    "h_total": 2160,
+                    "v_total": 1250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1680,
+                  "height": 1050,
+                  "refresh_millihz": 59954,
+                  "timing": {
+                    "pixel_clock_khz": 146250,
+                    "h_total": 2240,
+                    "v_total": 1089,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1400,
+                  "height": 1050,
+                  "refresh_millihz": 59978,
+                  "timing": {
+                    "pixel_clock_khz": 121750,
+                    "h_total": 1864,
+                    "v_total": 1089,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 60020,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1688,
+                    "v_total": 1066,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1440,
+                  "height": 900,
+                  "refresh_millihz": 59887,
+                  "timing": {
+                    "pixel_clock_khz": 106500,
+                    "h_total": 1904,
+                    "v_total": 934,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 960,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1800,
+                    "v_total": 1000,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1360,
+                  "height": 768,
+                  "refresh_millihz": 60015,
+                  "timing": {
+                    "pixel_clock_khz": 85500,
+                    "h_total": 1792,
+                    "v_total": 795,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 768,
+                  "refresh_millihz": 59870,
+                  "timing": {
+                    "pixel_clock_khz": 79500,
+                    "h_total": 1664,
+                    "v_total": 798,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 60004,
+                  "timing": {
+                    "pixel_clock_khz": 65000,
+                    "h_total": 1344,
+                    "v_total": 806,
+                    "h_sync_positive": false,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 60317,
+                  "timing": {
+                    "pixel_clock_khz": 40000,
+                    "h_total": 1056,
+                    "v_total": 628,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262765032
+              }
+            },
+            "color_formats": {
+              "state": "known",
+              "value": [
+                {
+                  "format": "rgb",
+                  "bit_depths": [
+                    8
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262765032
+              }
+            },
+            "colorimetry": {
+              "state": "known",
+              "value": [
+                "default"
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262765032
+              }
+            },
+            "link": {
+              "state": "known",
+              "value": {
+                "max_bpc": 8
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262765032
+              }
+            }
+          },
+          "limited_by": [
+            {
+              "layer": "compositor",
+              "field": "modes"
+            }
+          ]
+        },
+        {
+          "presentation_path": "x11",
+          "availability": {
+            "state": "partial"
+          },
+          "caps": {
+            "modes": {
+              "state": "known",
+              "value": [
+                {
+                  "width": 1280,
+                  "height": 800,
+                  "refresh_millihz": 74994,
+                  "timing": {
+                    "pixel_clock_khz": 107300,
+                    "h_total": 1728,
+                    "v_total": 828,
+                    "h_sync_positive": false,
+                    "v_sync_positive": false
+                  },
+                  "preferred": true,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 5120,
+                  "height": 2160,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 742500,
+                    "h_total": 6600,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 125,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 4096,
+                  "height": 2160,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 594000,
+                    "h_total": 5280,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 101,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 3840,
+                  "height": 2160,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 594000,
+                    "h_total": 4400,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 97,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 3840,
+                  "height": 2160,
+                  "refresh_millihz": 59940,
+                  "timing": {
+                    "pixel_clock_khz": 593407,
+                    "h_total": 4400,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 3840,
+                  "height": 2160,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 594000,
+                    "h_total": 5280,
+                    "v_total": 2250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 96,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1440,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 234000,
+                    "h_total": 2600,
+                    "v_total": 1500,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 2560,
+                  "height": 1080,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 185625,
+                    "h_total": 3300,
+                    "v_total": 1125,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 89,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1856,
+                  "height": 1392,
+                  "refresh_millihz": 59995,
+                  "timing": {
+                    "pixel_clock_khz": 218250,
+                    "h_total": 2528,
+                    "v_total": 1439,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1792,
+                  "height": 1344,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 204750,
+                    "h_total": 2448,
+                    "v_total": 1394,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 2048,
+                  "height": 1152,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 162000,
+                    "h_total": 2250,
+                    "v_total": 1200,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1200,
+                  "refresh_millihz": 59885,
+                  "timing": {
+                    "pixel_clock_khz": 193250,
+                    "h_total": 2592,
+                    "v_total": 1245,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2200,
+                    "v_total": 1125,
+                    "h_sync_positive": false,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1920,
+                  "height": 1080,
+                  "refresh_millihz": 50000,
+                  "timing": {
+                    "pixel_clock_khz": 148500,
+                    "h_total": 2640,
+                    "v_total": 1125,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "vic": 31,
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1600,
+                  "height": 1200,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 162000,
+                    "h_total": 2160,
+                    "v_total": 1250,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1680,
+                  "height": 1050,
+                  "refresh_millihz": 59954,
+                  "timing": {
+                    "pixel_clock_khz": 146250,
+                    "h_total": 2240,
+                    "v_total": 1089,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1400,
+                  "height": 1050,
+                  "refresh_millihz": 59978,
+                  "timing": {
+                    "pixel_clock_khz": 121750,
+                    "h_total": 1864,
+                    "v_total": 1089,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 1024,
+                  "refresh_millihz": 60020,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1688,
+                    "v_total": 1066,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1440,
+                  "height": 900,
+                  "refresh_millihz": 59887,
+                  "timing": {
+                    "pixel_clock_khz": 106500,
+                    "h_total": 1904,
+                    "v_total": 934,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 960,
+                  "refresh_millihz": 60000,
+                  "timing": {
+                    "pixel_clock_khz": 108000,
+                    "h_total": 1800,
+                    "v_total": 1000,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1360,
+                  "height": 768,
+                  "refresh_millihz": 60015,
+                  "timing": {
+                    "pixel_clock_khz": 85500,
+                    "h_total": 1792,
+                    "v_total": 795,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1280,
+                  "height": 768,
+                  "refresh_millihz": 59870,
+                  "timing": {
+                    "pixel_clock_khz": 79500,
+                    "h_total": 1664,
+                    "v_total": 798,
+                    "h_sync_positive": false,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 1024,
+                  "height": 768,
+                  "refresh_millihz": 60004,
+                  "timing": {
+                    "pixel_clock_khz": 65000,
+                    "h_total": 1344,
+                    "v_total": 806,
+                    "h_sync_positive": false,
+                    "v_sync_positive": false
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                },
+                {
+                  "width": 800,
+                  "height": 600,
+                  "refresh_millihz": 60317,
+                  "timing": {
+                    "pixel_clock_khz": 40000,
+                    "h_total": 1056,
+                    "v_total": 628,
+                    "h_sync_positive": true,
+                    "v_sync_positive": true
+                  },
+                  "sources": [
+                    "kms"
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262765032
+              }
+            },
+            "color_formats": {
+              "state": "known",
+              "value": [
+                {
+                  "format": "rgb",
+                  "bit_depths": [
+                    8
+                  ]
+                }
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262765032
+              }
+            },
+            "colorimetry": {
+              "state": "known",
+              "value": [
+                "default"
+              ],
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262765032
+              }
+            },
+            "link": {
+              "state": "known",
+              "value": {
+                "max_bpc": 8
+              },
+              "confidence": "inferred",
+              "provenance": {
+                "layer": "environment",
+                "source": {
+                  "kind": "derived",
+                  "from": "intersection of the path's layers"
+                },
+                "read_at_ms": 1795262765032
+              }
+            }
+          },
+          "limited_by": [
+            {
+              "layer": "compositor",
+              "field": "modes"
+            }
+          ]
+        },
+        {
+          "presentation_path": "direct_kms",
+          "availability": {
+            "state": "unknown",
+            "reason": "not_exposed",
+            "detail": "the compositor is DRM master; direct KMS needs a session of its own (a VT or a DRM lease)"
+          },
+          "caps": {}
+        }
+      ],
+      "paths": [
+        {
+          "presentation_path": "wayland_color_managed",
+          "hops": [
+            {
+              "kind": "application",
+              "label": "application",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "renderer",
+              "label": "render SDR",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "compositor",
+              "label": "Mutter Virtual-1",
+              "format": {
+                "state": "known",
+                "value": {
+                  "width": 1280,
+                  "height": 800,
+                  "rate_millihz": 74994
+                },
+                "confidence": "measured",
+                "provenance": {
+                  "layer": "environment",
+                  "source": {
+                    "kind": "derived",
+                    "from": "path report"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              }
+            },
+            {
+              "kind": "kms_driver",
+              "label": "virtio_gpu",
+              "format": {
+                "state": "known",
+                "value": {
+                  "width": 1280,
+                  "height": 800,
+                  "rate_millihz": 74994
+                },
+                "confidence": "measured",
+                "provenance": {
+                  "layer": "environment",
+                  "source": {
+                    "kind": "derived",
+                    "from": "path report"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              }
+            },
+            {
+              "kind": "link",
+              "label": "virtual",
+              "format": {
+                "state": "known",
+                "value": {
+                  "width": 1280,
+                  "height": 800,
+                  "rate_millihz": 74994,
+                  "color_format": "rgb",
+                  "bit_depth": 8
+                },
+                "confidence": "inferred",
+                "provenance": {
+                  "layer": "environment",
+                  "source": {
+                    "kind": "derived",
+                    "from": "path report"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              },
+              "rate_kbps": {
+                "state": "known",
+                "value": 2575200,
+                "confidence": "inferred",
+                "provenance": {
+                  "layer": "link",
+                  "source": {
+                    "kind": "derived",
+                    "from": "active mode, max bpc and color format (KMS), sink EDID, driver policy"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              },
+              "ceiling_kbps": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "a virtual output has no link"
+              }
+            },
+            {
+              "kind": "sink",
+              "label": "QEMU Monitor",
+              "format": {
+                "state": "known",
+                "value": {
+                  "width": 1280,
+                  "height": 800,
+                  "rate_millihz": 74994
+                },
+                "confidence": "measured",
+                "provenance": {
+                  "layer": "environment",
+                  "source": {
+                    "kind": "derived",
+                    "from": "path report"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              }
+            }
+          ]
+        },
+        {
+          "presentation_path": "wayland",
+          "hops": [
+            {
+              "kind": "application",
+              "label": "application",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "renderer",
+              "label": "render SDR",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "compositor",
+              "label": "Mutter Virtual-1",
+              "format": {
+                "state": "known",
+                "value": {
+                  "width": 1280,
+                  "height": 800,
+                  "rate_millihz": 74994
+                },
+                "confidence": "measured",
+                "provenance": {
+                  "layer": "environment",
+                  "source": {
+                    "kind": "derived",
+                    "from": "path report"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              }
+            },
+            {
+              "kind": "kms_driver",
+              "label": "virtio_gpu",
+              "format": {
+                "state": "known",
+                "value": {
+                  "width": 1280,
+                  "height": 800,
+                  "rate_millihz": 74994
+                },
+                "confidence": "measured",
+                "provenance": {
+                  "layer": "environment",
+                  "source": {
+                    "kind": "derived",
+                    "from": "path report"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              }
+            },
+            {
+              "kind": "link",
+              "label": "virtual",
+              "format": {
+                "state": "known",
+                "value": {
+                  "width": 1280,
+                  "height": 800,
+                  "rate_millihz": 74994,
+                  "color_format": "rgb",
+                  "bit_depth": 8
+                },
+                "confidence": "inferred",
+                "provenance": {
+                  "layer": "environment",
+                  "source": {
+                    "kind": "derived",
+                    "from": "path report"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              },
+              "rate_kbps": {
+                "state": "known",
+                "value": 2575200,
+                "confidence": "inferred",
+                "provenance": {
+                  "layer": "link",
+                  "source": {
+                    "kind": "derived",
+                    "from": "active mode, max bpc and color format (KMS), sink EDID, driver policy"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              },
+              "ceiling_kbps": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "a virtual output has no link"
+              }
+            },
+            {
+              "kind": "sink",
+              "label": "QEMU Monitor",
+              "format": {
+                "state": "known",
+                "value": {
+                  "width": 1280,
+                  "height": 800,
+                  "rate_millihz": 74994
+                },
+                "confidence": "measured",
+                "provenance": {
+                  "layer": "environment",
+                  "source": {
+                    "kind": "derived",
+                    "from": "path report"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              }
+            }
+          ]
+        },
+        {
+          "presentation_path": "x11",
+          "hops": [
+            {
+              "kind": "application",
+              "label": "application",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "renderer",
+              "label": "render SDR",
+              "format": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "the application gave no content"
+              }
+            },
+            {
+              "kind": "compositor",
+              "label": "Mutter Virtual-1",
+              "format": {
+                "state": "known",
+                "value": {
+                  "width": 1280,
+                  "height": 800,
+                  "rate_millihz": 74994
+                },
+                "confidence": "measured",
+                "provenance": {
+                  "layer": "environment",
+                  "source": {
+                    "kind": "derived",
+                    "from": "path report"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              }
+            },
+            {
+              "kind": "kms_driver",
+              "label": "virtio_gpu",
+              "format": {
+                "state": "known",
+                "value": {
+                  "width": 1280,
+                  "height": 800,
+                  "rate_millihz": 74994
+                },
+                "confidence": "measured",
+                "provenance": {
+                  "layer": "environment",
+                  "source": {
+                    "kind": "derived",
+                    "from": "path report"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              }
+            },
+            {
+              "kind": "link",
+              "label": "virtual",
+              "format": {
+                "state": "known",
+                "value": {
+                  "width": 1280,
+                  "height": 800,
+                  "rate_millihz": 74994,
+                  "color_format": "rgb",
+                  "bit_depth": 8
+                },
+                "confidence": "inferred",
+                "provenance": {
+                  "layer": "environment",
+                  "source": {
+                    "kind": "derived",
+                    "from": "path report"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              },
+              "rate_kbps": {
+                "state": "known",
+                "value": 2575200,
+                "confidence": "inferred",
+                "provenance": {
+                  "layer": "link",
+                  "source": {
+                    "kind": "derived",
+                    "from": "active mode, max bpc and color format (KMS), sink EDID, driver policy"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              },
+              "ceiling_kbps": {
+                "state": "unknown",
+                "reason": "not_exposed",
+                "detail": "a virtual output has no link"
+              }
+            },
+            {
+              "kind": "sink",
+              "label": "QEMU Monitor",
+              "format": {
+                "state": "known",
+                "value": {
+                  "width": 1280,
+                  "height": 800,
+                  "rate_millihz": 74994
+                },
+                "confidence": "measured",
+                "provenance": {
+                  "layer": "environment",
+                  "source": {
+                    "kind": "derived",
+                    "from": "path report"
+                  },
+                  "read_at_ms": 1795262765032
+                }
+              }
+            }
+          ]
+        }
       ]
     }
   ]

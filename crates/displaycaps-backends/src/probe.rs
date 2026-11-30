@@ -10,8 +10,8 @@
 //! when one of its layers is in scope, and a layer outside the scope is not mentioned at all.
 
 use displaycaps_model::{
-    Availability, EnvironmentInfo, LayerKind, ProbeScope, RedactionPolicy, SCHEMA_VERSION,
-    Snapshot, SnapshotSource, SystemLayer, UnknownReason,
+    Availability, EnvironmentInfo, FieldGroup, LayerKind, ProbeScope, RedactionPolicy,
+    SCHEMA_VERSION, Snapshot, SnapshotSource, SystemLayer, UnknownReason,
 };
 
 use std::collections::BTreeMap;
@@ -249,6 +249,17 @@ impl Task<Results> for EnvTask<'_> {
 }
 
 pub(crate) fn probe_inner(root: &SystemRoot, scope: &ProbeScope, opts: &ProbeOptions) -> Snapshot {
+    probe_after(root, scope, opts, None)
+}
+
+/// [`probe_inner`] with the previous snapshot of the same context (a watch's), for findings
+/// that compare against it (`SINK_CHANGED`).
+pub(crate) fn probe_after(
+    root: &SystemRoot,
+    scope: &ProbeScope,
+    opts: &ProbeOptions,
+    previous: Option<&Snapshot>,
+) -> Snapshot {
     let now = root.now_ms();
     let env = Env::for_probe(root, opts);
     let mut res = Results::default();
@@ -414,6 +425,19 @@ pub(crate) fn probe_inner(root: &SystemRoot, scope: &ProbeScope, opts: &ProbeOpt
         recommendations: vec![],
         findings: vec![],
     };
+    // Effective sets, path reports, recommendations and findings, as far as the scope asks.
+    let f = &scope.fields;
+    if [
+        FieldGroup::Effective,
+        FieldGroup::Paths,
+        FieldGroup::Findings,
+    ]
+    .iter()
+    .any(|g| f.includes(g))
+    {
+        let rules = drm::rules(root, opts);
+        displaycaps_rules::analyze(&mut snap, previous, &rules);
+    }
     snap.redact(&opts.redaction.clone().unwrap_or_default());
     snap
 }

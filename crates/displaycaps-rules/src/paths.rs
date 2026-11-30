@@ -22,10 +22,10 @@
 use displaycaps_model::{
     Availability, CapabilitySet, ColorFormat, ColorFormatSupport, Colorimetry, CompositorKind,
     CompositorOutput, ContentRequest, DecodeProfile, DriverDetail, EffectiveSet, Endpoint, Eotf,
-    FieldGroup, HdrCapabilities, HdrFormat, Hop, HopKind, KmsState, LayerCapabilities,
-    LayerDetail, LayerKind, Limit, LinkLimits, LinkSignal, LinkState, Loss, LossKind, Mode,
-    PathReport, PresentationPath, Provenance, QuantRange, SessionKind, Snapshot, UnknownReason,
-    Value, VideoFormat, VrrPolicy, VrrRange,
+    FieldGroup, HdrCapabilities, HdrFormat, Hop, HopKind, KmsState, LayerCapabilities, LayerDetail,
+    LayerKind, Limit, LinkLimits, LinkSignal, LinkState, Loss, LossKind, Mode, PathReport,
+    PresentationPath, Provenance, QuantRange, SessionKind, Snapshot, UnknownReason, Value,
+    VideoFormat, VrrPolicy, VrrRange,
 };
 
 use crate::facts::derived;
@@ -339,7 +339,8 @@ fn effective(s: &Snapshot, e: &Endpoint, path: PresentationPath) -> EffectiveSet
         );
     }
     if let Some(k) = k {
-        if k.vrr_capable.as_ref().and_then(|v| v.known()) == Some(&false) && acc.vrr.take().is_some()
+        if k.vrr_capable.as_ref().and_then(|v| v.known()) == Some(&false)
+            && acc.vrr.take().is_some()
         {
             acc.limit(LayerKind::Kms, FieldGroup::Vrr);
         }
@@ -500,9 +501,9 @@ pub fn effective_sets(s: &Snapshot, e: &Endpoint) -> Vec<EffectiveSet> {
 /// path can be evaluated.
 pub fn preferred_path(e: &Endpoint, content: Option<&ContentRequest>) -> Option<PresentationPath> {
     let usable = |p: PresentationPath| {
-        e.effective
-            .iter()
-            .any(|x| x.presentation_path == p && !matches!(x.availability, Availability::Unknown { .. }))
+        e.effective.iter().any(|x| {
+            x.presentation_path == p && !matches!(x.availability, Availability::Unknown { .. })
+        })
     };
     let hdr = content.is_none_or(|c| c.hdr.is_some());
     let order: &[PresentationPath] = if hdr {
@@ -579,7 +580,41 @@ pub fn rate_fits(rate: u32, frame: u32) -> bool {
         return false;
     }
     let k = (u64::from(rate) + u64::from(frame) / 2) / u64::from(frame);
-    k >= 1 && same_rate(rate, u32::try_from(k * u64::from(frame)).unwrap_or(u32::MAX))
+    k >= 1
+        && same_rate(
+            rate,
+            u32::try_from(k * u64::from(frame)).unwrap_or(u32::MAX),
+        )
+}
+
+/// The refresh at which `m` shows `frame` without judder, if any: its own, or for a CTA-861 mode
+/// (a VIC) at a whole-hertz rate, the 1000/1001 rate every such mode also runs at (24 and 23.976
+/// Hz, 60 and 59.94 Hz), which the kernel lists as a mode of its own.
+pub fn fitting_rate(m: &Mode, frame: u32) -> Option<u32> {
+    if rate_fits(m.refresh_millihz, frame) {
+        return Some(m.refresh_millihz);
+    }
+    let alt = alternate_rate(m)?;
+    rate_fits(alt, frame).then_some(alt)
+}
+
+/// The 1000/1001 rate of a CTA-861 mode at a whole-hertz rate.
+pub fn alternate_rate(m: &Mode) -> Option<u32> {
+    ((m.vic.is_some() || m.hdmi_vic.is_some()) && m.refresh_millihz.is_multiple_of(1000))
+        .then(|| u32::try_from(u64::from(m.refresh_millihz) * 1000 / 1001).unwrap_or(0))
+}
+
+/// `m` at `rate` (its own or its 1000/1001 rate), with the pixel clock scaled to match.
+pub fn at_rate(m: &Mode, rate: u32) -> Mode {
+    if rate == m.refresh_millihz {
+        return m.clone();
+    }
+    let mut out = m.clone();
+    out.refresh_millihz = rate;
+    if let Some(t) = &mut out.timing {
+        t.pixel_clock_khz = u32::try_from(u64::from(t.pixel_clock_khz) * 1000 / 1001).unwrap_or(0);
+    }
+    out
 }
 
 /// A hardware decoder for the content, if the decode layer lists one: `Some(true)` with one,
@@ -612,7 +647,9 @@ fn max_depth(caps: &CapabilitySet) -> Option<u8> {
 }
 
 fn hdr_formats(caps: &CapabilitySet) -> Vec<HdrFormat> {
-    known(&caps.hdr).map(|h| h.formats.clone()).unwrap_or_default()
+    known(&caps.hdr)
+        .map(|h| h.formats.clone())
+        .unwrap_or_default()
 }
 
 /// The path report for one effective set; `content` is what the application said it will show.
@@ -666,7 +703,9 @@ pub fn report(
                     detail: "no hardware decoder for the codec, profile, depth or size: software \
                              decode"
                         .into(),
-                    finding: Some(displaycaps_model::FindingCode("DECODE_SOFTWARE_ONLY".into())),
+                    finding: Some(displaycaps_model::FindingCode(
+                        "DECODE_SOFTWARE_ONLY".into(),
+                    )),
                 });
                 "software decoder".to_string()
             }
@@ -707,7 +746,9 @@ pub fn report(
             None => r_losses.push(Loss {
                 kind: LossKind::Hdr,
                 detail: format!("{want:?} content is tone-mapped to SDR"),
-                finding: Some(displaycaps_model::FindingCode("CONTENT_EXCEEDS_PATH".into())),
+                finding: Some(displaycaps_model::FindingCode(
+                    "CONTENT_EXCEEDS_PATH".into(),
+                )),
             }),
             Some(got) if got != want => r_losses.push(Loss {
                 kind: LossKind::DynamicHdr,
@@ -772,7 +813,9 @@ pub fn report(
             losses.push(Loss {
                 kind: LossKind::Hdr,
                 detail: "the compositor's HDR mode is off".into(),
-                finding: Some(displaycaps_model::FindingCode("HDR_AVAILABLE_NOT_ENABLED".into())),
+                finding: Some(displaycaps_model::FindingCode(
+                    "HDR_AVAILABLE_NOT_ENABLED".into(),
+                )),
             });
         }
         let label = match c {
@@ -832,7 +875,10 @@ pub fn report(
             finding: Some(displaycaps_model::FindingCode("REFRESH_MISMATCH".into())),
         });
     }
-    let max_bpc = k.and_then(|k| k.max_bpc.as_ref()).and_then(|v| v.known()).copied();
+    let max_bpc = k
+        .and_then(|k| k.max_bpc.as_ref())
+        .and_then(|v| v.known())
+        .copied();
     if let (Some(want), Some(max)) = (content.and_then(|c| c.bit_depth), max_bpc)
         && want > max
         && path != PresentationPath::DirectKms
