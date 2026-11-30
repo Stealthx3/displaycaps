@@ -487,6 +487,111 @@ pub unsafe extern "C" fn dc_snapshot_findings_json(snap: *const DcSnapshot) -> *
     }
 }
 
+/// The endpoint, path and content of a query, or why they can't be used.
+///
+/// # Safety
+/// As for [`dc_snapshot_can_show`].
+unsafe fn query_args<'a>(
+    snap: *const DcSnapshot,
+    id: *const c_char,
+    path: *const c_char,
+    content_json: *const c_char,
+) -> Result<(&'a Snapshot, EndpointId, PresentationPath, ContentRequest), String> {
+    // SAFETY: the caller guarantees valid pointers or NULL.
+    let s = unsafe { snap.as_ref() }.ok_or("snapshot is NULL")?;
+    // SAFETY: as above.
+    let id = unsafe { cstr(id) }.ok_or("endpoint id is NULL")?;
+    let e = s
+        .snap
+        .endpoints
+        .iter()
+        .find(|e| e.id.0 == id)
+        .ok_or_else(|| format!("no endpoint {id}"))?;
+    // SAFETY: as above.
+    let content: ContentRequest = match unsafe { cstr(content_json) } {
+        Some(j) => serde_json::from_str(j).map_err(|e| format!("content: {e}"))?,
+        None => return Err("content is NULL".into()),
+    };
+    // SAFETY: as above.
+    let path = match unsafe { cstr(path) } {
+        Some(p) => serde_json::from_value(serde_json::Value::String(p.to_string()))
+            .map_err(|_| format!("unknown presentation path {p}"))?,
+        None => displaycaps_rules::paths::preferred_path(e, Some(&content))
+            .ok_or("no presentation path is usable for this endpoint")?,
+    };
+    Ok((&s.snap, e.id.clone(), path, content))
+}
+
+fn path_name(p: PresentationPath) -> String {
+    serde_json::to_value(p)
+        .ok()
+        .and_then(|v| v.as_str().map(String::from))
+        .unwrap_or_default()
+}
+
+/// Whether endpoint `id` can show the content in `content_json` (a `ContentRequest` in the
+/// schema) via presentation `path` (`"wayland_color_managed"`, `"wayland"`, `"x11"`,
+/// `"direct_kms"`; NULL: the endpoint's preferred path). Answers from the snapshot alone (no
+/// I/O); the snapshot needs the `effective` field group. Returns JSON (owned):
+/// `{"path":…,"answer":"yes"}`, `{"path":…,"answer":"no","hop":…,"reason":…}` or
+/// `{"path":…,"answer":"unknown","missing":…}`; NULL on a bad argument.
+///
+/// # Safety
+/// `snap` must be a valid snapshot; the strings NULL or valid NUL-terminated strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dc_snapshot_can_show(
+    snap: *const DcSnapshot,
+    id: *const c_char,
+    path: *const c_char,
+    content_json: *const c_char,
+) -> *mut c_char {
+    // SAFETY: the caller's guarantees are passed on.
+    let (s, id, path, content) = match unsafe { query_args(snap, id, path, content_json) } {
+        Ok(a) => a,
+        Err(e) => {
+            set_error(e);
+            return std::ptr::null_mut();
+        }
+    };
+    use displaycaps_rules::query::Answer;
+    let v = match displaycaps_rules::query::can_show(s, &id, path, &content) {
+        Answer::Yes => serde_json::json!({"path": path_name(path), "answer": "yes"}),
+        Answer::No { hop, reason } => serde_json::json!({
+            "path": path_name(path), "answer": "no", "hop": hop, "reason": reason
+        }),
+        Answer::Unknown(missing) => {
+            serde_json::json!({"path": path_name(path), "answer": "unknown", "missing": missing})
+        }
+    };
+    owned(v.to_string())
+}
+
+/// The best mode for showing `content_json` on endpoint `id` via `path` (NULL: the preferred
+/// path): the mode, link format, depth, HDR target and peak luminance, with what it gives up and
+/// what it couldn't check. A `Recommendation` in the schema as JSON (owned), or NULL with the
+/// reason in [`dc_last_error`]. Nothing is applied: the application or its compositor decides.
+///
+/// # Safety
+/// `snap` must be a valid snapshot; the strings NULL or valid NUL-terminated strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dc_snapshot_best_mode(
+    snap: *const DcSnapshot,
+    id: *const c_char,
+    path: *const c_char,
+    content_json: *const c_char,
+) -> *mut c_char {
+    // SAFETY: the caller's guarantees are passed on.
+    let r = unsafe { query_args(snap, id, path, content_json) }
+        .and_then(|(s, id, path, c)| displaycaps_rules::recommend::best_mode_for(s, &id, path, &c));
+    match r {
+        Ok(rec) => owned(serde_json::to_string(&rec).unwrap_or_default()),
+        Err(e) => {
+            set_error(e);
+            std::ptr::null_mut()
+        }
+    }
+}
+
 /// Watches `scope_json` with `options_json` and delivers each new snapshot with its diff to `cb`.
 /// The first delivery is the initial snapshot. `mode` is [`DC_WATCH_THREAD`] or
 /// [`DC_WATCH_DISPATCH`]. Returns a watch to free with [`dc_watch_free`], or NULL on error.
@@ -804,6 +909,82 @@ mod tests {
             dc_context_free(ctx);
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn content_queries_through_the_c_api() {
+        let dir = format!(
+            "{}/../../tests/fixtures/workstation",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let path = c(&dir);
+        let film = c(
+            r#"{"codec":"hevc","bit_depth":10,"width":3840,"height":2160,"frame_rate_millihz":23976,"hdr":"hdr10"}"#,
+        );
+        // SAFETY: valid strings and handles throughout; every handle is freed once.
+        unsafe {
+            let ctx = dc_context_new_fixture(path.as_ptr());
+            let snap = dc_probe(ctx, std::ptr::null(), c(r#"{"deadline_ms":0}"#).as_ptr());
+            assert!(!snap.is_null());
+            let id = c("card1-DP-2");
+            let a: serde_json::Value = serde_json::from_str(&take(dc_snapshot_can_show(
+                snap,
+                id.as_ptr(),
+                std::ptr::null(),
+                film.as_ptr(),
+            )))
+            .unwrap();
+            assert!(
+                ["yes", "no", "unknown"].contains(&a["answer"].as_str().unwrap()),
+                "{a}"
+            );
+            assert!(a["path"].is_string());
+            // X11 has no HDR path: never "yes" for HDR10.
+            let x11 = c("x11");
+            let a: serde_json::Value = serde_json::from_str(&take(dc_snapshot_can_show(
+                snap,
+                id.as_ptr(),
+                x11.as_ptr(),
+                film.as_ptr(),
+            )))
+            .unwrap();
+            assert_ne!(a["answer"], "yes", "{a}");
+            let r = dc_snapshot_best_mode(snap, id.as_ptr(), std::ptr::null(), film.as_ptr());
+            if r.is_null() {
+                assert!(!CStr::from_ptr(dc_last_error()).to_bytes().is_empty());
+            } else {
+                let r: serde_json::Value = serde_json::from_str(&take(r)).unwrap();
+                assert!(r.get("mode").is_some(), "{r}");
+            }
+            // Bad arguments: NULL with a reason.
+            let bad = c("teleport");
+            assert!(dc_snapshot_can_show(snap, id.as_ptr(), bad.as_ptr(), film.as_ptr()).is_null());
+            assert!(
+                CStr::from_ptr(dc_last_error())
+                    .to_str()
+                    .unwrap()
+                    .contains("presentation path")
+            );
+            assert!(
+                dc_snapshot_best_mode(snap, c("none").as_ptr(), std::ptr::null(), film.as_ptr())
+                    .is_null()
+            );
+            assert!(
+                dc_snapshot_can_show(snap, id.as_ptr(), std::ptr::null(), std::ptr::null())
+                    .is_null()
+            );
+            assert!(
+                dc_snapshot_can_show(
+                    std::ptr::null(),
+                    id.as_ptr(),
+                    std::ptr::null(),
+                    film.as_ptr()
+                )
+                .is_null()
+            );
+            dc_snapshot_free(snap);
+            dc_context_free(ctx);
+        }
     }
 
     unsafe extern "C" fn count(user: *mut c_void, snap: *const DcSnapshot, diff: *const c_char) {

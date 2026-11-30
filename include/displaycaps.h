@@ -120,6 +120,32 @@ char *dc_snapshot_endpoint_json(const dc_snapshot *snap, const char *id);
 // `snap` must be a valid snapshot.
 char *dc_snapshot_findings_json(const dc_snapshot *snap);
 
+// Whether endpoint `id` can show the content in `content_json` (a `ContentRequest` in the
+// schema) via presentation `path` (`"wayland_color_managed"`, `"wayland"`, `"x11"`,
+// `"direct_kms"`; NULL: the endpoint's preferred path). Answers from the snapshot alone (no
+// I/O); the snapshot needs the `effective` field group. Returns JSON (owned):
+// `{"path":…,"answer":"yes"}`, `{"path":…,"answer":"no","hop":…,"reason":…}` or
+// `{"path":…,"answer":"unknown","missing":…}`; NULL on a bad argument.
+//
+// # Safety
+// `snap` must be a valid snapshot; the strings NULL or valid NUL-terminated strings.
+char *dc_snapshot_can_show(const dc_snapshot *snap,
+                           const char *id,
+                           const char *path,
+                           const char *content_json);
+
+// The best mode for showing `content_json` on endpoint `id` via `path` (NULL: the preferred
+// path): the mode, link format, depth, HDR target and peak luminance, with what it gives up and
+// what it couldn't check. A `Recommendation` in the schema as JSON (owned), or NULL with the
+// reason in [`dc_last_error`]. Nothing is applied: the application or its compositor decides.
+//
+// # Safety
+// `snap` must be a valid snapshot; the strings NULL or valid NUL-terminated strings.
+char *dc_snapshot_best_mode(const dc_snapshot *snap,
+                            const char *id,
+                            const char *path,
+                            const char *content_json);
+
 // Watches `scope_json` with `options_json` and delivers each new snapshot with its diff to `cb`.
 // The first delivery is the initial snapshot. `mode` is [`DC_WATCH_THREAD`] or
 // [`DC_WATCH_DISPATCH`]. Returns a watch to free with [`dc_watch_free`], or NULL on error.
