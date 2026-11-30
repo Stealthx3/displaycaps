@@ -53,16 +53,24 @@ Crate boundaries as built. The design is in the development plan; this file trac
   decides; the driver-directory listing only explains its failure.
 - **DDC/CI and CEC only when asked, and only reads.** Both run only after
   `ProbeOptions::with_ddc` or `with_cec`, and only for endpoints in scope with the sink chain
-  layer and the `sink` field group; without the opt-in the sink chain layer carries no detail.
-  DDC/CI (`ddc`) opens only the I2C bus the kernel links from a connected external connector
-  (`ddc`, or the DP AUX channel's `i2c-N`), binds it to 0x37 with `I2C_SLAVE` (never the EDID's
-  0x50, never `I2C_SLAVE_FORCE`) and sends Get VCP Feature and Capabilities Request only, with
-  the standard's 40/50 ms delays, three tries per request and one read at a time in the
-  process; a monitor that doesn't answer is given up on after the first feature. `ddc/i2c.rs`
-  (one ioctl) is the third `unsafe` module. CEC (`cec`, copied from AudioCaps) uses configured
-  adapters only, never claims a logical address, and sends polls and five query messages; a bus
-  attaches to the HDMI endpoint whose EDID gives the adapter's physical address. Facts are
-  saved by `capture --ddc --cec` and replayed by fixtures.
+  layer and the `sink` field group (`probe::chain_opt_ins`); without the opt-in the sink chain
+  layer carries no detail. DDC/CI (`ddc`) uses the I2C bus the kernel links from a connected
+  external connector (`ddc`, or the DP AUX channel's `i2c-N`). When the GPU's driver links none
+  (the proprietary NVIDIA driver), the bus is found among the GPU's own I2C adapters (never the
+  motherboard's SMBus, which holds memory-module EEPROMs) by reading EDID block 0 at 0x50 once per
+  bus and matching the connector's cached EDID: exactly one bus must match (the owner's
+  exception to "never read EDID over I2C", for this opt-in only). DDC/CI binds 0x37 with
+  `I2C_SLAVE` (never `I2C_SLAVE_FORCE`) and sends Get VCP Feature and Capabilities Request only,
+  with the standard's 40/50 ms delays and three tries; a monitor silent from the start is given
+  up on after one feature, and one in power saving (DPMS off) is left alone (`would_disturb`).
+  One read runs at a time per process (a second gets `timeout`) and the reader stops sending at
+  the backend deadline. `ddc/i2c.rs` (one ioctl) is the third `unsafe` module. CEC (`cec`, copied
+  from AudioCaps) opens adapters only when a connected HDMI connector is in scope, queries only
+  the buses whose physical address is one of theirs, uses configured adapters only, never claims
+  a logical address, and sends polls and five query messages; an audio system upstream of the PC
+  joins the sink chain as a receiver. Facts are saved by `capture --ddc --cec` and replayed by
+  fixtures. Readers never touch `/dev` through `SystemRoot`; the opt-ins open their device nodes
+  directly, and an open error says whether the node is missing or not granted.
 - **Unknown, never unsupported.** A layer that can't be read (sandbox, missing library, no
   session) is `unknown` with a reason.
 - **Kept apart from AudioCaps.** Symbols `dc_*`, schema ids `displaycaps-*`, data paths
@@ -74,5 +82,5 @@ Crate boundaries as built. The design is in the development plan; this file trac
   needed is an approximation of the HDMI 2.1 capacity computation, so results near a boundary
   carry little headroom.
 - **Copied code names its source.** Each file copied from AudioCaps carries
-  `Copied from AudioCaps v1.0.0 (commit 049d053) <path>` (or `Adapted from …`); `scripts/gate.sh`
+  `Copied from AudioCaps v1.0.0 (commit 24ef6cd) <path>` (or `Adapted from …`); `scripts/gate.sh`
   checks it.

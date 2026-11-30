@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-cli/src/archive.rs; the USB
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-cli/src/archive.rs; the USB
 // descriptors exemption is dropped and a round-trip test is added.
 //! Capture tarballs: writing, and safe extraction into a fixture directory.
 

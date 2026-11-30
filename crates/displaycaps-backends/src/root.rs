@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-backends/src/root.rs; the
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-backends/src/root.rs; the
 // /dev/snd helper is dropped and the tests use /dev/dri.
 //! [`SystemRoot`]: every reader takes paths relative to a root, either the live system (`/`) or a
 //! captured fixture tree. Readers never open device nodes: paths under `/dev` are refused here,

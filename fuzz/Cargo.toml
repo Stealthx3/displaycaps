@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Adapted from AudioCaps v1.0.0 (commit 049d053) fuzz/Cargo.toml.
+# Adapted from AudioCaps v1.0.0 (commit 24ef6cd) fuzz/Cargo.toml.
 # Fuzz harness (cargo-fuzz / libFuzzer). A separate workspace: never shipped, never linked into
 # the library. libfuzzer-sys is (MIT OR Apache-2.0) AND NCSA; NCSA is allowed here only
 # (AudioCaps decision 2026-11-09, carried over; see fuzz/deny.toml).

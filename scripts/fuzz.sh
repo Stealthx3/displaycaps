@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Adapted from AudioCaps v1.0.0 (commit 049d053) scripts/fuzz.sh: DisplayCaps targets and seeds.
+# Adapted from AudioCaps v1.0.0 (commit 24ef6cd) scripts/fuzz.sh: DisplayCaps targets and seeds.
 # fuzz.sh — seed, run and summarise the cargo-fuzz targets. Runs inside the build guest:
 #   scripts/lab.sh run 'bash scripts/fuzz.sh build'
 #   scripts/lab.sh run 'bash scripts/fuzz.sh seed'

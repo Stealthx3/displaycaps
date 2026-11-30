@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-cli/src/main.rs; the audio
+// Adapted from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-cli/src/main.rs; the audio
 // subcommands (alsa-dump, server-dump, cec-dump, watch) and opt-in flags are dropped.
 //! `displaycaps` command-line tool.
 

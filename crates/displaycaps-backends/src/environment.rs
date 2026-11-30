@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-backends/src/environment.rs;
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-backends/src/environment.rs;
 // sound-server presence replaced by the display session read from the probe's environment.
 //! The environment layer: os-release, kernel, sandbox and the display session.
 //!

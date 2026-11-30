@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-backends/tests/golden.rs; display
+// Adapted from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-backends/tests/golden.rs; display
 // scope (no directions) in the scope test.
 //! Golden snapshots: every fixture under `tests/fixtures/` replays into a stable snapshot stored
 //! as `tests/fixtures/<name>.snapshot.json`. Re-bless after an intended change with

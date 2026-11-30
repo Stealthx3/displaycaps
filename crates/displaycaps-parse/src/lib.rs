@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-parse/src/lib.rs.
+// Adapted from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-parse/src/lib.rs.
 //! DisplayCaps parsers: pure functions over bytes and text. No I/O, so every parser can be fuzzed
 //! directly (see `fuzz/`).
 //!

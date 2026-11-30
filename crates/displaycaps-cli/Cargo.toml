@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-cli/Cargo.toml.
+# Adapted from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-cli/Cargo.toml.
 [package]
 name = "displaycaps-cli"
 description = "DisplayCaps command-line tool: probe, capture, replay, schema"

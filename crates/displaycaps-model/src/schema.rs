@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-model/src/schema.rs; renamed for DisplayCaps (schema id and extension keys).
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-model/src/schema.rs; renamed for DisplayCaps (schema id and extension keys).
 //! JSON schema generation. The committed schema (`schema/displaycaps-snapshot-v1.schema.json`) is
 //! checked against this in tests; run with `UPDATE_EXPECT=1` to regenerate after a model change.
 

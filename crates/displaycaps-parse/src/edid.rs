@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-parse/src/edid.rs; serial() added from
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-parse/src/edid.rs; serial() added from
 // crates/audiocaps-backends/src/assemble/sink.rs. Video blocks are added in phase 2.
 //! EDID and CTA-861 extension parsing, plus serial redaction for the capture tool.
 //!

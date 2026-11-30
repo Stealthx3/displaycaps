@@ -118,7 +118,10 @@ pub fn parse_vcp_reply(code: u8, b: &[u8]) -> Result<VcpReply, ReplyError> {
         )));
     }
     if p.len() < 8 {
-        return Err(ReplyError::Malformed(format!("payload of {} bytes", p.len())));
+        return Err(ReplyError::Malformed(format!(
+            "payload of {} bytes",
+            p.len()
+        )));
     }
     if p[2] != code {
         return Err(ReplyError::Unexpected(format!(
@@ -447,7 +450,10 @@ mod tests {
         // ddcutil's Get VCP for brightness: 51 82 01 10 ac.
         assert_eq!(get_vcp_request(0x10), vec![0x51, 0x82, 0x01, 0x10, 0xAC]);
         // Capabilities request at offset 0: 51 83 f3 00 00 4f.
-        assert_eq!(capabilities_request(0), vec![0x51, 0x83, 0xF3, 0x00, 0x00, 0x4F]);
+        assert_eq!(
+            capabilities_request(0),
+            vec![0x51, 0x83, 0xF3, 0x00, 0x00, 0x4F]
+        );
         assert_eq!(capabilities_request(32)[3..5], [0x00, 0x20]);
     }
 
@@ -467,11 +473,20 @@ mod tests {
         assert!(parse_vcp_reply(0x10, &padded).is_ok());
         let u = reply(&[0x02, 0x01, 0x10, 0, 0, 0, 0, 0]);
         assert_eq!(parse_vcp_reply(0x10, &u), Ok(VcpReply::Unsupported));
-        assert_eq!(parse_vcp_reply(0x10, &[0x6E, 0x80, 0xBE]), Err(ReplyError::Null));
+        assert_eq!(
+            parse_vcp_reply(0x10, &[0x6E, 0x80, 0xBE]),
+            Err(ReplyError::Null)
+        );
         let mut bad = r.clone();
         bad[10] ^= 1;
-        assert!(matches!(parse_vcp_reply(0x10, &bad), Err(ReplyError::Malformed(_))));
-        assert!(matches!(parse_vcp_reply(0x12, &r), Err(ReplyError::Unexpected(_))));
+        assert!(matches!(
+            parse_vcp_reply(0x10, &bad),
+            Err(ReplyError::Malformed(_))
+        ));
+        assert!(matches!(
+            parse_vcp_reply(0x12, &r),
+            Err(ReplyError::Unexpected(_))
+        ));
         assert!(parse_vcp_reply(0x10, &[]).is_err());
         assert!(parse_vcp_reply(0x10, &[0x6E, 0xFF, 0]).is_err());
     }

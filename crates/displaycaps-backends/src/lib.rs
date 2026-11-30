@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-backends/src/lib.rs.
+// Adapted from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-backends/src/lib.rs.
 //! DisplayCaps system access.
 //!
 //! - [`root::SystemRoot`]: every reader works on the live system or a captured fixture tree.

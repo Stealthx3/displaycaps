@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-backends/src/sandbox.rs;
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-backends/src/sandbox.rs;
 // permissions mapped to display layers instead of audio ones, snap inference rewritten.
 //! Sandbox permissions: what a Flatpak or Snap app was granted, and which permissions it lacks,
 //! with the layers each one hides and the exact fix.

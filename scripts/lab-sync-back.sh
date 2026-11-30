@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # lab-sync-back.sh — copy files generated in the build guest (lockfile, schema, golden snapshots,
-# Copied from AudioCaps v1.0.0 (commit 049d053) scripts/lab-sync-back.sh; renamed for DisplayCaps.
+# Copied from AudioCaps v1.0.0 (commit 24ef6cd) scripts/lab-sync-back.sh; renamed for DisplayCaps.
 # fixtures, and `crates` after `cargo fmt` in the guest) back into the working tree. Only these
 # paths are allowed. Push first (lab.sh run does), and don't edit on the host in between.
 # Usage: scripts/lab-sync-back.sh Cargo.lock schema tests/fixtures

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Copied from AudioCaps v1.0.0 (commit 049d053) scripts/scan-history.sh; adds the unredacted-EDID check.
+# Copied from AudioCaps v1.0.0 (commit 24ef6cd) scripts/scan-history.sh; adds the unredacted-EDID check.
 # scan-history.sh — checks every commit reachable from all refs for things that must never be
 # committed: plan documents, raw captures, IPv4/MAC addresses, private keys, .env files and EDIDs
 # whose serial fields are not redacted.

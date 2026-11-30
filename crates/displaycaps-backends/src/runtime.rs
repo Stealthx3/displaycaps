@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-backends/src/runtime.rs; backends
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-backends/src/runtime.rs; backends
 // and opt-ins replaced by the display ones, probe options carry the display content request and
 // the environment the probe reads, watches are triggered manually or by a timer.
 //! The runtime: one probe thread that owns every backend, runs the backends of a probe
@@ -202,6 +202,10 @@ impl ProbeOptions {
     /// Opts in to DDC/CI reads of the VCP features `codes` (none: the default set) from every
     /// monitor in scope, with a 2 s deadline unless set.
     ///
+    /// When the kernel links no I2C bus to a connector (the proprietary NVIDIA driver), the
+    /// monitor's bus is found by reading EDID block 0 on the GPU's own buses and matching it to
+    /// the cached EDID. A monitor in power saving is left alone.
+    ///
     /// Only the I2C bus the kernel links from the connector is used, only at the DDC/CI address
     /// (0x37, never the EDID's), and only Get VCP Feature is sent: nothing on the monitor
     /// changes. A monitor with DDC/CI turned off in its menu doesn't answer; its features are
@@ -212,37 +216,17 @@ impl ProbeOptions {
             codes: codes.into_iter().collect(),
             capabilities: caps,
         });
-        self.ddc_deadline();
         self
     }
 
     /// Opts in to reading each monitor's DDC/CI capabilities string as well (it implies
-    /// [`Self::with_ddc`] with the default features unless set); adds 3 s to the default DDC/CI
-    /// deadline.
+    /// [`Self::with_ddc`] with the default features unless set); the default DDC/CI deadline
+    /// becomes 5 s.
     pub fn with_ddc_capabilities(mut self) -> Self {
         let mut d = self.ddc.take().unwrap_or_default();
         d.capabilities = true;
         self.ddc = Some(d);
-        self.ddc_deadline();
         self
-    }
-
-    fn ddc_deadline(&mut self) {
-        if self.default_deadline.is_none() {
-            return;
-        }
-        let want = DDC_DEADLINE
-            + if self.ddc.as_ref().is_some_and(|d| d.capabilities) {
-                DDC_CAPABILITIES_DEADLINE
-            } else {
-                Duration::ZERO
-            };
-        match self.deadlines.iter_mut().find(|(b, _)| *b == Backend::Ddc) {
-            // Raise our own default, never one the application set.
-            Some((_, d)) if *d == DDC_DEADLINE => *d = want,
-            Some(_) => {}
-            None => self.deadlines.push((Backend::Ddc, want)),
-        }
     }
 
     /// Adds an application rule-pack directory.
@@ -295,13 +279,18 @@ impl ProbeOptions {
         self
     }
 
-    /// The deadline for `backend`.
+    /// The deadline for `backend`: the one set for it, else (DDC/CI) its own default, else the
+    /// default deadline.
     pub fn deadline(&self, backend: Backend) -> Option<Duration> {
-        self.deadlines
-            .iter()
-            .find(|(b, _)| *b == backend)
-            .map(|(_, d)| *d)
-            .or(self.default_deadline)
+        if let Some((_, d)) = self.deadlines.iter().find(|(b, _)| *b == backend) {
+            return Some(*d);
+        }
+        let d = self.default_deadline?;
+        Some(match (backend, &self.ddc) {
+            (Backend::Ddc, Some(r)) if r.capabilities => DDC_DEADLINE + DDC_CAPABILITIES_DEADLINE,
+            (Backend::Ddc, _) => DDC_DEADLINE,
+            _ => d,
+        })
     }
 
     /// The longest deadline over all backends, or `None` if any backend is unbounded.
@@ -651,10 +640,20 @@ mod tests {
         let d = d.with_ddc_capabilities();
         assert_eq!(d.longest(), Some(Duration::from_secs(5)));
         let d = ProbeOptions::default()
-            .with_deadline(Backend::Ddc, Duration::from_secs(1))
+            .with_deadline(Backend::Ddc, DDC_DEADLINE)
             .with_ddc_capabilities()
             .with_ddc([0x10, 0x10, 0x60]);
-        assert_eq!(d.deadline(Backend::Ddc), Some(Duration::from_secs(1)));
+        assert_eq!(
+            d.deadline(Backend::Ddc),
+            Some(DDC_DEADLINE),
+            "the app's own stays"
+        );
+        assert_eq!(
+            ProbeOptions::unbounded()
+                .with_ddc([])
+                .deadline(Backend::Ddc),
+            None
+        );
         let r = d.ddc.unwrap();
         assert!(r.capabilities);
         assert_eq!(r.codes(), vec![0x10, 0x60]);

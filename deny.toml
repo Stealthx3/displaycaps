@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Copied from AudioCaps v1.0.0 deny.toml (commit 049d053); exceptions list emptied.
+# Copied from AudioCaps v1.0.0 deny.toml (commit 24ef6cd); exceptions list emptied.
 # cargo-deny configuration: license gate for LGPL-2.1-or-later.
 # Permissive licenses compatible with LGPL-2.1-or-later are allowed. "MIT OR Apache-2.0" crates
 # pass because MIT is allowed (taken under MIT). Apache-2.0-only, GPL-only, unknown or unlisted

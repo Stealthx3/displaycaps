@@ -11,7 +11,7 @@ set -euo pipefail
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 cd "$(dirname "$0")/.."
 REPO=https://github.com/Stealthx3/audiocaps
-COMMIT=049d053f4f590667a1706fa001c2e75611bb9ff5
+COMMIT=24ef6cdf4f590667a1706fa001c2e75611bb9ff5
 AC="$HOME/oracles/audiocaps-v1.0.0"
 if [ ! -d "$AC/.git" ]; then
   git clone -q --depth 1 --branch v1.0.0 "$REPO" "$AC"

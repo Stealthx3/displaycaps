@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Adapted from AudioCaps v1.0.0 (commit 049d053) scripts/check-passive.sh: the display rules
+# Adapted from AudioCaps v1.0.0 (commit 24ef6cd) scripts/check-passive.sh: the display rules
 # instead of the sound-device rules.
 # check-passive.sh — runs a command (default: `displaycaps capture`) under strace, following child
 # processes, and fails on anything that could change what is on screen:

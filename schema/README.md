@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
-<!-- Adapted from AudioCaps v1.0.0 (commit 049d053) schema/README.md. -->
+<!-- Adapted from AudioCaps v1.0.0 (commit 24ef6cd) schema/README.md. -->
 # DisplayCaps JSON schema
 
 `displaycaps-snapshot-v1.schema.json` describes the JSON export of a snapshot (JSON Schema

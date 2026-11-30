@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-backends/src/cec.rs and the CEC
+// Adapted from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-backends/src/cec.rs and the CEC
 // part of crates/audiocaps-backends/src/assemble/sink.rs (`cec_for`); the short audio descriptor
 // requests are dropped, `<Give Device Power Status>` and `<Get CEC Version>` are added, facts
 // replay from fixtures, and buses attach to display endpoints by physical address.
@@ -18,10 +18,15 @@
 //! A bus attaches to the endpoint whose EDID gives the adapter's physical address (the HDMI
 //! VSDB), or, with one adapter and one connected HDMI endpoint, to that endpoint. A device
 //! between the PC and the TV (its physical address is upstream of the adapter's) is added to the
-//! sink chain as a receiver.
+//! sink chain as a receiver when it is an audio system.
+//!
+//! A live probe reads only the adapters on the buses of connected HDMI connectors in scope (by
+//! physical address); with none in scope no CEC device is opened. One read runs at a time, and
+//! polling stops at the backend's deadline.
 
 use std::collections::BTreeMap;
-use std::time::Duration;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -86,8 +91,61 @@ fn nodes() -> Vec<String> {
     v
 }
 
-/// Reads the facts: replayed from a fixture, or live. `requested` is the application's opt-in.
-pub(crate) fn read(root: &SystemRoot, requested: bool) -> CecRead {
+/// The physical addresses of the connected HDMI connectors in scope (from their cached EDIDs),
+/// and whether one of them has none.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Wanted {
+    phys: Vec<u16>,
+    unaddressed: bool,
+}
+
+/// Which buses a live read may query: those of connected HDMI connectors in scope. `Err` when
+/// there are none, and then no CEC device is opened.
+pub(crate) fn wanted(
+    root: &SystemRoot,
+    scope: &displaycaps_model::ProbeScope,
+) -> Result<Wanted, (UnknownReason, String)> {
+    let (_, conns) = crate::drm::sysfs::scan(root).map_err(|e| {
+        (
+            UnknownReason::ReadError,
+            format!("{}: {e}", crate::drm::sysfs::CLASS),
+        )
+    })?;
+    let mut w = Wanted::default();
+    let mut any = false;
+    for c in conns.iter().filter(|c| {
+        c.status == Some(displaycaps_model::ConnectionStatus::Connected)
+            && c.kind.starts_with("HDMI")
+            && crate::drm::connector_in_scope(scope, c)
+    }) {
+        any = true;
+        match root
+            .read(&c.edid_path())
+            .ok()
+            .and_then(|e| edid_physical_address(&e))
+        {
+            Some(p) => w.phys.push(p),
+            None => w.unaddressed = true,
+        }
+    }
+    if any {
+        Ok(w)
+    } else {
+        Err((
+            UnknownReason::NotExposed,
+            "no connected HDMI connector in scope".into(),
+        ))
+    }
+}
+
+/// Reads the facts: replayed from a fixture, or live for the buses in `wanted`. `requested` is
+/// the application's opt-in.
+pub(crate) fn read(
+    root: &SystemRoot,
+    requested: bool,
+    wanted: Option<&Wanted>,
+    deadline: Option<Instant>,
+) -> CecRead {
     if !requested {
         return CecRead::Unreadable(
             UnknownReason::NotRequested,
@@ -105,30 +163,62 @@ pub(crate) fn read(root: &SystemRoot, requested: bool) -> CecRead {
                 "the capture has no CEC facts".into(),
             ),
         },
-        SystemRoot::Live => match read_live() {
+        SystemRoot::Live => match read_live_for(wanted, deadline) {
             Ok(f) => CecRead::Facts(f, true),
             Err((r, d)) => CecRead::Unreadable(r, d),
         },
     }
 }
 
-/// Reads every configured CEC adapter (the capture tool and `displaycaps cec-facts` too).
+/// One read at a time in the process.
+static BUSY: Mutex<()> = Mutex::new(());
+
+/// Reads every configured CEC adapter (`displaycaps cec-facts` and the capture tool).
 pub fn read_live() -> Result<CecFacts, (UnknownReason, String)> {
+    read_live_for(None, None)
+}
+
+/// Reads the configured adapters in `wanted` (all with `None`), stopping at `deadline`.
+fn read_live_for(
+    wanted: Option<&Wanted>,
+    deadline: Option<Instant>,
+) -> Result<CecFacts, (UnknownReason, String)> {
     let nodes = nodes();
     if nodes.is_empty() {
-        return Err((
-            UnknownReason::NotExposed,
-            "no CEC adapter (/dev/cec*); most desktop GPUs have none".into(),
-        ));
+        let sandboxed =
+            std::path::Path::new("/.flatpak-info").exists() || std::env::var_os("SNAP").is_some();
+        return Err(if sandboxed {
+            (
+                UnknownReason::NotGranted,
+                "no /dev/cec* in the sandbox (Flatpak needs --device=all)".into(),
+            )
+        } else {
+            (
+                UnknownReason::NotExposed,
+                "no CEC adapter (/dev/cec*); most desktop GPUs have none".into(),
+            )
+        });
     }
+    let _g = BUSY.try_lock().map_err(|_| {
+        (
+            UnknownReason::Timeout,
+            "another CEC read in this process is still running".to_string(),
+        )
+    })?;
+    let single = nodes.len() == 1;
     let mut f = CecFacts::default();
     for n in nodes {
-        f.adapters.push(read_adapter(&n));
+        f.adapters.push(read_adapter(&n, wanted, single, deadline));
     }
     Ok(f)
 }
 
-fn read_adapter(node: &str) -> CecAdapter {
+fn read_adapter(
+    node: &str,
+    wanted: Option<&Wanted>,
+    single: bool,
+    deadline: Option<Instant>,
+) -> CecAdapter {
     use cec_linux::{CecDevice as Dev, CecLogicalAddress as La, CecOpcode as Op};
     let mut a = CecAdapter {
         node: node.to_string(),
@@ -157,6 +247,16 @@ fn read_adapter(node: &str) -> CecAdapter {
         }
     };
     a.logical_addresses = log.addresses().iter().map(|l| *l as u8).collect();
+    if let Some(w) = wanted {
+        let ours = match a.physical_address {
+            Some(p) => w.phys.contains(&p) || (w.unaddressed && single),
+            None => single,
+        };
+        if !ours {
+            a.skipped = Some("not the bus of a connector in scope".into());
+            return a;
+        }
+    }
     let Some(&from) = log.addresses().first() else {
         a.skipped = Some(
             "the adapter has no logical address; not configuring it (that would change the bus)"
@@ -182,6 +282,10 @@ fn read_adapter(node: &str) -> CecAdapter {
         La::Specific,
     ];
     for to in ALL {
+        if deadline.is_some_and(|d| Instant::now() >= d) {
+            a.skipped = Some("CEC backend deadline".into());
+            break;
+        }
         if log.addresses().contains(&to) || dev.transmit_poll(from, to).is_err() {
             continue;
         }
@@ -268,7 +372,13 @@ pub(crate) fn attach(
         let adapter = usable
             .iter()
             .find(|a| phys.is_some() && a.physical_address == phys)
-            .or_else(|| (usable.len() == 1 && hdmi.len() == 1).then(|| &usable[0]))
+            .or_else(|| {
+                // One adapter and one HDMI endpoint, when either lacks an address to compare.
+                (usable.len() == 1
+                    && hdmi.len() == 1
+                    && (phys.is_none() || usable[0].physical_address.is_none()))
+                .then(|| &usable[0])
+            })
             .copied();
         let Some(a) = adapter else {
             let why = facts
@@ -305,10 +415,9 @@ pub(crate) fn attach(
                 a.devices
                     .iter()
                     .filter(|d| {
-                        d.logical_address != 0
-                            && d.physical_address.is_some_and(|dp| {
-                                dp != 0 && pcec::is_upstream_of(dp, own)
-                            })
+                        d.device_type == "audio_system"
+                            && d.physical_address
+                                .is_some_and(|dp| dp != 0 && pcec::is_upstream_of(dp, own))
                     })
                     .map(|d| ChainDevice {
                         kind: ChainDeviceKind::Receiver,

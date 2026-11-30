@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-rules/src/quirks.rs; match gains
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-rules/src/quirks.rs; match gains
 // substring model names, effects are the display QuirkEffect, bundled pack and tests replaced.
 //! Sink quirk data: facts about specific sinks that no EDID or CEC field carries, or that a sink
 //! misreports. Packs are JSON (`packs/quirks-core.json` is bundled); later packs override entries

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-model/src/snapshot.rs; snapshot,
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-model/src/snapshot.rs; snapshot,
 // diff, environment, distro and sandbox kept; sound servers replaced by the display session and
 // compositor.
 //! Snapshots: the immutable result of one scoped probe, and the top-level JSON export.

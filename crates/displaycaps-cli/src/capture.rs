@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-cli/src/capture.rs; the generic
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-cli/src/capture.rs; the generic
 // framework (staging, file copy with redaction, command recording, tarball) is kept, every audio
 // collector is dropped and the DRM connector copy is new and minimal.
 //! `displaycaps capture`: saves the files and command outputs that DisplayCaps reads into a
@@ -458,8 +458,11 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
         displaycaps_backends::ddc::CAPTURED,
         (!opts.ddc).then_some("DDC/CI not requested (capture --ddc)"),
         || {
-            displaycaps_backends::ddc::live_facts(&displaycaps_model::ProbeScope::everything(), &ddc_req)
-                .and_then(|f| serde_json::to_string_pretty(&f).map_err(|e| e.to_string()))
+            displaycaps_backends::ddc::live_facts(
+                &displaycaps_model::ProbeScope::everything(),
+                &ddc_req,
+            )
+            .and_then(|f| serde_json::to_string_pretty(&f).map_err(|e| e.to_string()))
         },
     ));
     commands.push(in_process(

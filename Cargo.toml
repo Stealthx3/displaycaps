@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Adapted from AudioCaps v1.0.0 Cargo.toml (commit 049d053).
+# Adapted from AudioCaps v1.0.0 Cargo.toml (commit 24ef6cd).
 [workspace]
 resolver = "3"
 members = ["crates/*"]

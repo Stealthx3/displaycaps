@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// AppliedQuirk and PermissionGap copied from AudioCaps v1.0.0 (commit 049d053)
+// AppliedQuirk and PermissionGap copied from AudioCaps v1.0.0 (commit 24ef6cd)
 // crates/audiocaps-model/src/detail.rs; QuirkEffect redefined for video. The per-layer state types
 // are new for DisplayCaps.
 //! Layer detail: state that a capability set can't express (the active mode, KMS properties, the
@@ -316,6 +316,10 @@ pub struct SinkChainDetail {
 pub struct DdcInfo {
     /// The I2C bus the connector links to, e.g. `i2c-5`.
     pub bus: String,
+    /// The kernel links no bus to the connector (the proprietary NVIDIA driver); this one was
+    /// found by matching the monitor's EDID on the GPU's own buses.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bus_matched_by_edid: bool,
     /// One entry per feature asked for, in the order asked.
     pub features: Vec<VcpReading>,
     /// The capabilities string (a separate opt-in).
@@ -393,7 +397,7 @@ pub struct VcpCapability {
     pub values: Vec<u8>,
 }
 
-// CecBus and CecDevice copied from AudioCaps v1.0.0 (commit 049d053)
+// CecBus and CecDevice copied from AudioCaps v1.0.0 (commit 24ef6cd)
 // crates/audiocaps-model/src/detail.rs; audio descriptors dropped, power status and CEC version
 // added.
 /// A CEC bus as seen from one adapter.

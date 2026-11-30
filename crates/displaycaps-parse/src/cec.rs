@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-parse/src/cec.rs; the short audio
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-parse/src/cec.rs; the short audio
 // descriptor requests are dropped and the power status and CEC version replies are added.
 //! CEC message payloads: physical addresses, vendor ids, OSD names, power status and CEC version.
 
@@ -72,12 +72,20 @@ pub fn format_physical_address(p: u16) -> String {
 /// Whether `upstream` sits on the path from the root display (0.0.0.0) to `downstream`: every
 /// nibble `upstream` sets matches, and it is strictly shorter.
 pub fn is_upstream_of(upstream: u16, downstream: u16) -> bool {
-    let depth = |p: u16| (0..4).take_while(|i| (p >> (12 - 4 * i)) & 0xF != 0).count();
+    let depth = |p: u16| {
+        (0..4)
+            .take_while(|i| (p >> (12 - 4 * i)) & 0xF != 0)
+            .count()
+    };
     let (du, dd) = (depth(upstream), depth(downstream));
     if upstream == 0xFFFF || downstream == 0xFFFF || du >= dd {
         return false;
     }
-    let mask = if du == 0 { 0 } else { 0xFFFFu16 << (16 - 4 * du) };
+    let mask = if du == 0 {
+        0
+    } else {
+        0xFFFFu16 << (16 - 4 * du)
+    };
     (upstream & mask) == (downstream & mask)
 }
 

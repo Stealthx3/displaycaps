@@ -4408,6 +4408,10 @@
           "description": "The I2C bus the connector links to, e.g. `i2c-5`.",
           "type": "string"
         },
+        "bus_matched_by_edid": {
+          "description": "The kernel links no bus to the connector (the proprietary NVIDIA driver); this one was\nfound by matching the monitor's EDID on the GPU's own buses.",
+          "type": "boolean"
+        },
         "features": {
           "description": "One entry per feature asked for, in the order asked.",
           "type": "array",

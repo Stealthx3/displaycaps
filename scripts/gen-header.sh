@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Copied from AudioCaps v1.0.0 (commit 049d053) scripts/gen-header.sh; renamed for DisplayCaps.
+# Copied from AudioCaps v1.0.0 (commit 24ef6cd) scripts/gen-header.sh; renamed for DisplayCaps.
 # Regenerates include/displaycaps.h with cbindgen (a build tool, MPL-2.0; not linked).
 # `--check` fails when the committed header is out of date.
 set -euo pipefail
