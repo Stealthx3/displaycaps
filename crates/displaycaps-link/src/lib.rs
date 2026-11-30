@@ -3,6 +3,7 @@
 //! DSC, chroma and bit depth). No I/O.
 //!
 //! - [`budget`]: data rates a format needs and links carry.
+//! - [`policy`]: what the sink accepts for a mode, and the driver's policy (DSC before depth).
 //! - [`choose`]: the format a driver ends up sending for a mode, given what the source, the sink
 //!   and KMS allow, with every better option that was rejected and why. KMS reports what was
 //!   requested, not what was negotiated, so the result is always *inferred*.
@@ -13,5 +14,6 @@
 
 pub mod budget;
 mod choose;
+pub mod policy;
 
 pub use choose::{Choice, FrlGate, LinkKind, Rejected, Request, SinkFormats, SourceLimits, choose};

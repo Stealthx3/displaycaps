@@ -28,7 +28,9 @@ pub mod watch;
 
 pub use drm::kms_facts;
 #[doc(hidden)]
-pub use drm::link::{Scenario as LinkScenario, explain as explain_link};
+pub use drm::link::{
+    Scenario as LinkScenario, explain as explain_link, scenario_endpoint as link_scenario_endpoint,
+};
 
 /// Entry points for the fuzz targets (`fuzz/`): the backends' parsers of untrusted bytes. Not
 /// part of the API.

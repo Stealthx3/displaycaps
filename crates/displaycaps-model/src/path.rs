@@ -243,4 +243,7 @@ pub struct Recommendation {
     /// What the recommendation gives up, if anything.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub compromises: Vec<Loss>,
+    /// What could not be checked, e.g. the GPU's link limits (the sink's were assumed).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unverified: Vec<String>,
 }

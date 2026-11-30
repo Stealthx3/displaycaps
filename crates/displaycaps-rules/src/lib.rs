@@ -1,19 +1,27 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-rules/src/lib.rs; the audio
-// analysis (access paths, can-play queries) is dropped, the findings pass is kept.
+// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-rules/src/lib.rs; the findings
+// pass is kept; access paths and can-play queries are replaced by presentation paths, content
+// queries and recommendations.
 //! DisplayCaps declarative data and analysis.
 //!
 //! - [`quirks`]: sink quirk data, matched by manufacturer, product and model name.
+//! - [`paths`]: effective sets per presentation path and path reports.
+//! - [`query`]: "can this endpoint show content X via path Y?", with the hop that blocks it.
+//! - [`recommend`]: the best mode, link format and HDR target for content on a path. Returned,
+//!   never applied.
 //! - [`facts`] and [`engine`]: declarative rule packs over facts derived from a snapshot; each rule
 //!   that fires becomes a [`displaycaps_model::Finding`] with evidence and a compositor- or
-//!   distro-aware hint. The starter display rule pack arrives in phase 7.
+//!   distro-aware hint.
 //!
 //! Packs are bundled with each release and can be overridden from a system directory or the app's
 //! bundle; nothing is fetched from the network. This crate does no I/O: callers pass pack text in.
 
 pub mod engine;
 pub mod facts;
+pub mod paths;
+pub mod query;
 pub mod quirks;
+pub mod recommend;
 
 pub use engine::{RULE_PACK_FORMAT, RuleSet};
 
@@ -21,14 +29,43 @@ use displaycaps_model::{FieldGroup, Snapshot};
 
 use crate::engine::RuleScope;
 
-/// Computes the findings the snapshot's scope asks for and stores them in `s.findings`. System
-/// rules run once; endpoint rules run once per endpoint in the snapshot (a rule marked `once`
+/// Computes what the snapshot's scope asks for: effective sets (`effective`), path reports
+/// (`paths`), recommendations for the application's content (with `effective` or `paths`), and
+/// findings (`findings`). `previous` is the previous snapshot of the same probe context, for
+/// `SINK_CHANGED`. System rules run once; endpoint rules once per endpoint (a rule marked `once`
 /// reports only the first endpoint it fires on).
-pub fn analyze(s: &mut Snapshot, rules: &RuleSet) {
-    if !s.scope.fields.includes(&FieldGroup::Findings) {
+pub fn analyze(s: &mut Snapshot, previous: Option<&Snapshot>, rules: &RuleSet) {
+    let f = &s.scope.fields;
+    let want_eff = f.includes(&FieldGroup::Effective);
+    let want_paths = f.includes(&FieldGroup::Paths);
+    let want_findings = f.includes(&FieldGroup::Findings);
+    if !want_eff && !want_paths && !want_findings {
         return;
     }
-    let g = facts::global(s);
+    // Effective sets feed reports, recommendations and findings; kept only when asked for.
+    for i in 0..s.endpoints.len() {
+        let sets = paths::effective_sets(s, &s.endpoints[i]);
+        s.endpoints[i].effective = sets;
+    }
+    if want_paths {
+        paths::attach_reports(s);
+    }
+    if want_eff || want_paths {
+        s.recommendations = recommend::compute(s);
+    }
+    if want_findings {
+        findings(s, previous, rules);
+    }
+    if !want_eff {
+        for e in &mut s.endpoints {
+            e.effective.clear();
+        }
+    }
+}
+
+fn findings(s: &mut Snapshot, previous: Option<&Snapshot>, rules: &RuleSet) {
+    let mut g = facts::global(s);
+    g.extend(&facts::global_extra(s));
     let family = s
         .environment
         .as_ref()
@@ -41,34 +78,50 @@ pub fn analyze(s: &mut Snapshot, rules: &RuleSet) {
         .and_then(|x| x.compositor.as_ref())
         .map(|c| c.kind);
     let at = s.taken_at_ms;
-    let mut findings = vec![];
+    let per_endpoint: Vec<_> = s
+        .endpoints
+        .iter()
+        .map(|e| {
+            let prev = previous.and_then(|p| p.endpoints.iter().find(|x| x.id == e.id));
+            let mut f = g.clone();
+            f.extend(&facts::endpoint(s, e, prev));
+            // The endpoint's own compositor wins for hints when the session didn't name one.
+            let comp = compositor.or_else(|| paths::compositor(e).map(|c| c.compositor));
+            (
+                e.id.clone(),
+                f,
+                comp,
+                paths::preferred_path(e, s.content.as_ref()),
+            )
+        })
+        .collect();
+    let mut out = vec![];
     for (rule, _) in &rules.rules {
         if rule.scope == RuleScope::System {
             if let Some(f) = engine::apply(rule, &g, family, compositor, at) {
-                findings.push(f);
+                out.push(f);
             }
             continue;
         }
-        for e in &s.endpoints {
-            let mut f = g.clone();
-            f.extend(&facts::endpoint(e));
-            if let Some(mut x) = engine::apply(rule, &f, family, compositor, at) {
-                x.endpoint = Some(e.id.clone());
-                findings.push(x);
+        for (id, f, comp, path) in &per_endpoint {
+            if let Some(mut x) = engine::apply(rule, f, family, *comp, at) {
+                x.endpoint = Some(id.clone());
+                x.presentation_path = *path;
+                out.push(x);
                 if rule.once {
                     break;
                 }
             }
         }
     }
-    findings.sort_by(|a, b| {
+    out.sort_by(|a, b| {
         (std::cmp::Reverse(a.severity), &a.code.0, &a.endpoint).cmp(&(
             std::cmp::Reverse(b.severity),
             &b.code.0,
             &b.endpoint,
         ))
     });
-    s.findings = findings;
+    s.findings = out;
 }
 
 #[cfg(test)]
@@ -152,7 +205,7 @@ pub(crate) mod tests {
             granted: vec![],
             missing: vec![gap],
         });
-        analyze(&mut s, &RuleSet::bundled());
+        analyze(&mut s, None, &RuleSet::bundled());
         assert_eq!(s.findings.len(), 1);
         let f = &s.findings[0];
         assert_eq!(f.code.0, "SANDBOX_PERMISSION_MISSING");
@@ -163,7 +216,7 @@ pub(crate) mod tests {
 
         // Not sandboxed: nothing fires.
         let mut s = snapshot_with_sandbox(Sandbox::None);
-        analyze(&mut s, &RuleSet::bundled());
+        analyze(&mut s, None, &RuleSet::bundled());
         assert!(s.findings.is_empty());
     }
 
@@ -179,7 +232,7 @@ pub(crate) mod tests {
             }],
         });
         s.scope = ProbeScope::nothing().with_field(FieldGroup::Hdr);
-        analyze(&mut s, &RuleSet::bundled());
+        analyze(&mut s, None, &RuleSet::bundled());
         assert!(s.findings.is_empty());
     }
 
@@ -196,7 +249,7 @@ pub(crate) mod tests {
             endpoint("drm:card1-HDMI-A-1", ConnectorType::Hdmi),
             endpoint("drm:card1-HDMI-A-2", ConnectorType::Hdmi),
         ];
-        analyze(&mut s, &rules);
+        analyze(&mut s, None, &rules);
         let got: Vec<_> = s
             .findings
             .iter()

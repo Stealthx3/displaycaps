@@ -233,6 +233,7 @@ dependencies = [
 name = "displaycaps-rules"
 version = "0.1.0"
 dependencies = [
+ "displaycaps-link",
  "displaycaps-model",
  "serde",
  "serde_json",

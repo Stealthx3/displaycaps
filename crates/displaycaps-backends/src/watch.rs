@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 
 use displaycaps_model::{ProbeScope, Snapshot, SnapshotDiff};
 
-use crate::probe::probe_inner;
+use crate::probe::probe_after;
 use crate::root::SystemRoot;
 use crate::runtime::{ProbeOptions, Shared};
 
@@ -160,13 +160,13 @@ fn run(
     stop: Arc<AtomicBool>,
 ) {
     let trace = std::env::var_os("DISPLAYCAPS_WATCH_TRACE").is_some();
-    let probe = || {
-        let mut snap = probe_inner(&root, &scope, &opts);
+    let probe = |previous: Option<&Snapshot>| {
+        let mut snap = probe_after(&root, &scope, &opts, previous);
         snap.generation = shared.next_generation();
         shared.publish(snap)
     };
     let t0 = Instant::now();
-    let mut prev = probe();
+    let mut prev = probe(None);
     let first = WatchEvent {
         snapshot: prev.clone(),
         diff: SnapshotDiff {
@@ -203,7 +203,7 @@ fn run(
             continue;
         }
         let noticed = Instant::now();
-        let snap = probe();
+        let snap = probe(Some(prev.as_ref()));
         let diff = snap.diff(&prev);
         let latency = noticed.elapsed();
         if trace {

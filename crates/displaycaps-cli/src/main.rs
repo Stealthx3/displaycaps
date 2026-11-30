@@ -22,13 +22,17 @@ USAGE:
   displaycaps --version
       Print the tool version and the snapshot schema version.
   displaycaps probe [--endpoint ID]... [--layer NAME]... [--decode] [--unbounded] [--repeat N]
-                    [--quiet]
+                    [--quiet] [--content WxH@FPS] [--hdr FORMAT] [--depth BITS] [--codec CODEC]
+                    [--profile NAME] [--chroma FORMAT]
       Probe the live system through the runtime (per-backend deadlines, 150 ms default) and
       print the last snapshot as JSON. --endpoint limits the scope to those endpoints; --layer
       limits it to those layers (sink_chain, host_hardware, kernel_driver, kms, link, compositor,
       decode, environment); --decode opts in to the hardware decode check (VA-API and Vulkan
       Video); --unbounded waits for every backend; --repeat probes N times and
-      prints each probe's time to stderr; --quiet skips the JSON.
+      prints each probe's time to stderr; --quiet skips the JSON. --content and the options
+      after it describe what the app will show (e.g. --content 3840x2160@23.976 --hdr hdr10
+      --depth 10 --codec hevc --profile Main10 --chroma ycbcr420): path reports, content
+      findings and a recommendation per endpoint are computed for it. Nothing is changed.
   displaycaps capture [--out DIR] [--label NAME]
       Save a redacted, passive capture of this system as a .tar.gz (default DIR: ./captures).
   displaycaps import <capture.tar.gz> <fixture-dir>
@@ -151,6 +155,38 @@ fn cmd_sink(path: &str, keep_serial: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// A model enum value by its JSON name (`hdr10`, `hevc`, `ycbcr420`).
+fn named<T: serde::de::DeserializeOwned>(v: &str) -> Result<T, serde_json::Error> {
+    serde_json::from_value(serde_json::Value::String(v.to_string()))
+}
+
+/// One content option of `probe`.
+fn content_arg(
+    c: &mut displaycaps_model::ContentRequest,
+    flag: &str,
+    v: &str,
+) -> Result<(), String> {
+    match flag {
+        "--content" => {
+            let (wh, fps) = v.split_once('@').ok_or("--content WxH@FPS")?;
+            let (w, h) = wh.split_once('x').ok_or("--content WxH@FPS")?;
+            let fps: f64 = fps.parse().map_err(|_| "--content: frame rate")?;
+            c.width = Some(w.parse().map_err(|_| "--content: width")?);
+            c.height = Some(h.parse().map_err(|_| "--content: height")?);
+            c.frame_rate_millihz = Some((fps * 1000.0).round() as u32);
+        }
+        "--hdr" => c.hdr = Some(named(v).map_err(|_| format!("--hdr: unknown format {v}"))?),
+        "--depth" => c.bit_depth = Some(v.parse().map_err(|_| "--depth: bits")?),
+        "--codec" => c.codec = Some(named(v).map_err(|_| format!("--codec: unknown codec {v}"))?),
+        "--profile" => c.profile = Some(v.to_string()),
+        "--chroma" => {
+            c.needs_chroma = Some(named(v).map_err(|_| format!("--chroma: unknown format {v}"))?)
+        }
+        _ => unreachable!(),
+    }
+    Ok(())
+}
+
 fn cmd_probe(args: &[String]) -> Result<(), String> {
     let mut scope = ProbeScope::everything();
     let mut layers: Vec<LayerKind> = vec![];
@@ -158,6 +194,7 @@ fn cmd_probe(args: &[String]) -> Result<(), String> {
     let mut repeat = 1u32;
     let mut quiet = false;
     let mut decode = false;
+    let mut content: Option<displaycaps_model::ContentRequest> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -182,6 +219,10 @@ fn cmd_probe(args: &[String]) -> Result<(), String> {
             }
             "--quiet" => quiet = true,
             "--decode" => decode = true,
+            "--content" | "--hdr" | "--depth" | "--codec" | "--profile" | "--chroma" => {
+                let v = it.next().ok_or_else(|| format!("{a} needs a value"))?;
+                content_arg(content.get_or_insert_with(Default::default), a, v)?;
+            }
             other => return Err(format!("unknown option {other}")),
         }
     }
@@ -190,6 +231,9 @@ fn cmd_probe(args: &[String]) -> Result<(), String> {
     }
     if decode {
         opts = opts.with_decode_check();
+    }
+    if let Some(c) = content {
+        opts = opts.with_content(c);
     }
     let rt = Runtime::new(SystemRoot::Live).map_err(|e| e.to_string())?;
     let mut last = None;

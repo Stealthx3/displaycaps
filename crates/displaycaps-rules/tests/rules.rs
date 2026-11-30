@@ -18,7 +18,7 @@ fn cases() -> Vec<Case> {
 fn bundled_pack_loads_cleanly() {
     let r = RuleSet::bundled();
     assert!(r.issues.is_empty(), "{:?}", r.issues);
-    assert_eq!(r.rules.len(), 1);
+    assert_eq!(r.rules.len(), 28);
     for (rule, _) in &r.rules {
         assert!(
             rule.hint.contains_key("generic"),
@@ -108,4 +108,53 @@ fn override_disables_and_replaces() {
     )]);
     assert_eq!(bad.issues.len(), 1);
     assert!(bad.rules.is_empty());
+}
+
+#[test]
+fn pending_inputs_are_never_produced() {
+    // A rule whose inputs the library can't read yet must stay silent on every real snapshot:
+    // none of its pending facts may appear in the facts of the goldens.
+    let r = RuleSet::bundled();
+    let pending: Vec<&String> = r
+        .rules
+        .iter()
+        .flat_map(|(rule, _)| rule.inputs_pending.iter())
+        .collect();
+    assert!(!pending.is_empty());
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures");
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        let p = entry.path();
+        if !p.to_string_lossy().ends_with(".snapshot.json") {
+            continue;
+        }
+        let mut s: displaycaps_model::Snapshot =
+            serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        s.content = Some(displaycaps_model::ContentRequest {
+            width: Some(1920),
+            height: Some(1080),
+            frame_rate_millihz: Some(23_976),
+            hdr: Some(displaycaps_model::HdrFormat::Hdr10),
+            bit_depth: Some(10),
+            ..Default::default()
+        });
+        let mut f = displaycaps_rules::facts::global(&s);
+        f.extend(&displaycaps_rules::facts::global_extra(&s));
+        for e in &s.endpoints {
+            f.extend(&displaycaps_rules::facts::endpoint(&s, e, Some(e)));
+        }
+        for name in &pending {
+            assert!(f.get(name).is_none(), "{}: {name}", p.display());
+        }
+        displaycaps_rules::analyze(&mut s, None, &r);
+        for (rule, _) in &r.rules {
+            if !rule.inputs_pending.is_empty() {
+                assert!(
+                    s.findings.iter().all(|x| x.code.0 != rule.code),
+                    "{}: {}",
+                    p.display(),
+                    rule.code
+                );
+            }
+        }
+    }
 }

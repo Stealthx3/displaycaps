@@ -8,6 +8,10 @@
 //! sink's limits are used and the layer is `partial`; when a better format was rejected only for
 //! lack of knowledge, the format is reported unknown with both candidates named.
 
+use displaycaps_link::policy::sink_formats;
+pub(crate) use displaycaps_link::policy::{
+    frl_gate, kernel_version, normalize_driver, source_limits,
+};
 use displaycaps_link::{FrlGate, LinkKind, Request, SinkFormats, SourceLimits};
 use displaycaps_model::{
     Availability, CapabilitySet, ChainDevice, ChainDeviceKind, ColorFormat, Confidence,
@@ -16,91 +20,8 @@ use displaycaps_model::{
     SinkRecord, Source, UnknownReason, Value, Ycbcr420,
 };
 
-/// Kernel version `(major, minor)` from a release string like `7.2.3-arch1-1`.
-pub(crate) fn kernel_version(release: &str) -> Option<(u32, u32)> {
-    let mut it = release.split(|c: char| !c.is_ascii_digit());
-    Some((it.next()?.parse().ok()?, it.next()?.parse().ok()?))
-}
-
-/// The driver name the tables use: the proprietary NVIDIA driver calls itself `nvidia-drm` in
-/// KMS and binds the PCI device as `nvidia`.
-pub(crate) fn normalize_driver(name: &str) -> &str {
-    match name {
-        "nvidia-drm" | "nvidia_drm" => "nvidia",
-        n => n,
-    }
-}
-
-fn param<'a>(params: &'a [ModuleParameter], name: &str) -> Option<&'a str> {
-    params
-        .iter()
-        .find(|p| p.name == name)
-        .map(|p| p.value.as_str())
-}
-
-fn parse_mask(v: &str) -> Option<u64> {
-    let v = v.trim();
-    match v.strip_prefix("0x").or_else(|| v.strip_prefix("0X")) {
-        Some(h) => u64::from_str_radix(h, 16).ok(),
-        None => v.parse().ok(),
-    }
-}
-
-/// amdgpu's `dcfeaturemask` bit that turns HDMI FRL on in Linux 7.2 and 7.3.
-const AMDGPU_DC_FRL: u64 = 0x400;
-
 /// The module parameters the link layer needs (read for it even without driver detail in scope).
 pub(crate) const LINK_PARAMETERS: [&str; 1] = ["amdgpu.dcfeaturemask"];
-
-/// Whether the driver has HDMI 2.1 FRL on.
-///
-/// - amdgpu: FRL arrived in Linux 7.2, off unless `dcfeaturemask` has bit 0x400; on by default
-///   since Linux 7.4 (Phoronix, "Initial AMDGPU HDMI 2.1 FRL support merged for Linux 7.2" and
-///   "Patches ready for AMDGPU HDMI 2.1 enabled by default with Linux 7.4"). A kernel below 7.2
-///   with the bit set may be a distribution backport: unknown.
-/// - i915, xe, nouveau: no native HDMI FRL.
-/// - nvidia: depends on the board: unknown.
-pub(crate) fn frl_gate(
-    driver: Option<&str>,
-    kernel: Option<(u32, u32)>,
-    params: &[ModuleParameter],
-) -> FrlGate {
-    let mask = param(params, "amdgpu.dcfeaturemask").and_then(parse_mask);
-    match driver.map(normalize_driver) {
-        Some("amdgpu") => match kernel {
-            None => FrlGate::Unknown,
-            Some(k) if k < (7, 2) => match mask {
-                Some(m) if m & AMDGPU_DC_FRL != 0 => FrlGate::Unknown,
-                _ => FrlGate::Unsupported,
-            },
-            Some(k) if k < (7, 4) => match mask {
-                Some(m) if m & AMDGPU_DC_FRL != 0 => FrlGate::Enabled,
-                Some(_) => FrlGate::DisabledByDriver(format!(
-                    "amdgpu on Linux {}.{} turns FRL on only with dcfeaturemask bit 0x400",
-                    k.0, k.1
-                )),
-                None => FrlGate::Unknown,
-            },
-            Some(_) => FrlGate::Enabled,
-        },
-        Some("i915" | "xe" | "nouveau") => FrlGate::Unsupported,
-        _ => FrlGate::Unknown,
-    }
-}
-
-/// The source's limits for a driver. The GPU's own TMDS, FRL and DisplayPort limits are not
-/// known here; only the driver's policy is.
-pub(crate) fn source_limits(driver: Option<&str>, frl: FrlGate) -> SourceLimits {
-    SourceLimits {
-        max_tmds_khz: None,
-        max_frl: None,
-        frl,
-        max_dp: None,
-        dsc: None,
-        // amdgpu turns DSC on at the requested depth before it lowers the depth.
-        dsc_first: driver.map(normalize_driver) == Some("amdgpu"),
-    }
-}
 
 /// The `hdmi_frl` driver feature for the driver detail.
 pub(crate) fn frl_feature(gate: &FrlGate, at: u64) -> Option<DriverFeature> {
@@ -175,70 +96,6 @@ pub(crate) fn chain(
         });
     }
     out
-}
-
-/// What the sink accepts for `mode` (its formats and depths, 4:2:0 as the mode allows).
-fn sink_formats(sink: &SinkRecord, mode: &Mode) -> SinkFormats {
-    let limits = sink.link.known().cloned().unwrap_or_default();
-    let all = sink
-        .video
-        .color_formats
-        .as_ref()
-        .and_then(|v| v.known())
-        .cloned()
-        .unwrap_or_default();
-    // The sink's own entry for this mode (4:2:0 per mode), matched by size and refresh.
-    let y420 = sink
-        .video
-        .modes
-        .as_ref()
-        .and_then(|m| m.known())
-        .and_then(|modes| {
-            modes.iter().find(|m| {
-                m.width == mode.width
-                    && m.height == mode.height
-                    && m.interlaced == mode.interlaced
-                    && m.refresh_millihz.abs_diff(mode.refresh_millihz) <= 500
-            })
-        })
-        .map(|m| m.ycbcr420)
-        .unwrap_or(Ycbcr420::No);
-    let mut formats = vec![];
-    for f in [
-        ColorFormat::Rgb,
-        ColorFormat::Ycbcr444,
-        ColorFormat::Ycbcr422,
-        ColorFormat::Ycbcr420,
-    ] {
-        let depths = all
-            .iter()
-            .find(|c| c.format == f)
-            .map(|c| c.bit_depths.clone());
-        let allowed = match (f, y420) {
-            (ColorFormat::Ycbcr420, Ycbcr420::No) => false,
-            (ColorFormat::Ycbcr420, _) => true,
-            (_, Ycbcr420::Only) => false,
-            _ => true,
-        };
-        if !allowed {
-            continue;
-        }
-        match depths {
-            Some(d) => formats.push((f, d)),
-            // 4:2:0 allowed for the mode but no depth list: 8 bits.
-            None if f == ColorFormat::Ycbcr420 => formats.push((f, vec![8])),
-            None => {}
-        }
-    }
-    SinkFormats {
-        formats,
-        max_tmds_khz: limits.max_tmds_character_rate_khz,
-        max_frl: limits.max_frl,
-        max_dp: limits.max_dp,
-        dsc: limits.dsc.is_some(),
-        dsc_max_frl: limits.dsc.as_ref().and_then(|d| d.max_frl),
-        dsc_max_bpc: limits.dsc.as_ref().and_then(|d| d.max_bpc),
-    }
 }
 
 /// Everything the link layer of one endpoint is worked out from.
@@ -496,8 +353,7 @@ pub struct Scenario {
 }
 
 /// Works out the link for a [`Scenario`]: the layer, or why the mode isn't in the EDID.
-#[doc(hidden)]
-pub fn explain(s: &Scenario) -> Result<LayerCapabilities, String> {
+fn parts(s: &Scenario) -> Result<ScenarioParts, String> {
     use displaycaps_model::Selection;
     let mut sink = crate::sink::sink_record(
         &s.edid,
@@ -572,7 +428,8 @@ pub fn explain(s: &Scenario) -> Result<LayerCapabilities, String> {
         max_bpc: s.max_bpc.map(|b| Value::measured(b, prov.clone())),
         colorspace: None,
         color_format: s.color_format.map(|f| Value::measured(f, prov.clone())),
-        hdr_output_metadata: None,
+        // amdgpu has HDR_OUTPUT_METADATA on HDMI; unset (SDR).
+        hdr_output_metadata: Some(Value::measured(None, prov.clone())),
         broadcast_rgb: None,
         vrr_capable: None,
         vrr_enabled: None,
@@ -593,18 +450,124 @@ pub fn explain(s: &Scenario) -> Result<LayerCapabilities, String> {
     source.max_tmds_khz = s.source_tmds_khz;
     source.max_frl = s.source_frl;
     source.dsc = s.source_dsc;
-    Ok(link_layer(&Inputs {
+    let link = link_layer(&Inputs {
         connector: &s.connector,
         subconnector: s.subconnector.as_deref(),
         sink: Some(&sink),
         kms: Some(&kms),
         mst: false,
         driver: Some(&s.driver),
-        frl,
+        frl: frl.clone(),
         source: Some(source),
         with_detail: true,
         now: 0,
-    }))
+    });
+    Ok(ScenarioParts {
+        sink,
+        kms,
+        params,
+        frl,
+        link,
+    })
+}
+
+/// What a scenario simulates, before it becomes a link layer or an endpoint.
+struct ScenarioParts {
+    sink: SinkRecord,
+    kms: KmsState,
+    params: Vec<ModuleParameter>,
+    frl: FrlGate,
+    link: LayerCapabilities,
+}
+
+/// The link layer a scenario works out (`displaycaps link`, the phase 4 gate).
+#[doc(hidden)]
+pub fn explain(s: &Scenario) -> Result<LayerCapabilities, String> {
+    parts(s).map(|p| p.link)
+}
+
+/// A whole simulated endpoint for a scenario: the sink record, the kernel driver (name,
+/// parameters, FRL gate), KMS and the link, each `read`. Lab tooling and gate tests (phase 7
+/// rules on the simulated HTPC), not part of the API.
+#[doc(hidden)]
+pub fn scenario_endpoint(s: &Scenario) -> Result<displaycaps_model::Endpoint, String> {
+    use displaycaps_model::{ConnectionStatus, DriverDetail, Endpoint, EndpointClass, EndpointId};
+    let p = parts(s)?;
+    let prov = |layer| Provenance {
+        layer,
+        source: Source::Command {
+            name: "displaycaps link (simulated)".into(),
+        },
+        read_at_ms: 0,
+    };
+    // The kernel's mode list: the sink's modes plus the 1000/1001 rate of every CTA mode at a
+    // multiple of 6 Hz (as drm_edid adds them).
+    let mut kms_modes = p.sink.video.modes.clone();
+    if let Some(modes) = kms_modes.as_mut().and_then(|m| m.known_mut()) {
+        let alts: Vec<Mode> = modes
+            .iter()
+            .filter(|m| {
+                (m.vic.is_some() || m.hdmi_vic.is_some()) && m.refresh_millihz.is_multiple_of(6000)
+            })
+            .map(|m| {
+                let mut a = m.clone();
+                a.refresh_millihz =
+                    u32::try_from(u64::from(m.refresh_millihz) * 1000 / 1001).unwrap_or(0);
+                if let Some(t) = &mut a.timing {
+                    t.pixel_clock_khz =
+                        u32::try_from(u64::from(t.pixel_clock_khz) * 1000 / 1001).unwrap_or(0);
+                }
+                a.preferred = false;
+                a
+            })
+            .collect();
+        modes.extend(alts);
+    }
+    let layer = |layer, caps, detail| LayerCapabilities {
+        layer,
+        availability: Availability::Read,
+        caps,
+        detail: Some(detail),
+    };
+    let driver = DriverDetail {
+        driver: Value::measured(s.driver.clone(), prov(LayerKind::KernelDriver)),
+        parameters: Value::measured(p.params.clone(), prov(LayerKind::KernelDriver)),
+        features: frl_feature(&p.frl, 0).into_iter().collect(),
+    };
+    Ok(Endpoint {
+        id: EndpointId(format!(
+            "card0-{}-1",
+            match s.connector {
+                ConnectorType::Hdmi => "HDMI-A",
+                ConnectorType::DisplayPort => "DP",
+                _ => "Virtual",
+            }
+        )),
+        class: EndpointClass::External,
+        connector: Value::measured(s.connector.clone(), prov(LayerKind::HostHardware)),
+        status: Value::measured(ConnectionStatus::Connected, prov(LayerKind::Kms)),
+        name: None,
+        correlation: vec![],
+        sink: Some(p.sink),
+        layers: vec![
+            layer(
+                LayerKind::KernelDriver,
+                CapabilitySet::default(),
+                LayerDetail::KernelDriver(driver),
+            ),
+            layer(
+                LayerKind::Kms,
+                CapabilitySet {
+                    modes: kms_modes,
+                    ..CapabilitySet::default()
+                },
+                LayerDetail::Kms(p.kms),
+            ),
+            p.link,
+        ],
+        effective: vec![],
+        paths: vec![],
+    })
 }
 
 #[cfg(test)]
