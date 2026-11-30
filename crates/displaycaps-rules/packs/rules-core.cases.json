@@ -1,13 +1,922 @@
 {
   "cases": [
     {
+      "name": "connected without an EDID",
+      "facts": {
+        "e.status": "connected",
+        "e.sink.present": false
+      },
+      "fires": [
+        "SINK_NOT_PRESENT"
+      ],
+      "silent": []
+    },
+    {
+      "name": "connected with a damaged EDID",
+      "facts": {
+        "e.status": "connected",
+        "e.sink.present": true,
+        "e.sink.edid_valid": false
+      },
+      "fires": [
+        "SINK_NOT_PRESENT"
+      ],
+      "silent": []
+    },
+    {
+      "name": "empty port",
+      "facts": {
+        "e.status": "disconnected",
+        "e.sink.present": false
+      },
+      "fires": [],
+      "silent": [
+        "SINK_NOT_PRESENT"
+      ]
+    },
+    {
+      "name": "connected with a valid EDID",
+      "facts": {
+        "e.status": "connected",
+        "e.sink.present": true,
+        "e.sink.edid_valid": true
+      },
+      "fires": [],
+      "silent": [
+        "SINK_NOT_PRESENT"
+      ]
+    },
+    {
+      "name": "display swapped",
+      "facts": {
+        "e.sink.changed": true,
+        "e.sink.model": "TV"
+      },
+      "fires": [
+        "SINK_CHANGED"
+      ],
+      "silent": []
+    },
+    {
+      "name": "same display",
+      "facts": {
+        "e.sink.changed": false,
+        "e.sink.model": "TV"
+      },
+      "fires": [],
+      "silent": [
+        "SINK_CHANGED"
+      ]
+    },
+    {
+      "name": "receiver drops dolby vision",
+      "facts": {
+        "e.sink.downstream_hdr_formats": [
+          "hdr10",
+          "dolby_vision"
+        ],
+        "e.sink.hdr_formats": [
+          "hdr10"
+        ]
+      },
+      "fires": [
+        "SINK_CHAIN_NARROWS"
+      ],
+      "silent": []
+    },
+    {
+      "name": "receiver passes everything",
+      "facts": {
+        "e.sink.downstream_hdr_formats": [
+          "hdr10"
+        ],
+        "e.sink.hdr_formats": [
+          "hdr10",
+          "hlg"
+        ]
+      },
+      "fires": [],
+      "silent": [
+        "SINK_CHAIN_NARROWS"
+      ]
+    },
+    {
+      "name": "extractor with a fixed EDID",
+      "facts": {
+        "e.sink.edid_fixed": true
+      },
+      "fires": [
+        "SINK_EDID_FIXED"
+      ],
+      "silent": []
+    },
+    {
+      "name": "extractor passing the EDID",
+      "facts": {
+        "e.sink.edid_fixed": false
+      },
+      "fires": [],
+      "silent": [
+        "SINK_EDID_FIXED"
+      ]
+    },
+    {
+      "name": "zero peak luminance",
+      "facts": {
+        "e.sink.suspect": [
+          "zero_peak_luminance"
+        ]
+      },
+      "fires": [
+        "SINK_DATA_SUSPECT"
+      ],
+      "silent": []
+    },
+    {
+      "name": "plausible EDID",
+      "facts": {
+        "e.sink.suspect": []
+      },
+      "fires": [],
+      "silent": [
+        "SINK_DATA_SUSPECT"
+      ]
+    },
+    {
+      "name": "4K60 10-bit on TMDS",
+      "facts": {
+        "e.link.tmds_capped": true,
+        "e.link.signal": "tmds",
+        "e.link.color_format": "ycbcr422",
+        "e.link.bit_depth": 12,
+        "e.link.chroma_subsampled": false,
+        "e.link.rejected": [
+          "TMDS needs 742.5 MHz (limit 600.0 MHz)"
+        ]
+      },
+      "fires": [
+        "LINK_TMDS_CAPPED"
+      ],
+      "silent": []
+    },
+    {
+      "name": "4K60 8-bit fits TMDS",
+      "facts": {
+        "e.link.tmds_capped": false,
+        "e.link.signal": "tmds",
+        "e.link.color_format": "rgb",
+        "e.link.bit_depth": 8,
+        "e.link.chroma_subsampled": false
+      },
+      "fires": [],
+      "silent": [
+        "LINK_TMDS_CAPPED"
+      ]
+    },
+    {
+      "name": "FRL link up",
+      "facts": {
+        "e.link.tmds_capped": true,
+        "e.link.signal": "frl",
+        "e.link.color_format": "rgb",
+        "e.link.bit_depth": 10,
+        "e.link.chroma_subsampled": false
+      },
+      "fires": [],
+      "silent": [
+        "LINK_TMDS_CAPPED"
+      ]
+    },
+    {
+      "name": "amdgpu 7.3 without the mask bit",
+      "facts": {
+        "e.sink.frl": true,
+        "e.driver.frl": "disabled_by_driver",
+        "e.driver.name": "amdgpu"
+      },
+      "fires": [
+        "FRL_DISABLED_BY_DRIVER"
+      ],
+      "silent": []
+    },
+    {
+      "name": "amdgpu 7.4",
+      "facts": {
+        "e.sink.frl": true,
+        "e.driver.frl": "enabled",
+        "e.driver.name": "amdgpu"
+      },
+      "fires": [],
+      "silent": [
+        "FRL_DISABLED_BY_DRIVER"
+      ]
+    },
+    {
+      "name": "HDMI 2.0 TV",
+      "facts": {
+        "e.sink.frl": false,
+        "e.driver.frl": "disabled_by_driver",
+        "e.driver.name": "amdgpu"
+      },
+      "fires": [],
+      "silent": [
+        "FRL_DISABLED_BY_DRIVER"
+      ]
+    },
+    {
+      "name": "i915 has no FRL",
+      "facts": {
+        "e.sink.frl": true,
+        "e.driver.frl": "unsupported",
+        "e.driver.name": "i915"
+      },
+      "fires": [],
+      "silent": [
+        "FRL_DISABLED_BY_DRIVER"
+      ]
+    },
+    {
+      "name": "desktop at 4:2:0",
+      "facts": {
+        "e.link.chroma_subsampled": true,
+        "e.link.color_format": "ycbcr420",
+        "e.link.signal": "tmds"
+      },
+      "fires": [
+        "CHROMA_SUBSAMPLED"
+      ],
+      "silent": []
+    },
+    {
+      "name": "4:4:4 content at 4:2:2",
+      "facts": {
+        "e.link.chroma_subsampled": true,
+        "e.link.color_format": "ycbcr422",
+        "e.link.signal": "tmds",
+        "app.needs_chroma": "ycbcr444"
+      },
+      "fires": [
+        "CHROMA_SUBSAMPLED"
+      ],
+      "silent": []
+    },
+    {
+      "name": "4:2:0 video at 4:2:0",
+      "facts": {
+        "e.link.chroma_subsampled": true,
+        "e.link.color_format": "ycbcr420",
+        "e.link.signal": "tmds",
+        "app.needs_chroma": "ycbcr420"
+      },
+      "fires": [],
+      "silent": [
+        "CHROMA_SUBSAMPLED"
+      ]
+    },
+    {
+      "name": "RGB link",
+      "facts": {
+        "e.link.chroma_subsampled": false,
+        "e.link.color_format": "rgb",
+        "e.link.signal": "tmds"
+      },
+      "fires": [],
+      "silent": [
+        "CHROMA_SUBSAMPLED"
+      ]
+    },
+    {
+      "name": "10-bit content on an 8-bit link",
+      "facts": {
+        "app.bit_depth": 10,
+        "e.link.bit_depth": 8,
+        "e.kms.max_bpc": 10
+      },
+      "fires": [
+        "BIT_DEPTH_REDUCED"
+      ],
+      "silent": []
+    },
+    {
+      "name": "10-bit content, max bpc 8",
+      "facts": {
+        "app.bit_depth": 10,
+        "e.link.bit_depth": 10,
+        "e.kms.max_bpc": 8
+      },
+      "fires": [
+        "BIT_DEPTH_REDUCED"
+      ],
+      "silent": []
+    },
+    {
+      "name": "10-bit content on a 10-bit link",
+      "facts": {
+        "app.bit_depth": 10,
+        "e.link.bit_depth": 10,
+        "e.kms.max_bpc": 10
+      },
+      "fires": [],
+      "silent": [
+        "BIT_DEPTH_REDUCED"
+      ]
+    },
+    {
+      "name": "no content",
+      "facts": {
+        "e.link.bit_depth": 8,
+        "e.kms.max_bpc": 8
+      },
+      "fires": [],
+      "silent": [
+        "BIT_DEPTH_REDUCED"
+      ]
+    },
+    {
+      "name": "Full range on a YCbCr link",
+      "facts": {
+        "e.kms.broadcast_rgb": "Full",
+        "e.link.color_format": "ycbcr420",
+        "e.link.chroma_subsampled": false
+      },
+      "fires": [
+        "RANGE_SETTING_INEFFECTIVE"
+      ],
+      "silent": []
+    },
+    {
+      "name": "Automatic on a YCbCr link",
+      "facts": {
+        "e.kms.broadcast_rgb": "Automatic",
+        "e.link.color_format": "ycbcr444"
+      },
+      "fires": [],
+      "silent": [
+        "RANGE_SETTING_INEFFECTIVE"
+      ]
+    },
+    {
+      "name": "Full range on an RGB link",
+      "facts": {
+        "e.kms.broadcast_rgb": "Full",
+        "e.link.color_format": "rgb"
+      },
+      "fires": [],
+      "silent": [
+        "RANGE_SETTING_INEFFECTIVE"
+      ]
+    },
+    {
+      "name": "full RGB on a TV mode",
+      "facts": {
+        "e.link.color_format": "rgb",
+        "e.sink.rgb_range_selectable": false,
+        "e.kms.broadcast_rgb": "Full",
+        "e.mode.ce": true
+      },
+      "fires": [
+        "RANGE_MISMATCH"
+      ],
+      "silent": []
+    },
+    {
+      "name": "limited RGB on a PC mode",
+      "facts": {
+        "e.link.color_format": "rgb",
+        "e.sink.rgb_range_selectable": false,
+        "e.kms.broadcast_rgb": "Limited 16:235",
+        "e.mode.ce": false
+      },
+      "fires": [
+        "RANGE_MISMATCH"
+      ],
+      "silent": []
+    },
+    {
+      "name": "full RGB on a sink that honours the range",
+      "facts": {
+        "e.link.color_format": "rgb",
+        "e.sink.rgb_range_selectable": true,
+        "e.kms.broadcast_rgb": "Full",
+        "e.mode.ce": true
+      },
+      "fires": [],
+      "silent": [
+        "RANGE_MISMATCH"
+      ]
+    },
+    {
+      "name": "automatic range",
+      "facts": {
+        "e.link.color_format": "rgb",
+        "e.sink.rgb_range_selectable": false,
+        "e.kms.broadcast_rgb": "Automatic",
+        "e.mode.ce": true
+      },
+      "fires": [],
+      "silent": [
+        "RANGE_MISMATCH"
+      ]
+    },
+    {
+      "name": "HDR TV, HDR off on KWin",
+      "facts": {
+        "e.sink.hdr_static": true,
+        "e.sink.hdr_formats": [
+          "hdr10",
+          "hlg"
+        ],
+        "e.sink.max_luminance_nits": 800,
+        "e.compositor.hdr_enabled": false,
+        "e.session": "wayland",
+        "e.compositor.kind": "kwin",
+        "e.compositor.color_managed": true
+      },
+      "fires": [
+        "HDR_AVAILABLE_NOT_ENABLED"
+      ],
+      "silent": []
+    },
+    {
+      "name": "HDR TV, HDR on",
+      "facts": {
+        "e.sink.hdr_static": true,
+        "e.sink.hdr_formats": [
+          "hdr10"
+        ],
+        "e.sink.max_luminance_nits": 800,
+        "e.compositor.hdr_enabled": true,
+        "e.compositor.wide_color_enabled": true,
+        "e.session": "wayland",
+        "e.compositor.color_managed": true
+      },
+      "fires": [],
+      "silent": [
+        "HDR_AVAILABLE_NOT_ENABLED"
+      ]
+    },
+    {
+      "name": "SDR monitor, HDR off",
+      "facts": {
+        "e.sink.hdr_static": false,
+        "e.compositor.hdr_enabled": false,
+        "e.session": "wayland",
+        "e.compositor.color_managed": true
+      },
+      "fires": [],
+      "silent": [
+        "HDR_AVAILABLE_NOT_ENABLED"
+      ]
+    },
+    {
+      "name": "HDR without BT.2020",
+      "facts": {
+        "e.compositor.hdr_enabled": true,
+        "e.compositor.wide_color_enabled": false
+      },
+      "fires": [
+        "HDR_WITHOUT_WIDE_COLOR"
+      ],
+      "silent": []
+    },
+    {
+      "name": "HDR with BT.2020",
+      "facts": {
+        "e.compositor.hdr_enabled": true,
+        "e.compositor.wide_color_enabled": true
+      },
+      "fires": [],
+      "silent": [
+        "HDR_WITHOUT_WIDE_COLOR"
+      ]
+    },
+    {
+      "name": "wide colour without HDR",
+      "facts": {
+        "e.compositor.hdr_enabled": false,
+        "e.compositor.wide_color_enabled": false
+      },
+      "fires": [],
+      "silent": [
+        "HDR_WITHOUT_WIDE_COLOR"
+      ]
+    },
+    {
+      "name": "HDR sink without luminance",
+      "facts": {
+        "e.sink.hdr_static": true,
+        "e.sink.hdr_formats": [
+          "hdr10"
+        ]
+      },
+      "fires": [
+        "HDR_LUMINANCE_UNKNOWN"
+      ],
+      "silent": []
+    },
+    {
+      "name": "HDR sink with a zero peak",
+      "facts": {
+        "e.sink.hdr_static": true,
+        "e.sink.hdr_formats": [
+          "hdr10"
+        ],
+        "e.sink.max_luminance_nits": 0
+      },
+      "fires": [
+        "HDR_LUMINANCE_UNKNOWN"
+      ],
+      "silent": []
+    },
+    {
+      "name": "HDR sink with a peak",
+      "facts": {
+        "e.sink.hdr_static": true,
+        "e.sink.hdr_formats": [
+          "hdr10"
+        ],
+        "e.sink.max_luminance_nits": 600
+      },
+      "fires": [],
+      "silent": [
+        "HDR_LUMINANCE_UNKNOWN"
+      ]
+    },
+    {
+      "name": "SDR sink",
+      "facts": {
+        "e.sink.hdr_static": false
+      },
+      "fires": [],
+      "silent": [
+        "HDR_LUMINANCE_UNKNOWN"
+      ]
+    },
+    {
+      "name": "Dolby Vision TV",
+      "facts": {
+        "e.sink.dynamic_hdr": [
+          "dolby_vision"
+        ],
+        "e.paths.dynamic_hdr": false
+      },
+      "fires": [
+        "DYNAMIC_HDR_NO_PATH"
+      ],
+      "silent": []
+    },
+    {
+      "name": "HDR10-only TV",
+      "facts": {
+        "e.sink.dynamic_hdr": [],
+        "e.paths.dynamic_hdr": false
+      },
+      "fires": [],
+      "silent": [
+        "DYNAMIC_HDR_NO_PATH"
+      ]
+    },
+    {
+      "name": "a path that carries it",
+      "facts": {
+        "e.sink.dynamic_hdr": [
+          "hdr10_plus"
+        ],
+        "e.paths.dynamic_hdr": true
+      },
+      "fires": [],
+      "silent": [
+        "DYNAMIC_HDR_NO_PATH"
+      ]
+    },
+    {
+      "name": "Wayland without color management",
+      "facts": {
+        "e.session": "wayland",
+        "e.compositor.color_managed": false,
+        "e.sink.hdr_static": true,
+        "e.sink.max_luminance_nits": 600
+      },
+      "fires": [
+        "NO_COLOR_MANAGEMENT"
+      ],
+      "silent": []
+    },
+    {
+      "name": "Wayland with color management",
+      "facts": {
+        "e.session": "wayland",
+        "e.compositor.color_managed": true,
+        "e.sink.hdr_static": true,
+        "e.sink.max_luminance_nits": 600
+      },
+      "fires": [],
+      "silent": [
+        "NO_COLOR_MANAGEMENT"
+      ]
+    },
+    {
+      "name": "SDR display without color management",
+      "facts": {
+        "e.session": "wayland",
+        "e.compositor.color_managed": false,
+        "e.sink.hdr_static": false
+      },
+      "fires": [],
+      "silent": [
+        "NO_COLOR_MANAGEMENT"
+      ]
+    },
+    {
+      "name": "X11 with an HDR TV",
+      "facts": {
+        "e.session": "x11",
+        "e.sink.hdr_static": true,
+        "e.sink.max_luminance_nits": 600
+      },
+      "fires": [
+        "X11_NO_HDR"
+      ],
+      "silent": []
+    },
+    {
+      "name": "X11 with an SDR monitor",
+      "facts": {
+        "e.session": "x11",
+        "e.sink.hdr_static": false
+      },
+      "fires": [],
+      "silent": [
+        "X11_NO_HDR"
+      ]
+    },
+    {
+      "name": "Wayland with an HDR TV",
+      "facts": {
+        "e.session": "wayland",
+        "e.sink.hdr_static": true,
+        "e.sink.max_luminance_nits": 600
+      },
+      "fires": [],
+      "silent": [
+        "X11_NO_HDR"
+      ]
+    },
+    {
+      "name": "23.976 fps on 60 Hz with a 23.976 Hz mode",
+      "facts": {
+        "app.frame_rate_hz": 23.976,
+        "e.mode.refresh_hz": 60.0,
+        "e.path.refresh_fits": false,
+        "e.path.fitting_mode_exists": true,
+        "e.path.fitting_mode": "3840×2160 at 23.976 Hz"
+      },
+      "fires": [
+        "REFRESH_MISMATCH"
+      ],
+      "silent": []
+    },
+    {
+      "name": "23.976 fps on 60 Hz without a fitting mode",
+      "facts": {
+        "app.frame_rate_hz": 23.976,
+        "e.path.refresh_fits": false,
+        "e.path.fitting_mode_exists": false
+      },
+      "fires": [],
+      "silent": [
+        "REFRESH_MISMATCH"
+      ]
+    },
+    {
+      "name": "23.976 fps on 119.88 Hz",
+      "facts": {
+        "app.frame_rate_hz": 23.976,
+        "e.path.refresh_fits": true,
+        "e.path.fitting_mode_exists": true
+      },
+      "fires": [],
+      "silent": [
+        "REFRESH_MISMATCH"
+      ]
+    },
+    {
+      "name": "VRR capable, policy never",
+      "facts": {
+        "e.kms.vrr_capable": true,
+        "e.compositor.vrr_policy": "never"
+      },
+      "fires": [
+        "VRR_CAPABLE_NOT_ENABLED"
+      ],
+      "silent": []
+    },
+    {
+      "name": "VRR capable, automatic",
+      "facts": {
+        "e.kms.vrr_capable": true,
+        "e.compositor.vrr_policy": "automatic"
+      },
+      "fires": [],
+      "silent": [
+        "VRR_CAPABLE_NOT_ENABLED"
+      ]
+    },
+    {
+      "name": "not VRR capable",
+      "facts": {
+        "e.kms.vrr_capable": false,
+        "e.compositor.vrr_policy": "never"
+      },
+      "fires": [],
+      "silent": [
+        "VRR_CAPABLE_NOT_ENABLED"
+      ]
+    },
+    {
+      "name": "48-60 Hz",
+      "facts": {
+        "e.sink.vrr_lfc": false,
+        "e.sink.vrr_min_hz": 48,
+        "e.sink.vrr_max_hz": 60
+      },
+      "fires": [
+        "VRR_RANGE_NARROW"
+      ],
+      "silent": []
+    },
+    {
+      "name": "48-120 Hz",
+      "facts": {
+        "e.sink.vrr_lfc": true,
+        "e.sink.vrr_min_hz": 48,
+        "e.sink.vrr_max_hz": 120
+      },
+      "fires": [],
+      "silent": [
+        "VRR_RANGE_NARROW"
+      ]
+    },
+    {
+      "name": "ALLM TV",
+      "facts": {
+        "e.sink.allm": true
+      },
+      "fires": [
+        "ALLM_AVAILABLE"
+      ],
+      "silent": []
+    },
+    {
+      "name": "no ALLM",
+      "facts": {
+        "e.sink.allm": false
+      },
+      "fires": [],
+      "silent": [
+        "ALLM_AVAILABLE"
+      ]
+    },
+    {
+      "name": "DP-to-HDMI adapter",
+      "facts": {
+        "e.sink.chain": [
+          "adapter"
+        ],
+        "e.connector": "display_port"
+      },
+      "fires": [
+        "ADAPTER_IN_PATH"
+      ],
+      "silent": []
+    },
+    {
+      "name": "MST hub",
+      "facts": {
+        "e.sink.chain": [
+          "mst_hub"
+        ]
+      },
+      "fires": [
+        "ADAPTER_IN_PATH"
+      ],
+      "silent": []
+    },
+    {
+      "name": "receiver only",
+      "facts": {
+        "e.sink.chain": [
+          "receiver"
+        ]
+      },
+      "fires": [],
+      "silent": [
+        "ADAPTER_IN_PATH"
+      ]
+    },
+    {
+      "name": "direct",
+      "facts": {
+        "e.sink.chain": []
+      },
+      "fires": [],
+      "silent": [
+        "ADAPTER_IN_PATH"
+      ]
+    },
+    {
+      "name": "AV1 without a decoder",
+      "facts": {
+        "app.codec": "av1",
+        "app.decode_hw": false
+      },
+      "fires": [
+        "DECODE_SOFTWARE_ONLY"
+      ],
+      "silent": []
+    },
+    {
+      "name": "HEVC with a decoder",
+      "facts": {
+        "app.codec": "hevc",
+        "app.decode_hw": true
+      },
+      "fires": [],
+      "silent": [
+        "DECODE_SOFTWARE_ONLY"
+      ]
+    },
+    {
+      "name": "decode check not run",
+      "facts": {
+        "app.codec": "hevc"
+      },
+      "fires": [],
+      "silent": [
+        "DECODE_SOFTWARE_ONLY"
+      ]
+    },
+    {
+      "name": "Flatpak without the GL extension",
+      "facts": {
+        "g.decode.gaps": [
+          "VA-API driver nvidia for card1 (nvidia)"
+        ],
+        "g.sandbox.kind": "flatpak"
+      },
+      "fires": [
+        "DECODE_DRIVER_MISSING_IN_SANDBOX"
+      ],
+      "silent": []
+    },
+    {
+      "name": "Flatpak with the GL extension",
+      "facts": {
+        "g.decode.gaps": [],
+        "g.sandbox.kind": "flatpak"
+      },
+      "fires": [],
+      "silent": [
+        "DECODE_DRIVER_MISSING_IN_SANDBOX"
+      ]
+    },
+    {
+      "name": "toolkit on v1, compositor on v2",
+      "facts": {
+        "app.toolkit_cm_version": 1,
+        "g.compositor.cm_version": 2
+      },
+      "fires": [
+        "CLIENT_PROTOCOL_SKEW"
+      ],
+      "silent": []
+    },
+    {
+      "name": "same version",
+      "facts": {
+        "app.toolkit_cm_version": 1,
+        "g.compositor.cm_version": 1
+      },
+      "fires": [],
+      "silent": [
+        "CLIENT_PROTOCOL_SKEW"
+      ]
+    },
+    {
       "name": "flatpak without dri",
       "facts": {
         "g.sandbox.kind": "flatpak",
-        "g.sandbox.required_missing": ["--device=dri"],
-        "g.sandbox.required_fixes": ["flatpak override --user --device=dri org.example.Player"]
+        "g.sandbox.required_missing": [
+          "--device=dri"
+        ],
+        "g.sandbox.required_fixes": [
+          "flatpak override --user --device=dri org.example.Player"
+        ]
       },
-      "fires": ["SANDBOX_PERMISSION_MISSING"]
+      "fires": [
+        "SANDBOX_PERMISSION_MISSING"
+      ],
+      "silent": []
     },
     {
       "name": "sandbox with only optional permissions missing",
@@ -16,12 +925,96 @@
         "g.sandbox.required_missing": [],
         "g.sandbox.required_fixes": []
       },
-      "silent": ["SANDBOX_PERMISSION_MISSING"]
+      "fires": [],
+      "silent": [
+        "SANDBOX_PERMISSION_MISSING"
+      ]
     },
     {
       "name": "no sandbox",
-      "facts": { "g.sandbox.kind": "none", "g.sandbox.required_missing": [] },
-      "silent": ["SANDBOX_PERMISSION_MISSING"]
+      "facts": {
+        "g.sandbox.kind": "none",
+        "g.sandbox.required_missing": []
+      },
+      "fires": [],
+      "silent": [
+        "SANDBOX_PERMISSION_MISSING"
+      ]
+    },
+    {
+      "name": "SDR render of HDR content on an HDR path",
+      "facts": {
+        "app.render_hdr": false,
+        "app.hdr": "hdr10",
+        "e.path.hdr_formats": [
+          "hdr10"
+        ]
+      },
+      "fires": [
+        "APP_FORMAT_BELOW_PATH"
+      ],
+      "silent": []
+    },
+    {
+      "name": "HDR render",
+      "facts": {
+        "app.render_hdr": true,
+        "app.hdr": "hdr10",
+        "e.path.hdr_formats": [
+          "hdr10"
+        ]
+      },
+      "fires": [],
+      "silent": [
+        "APP_FORMAT_BELOW_PATH"
+      ]
+    },
+    {
+      "name": "SDR render on an SDR path",
+      "facts": {
+        "app.render_hdr": false,
+        "app.hdr": "hdr10",
+        "e.path.hdr_formats": []
+      },
+      "fires": [],
+      "silent": [
+        "APP_FORMAT_BELOW_PATH"
+      ]
+    },
+    {
+      "name": "HDR10 content on plain Wayland",
+      "facts": {
+        "e.path.can_show": "no",
+        "e.path.kind": "wayland",
+        "e.path.blocked_at": "compositor",
+        "e.path.blocked_reason": "Hdr10 doesn't pass the compositor",
+        "e.recommended": "3840×2160 at 23.976 Hz, Rgb 10-bit"
+      },
+      "fires": [
+        "CONTENT_EXCEEDS_PATH"
+      ],
+      "silent": []
+    },
+    {
+      "name": "content fits",
+      "facts": {
+        "e.path.can_show": "yes",
+        "e.path.kind": "wayland_color_managed"
+      },
+      "fires": [],
+      "silent": [
+        "CONTENT_EXCEEDS_PATH"
+      ]
+    },
+    {
+      "name": "not known",
+      "facts": {
+        "e.path.can_show": "unknown"
+      },
+      "fires": [],
+      "silent": [
+        "CONTENT_EXCEEDS_PATH"
+      ]
     }
   ]
 }

@@ -3,15 +3,846 @@
   "pack": "displaycaps-rules-core",
   "rules": [
     {
+      "code": "SINK_NOT_PRESENT",
+      "severity": "warning",
+      "hop": "sink",
+      "description": "The connector reports a connection, but its EDID is missing or fails its checksums.",
+      "when": {
+        "all": [
+          {
+            "eq": [
+              "e.status",
+              "connected"
+            ]
+          },
+          {
+            "any": [
+              {
+                "eq": [
+                  "e.sink.present",
+                  false
+                ]
+              },
+              {
+                "eq": [
+                  "e.sink.edid_valid",
+                  false
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.status",
+        "e.sink.present",
+        "e.sink.edid_valid"
+      ],
+      "hint": {
+        "generic": "The display is connected but its EDID is missing or damaged, so its modes and HDR support can't be read. Reseat or replace the cable; a switch, extractor or KVM in between may be serving a broken EDID."
+      }
+    },
+    {
+      "code": "SINK_CHANGED",
+      "severity": "info",
+      "hop": "sink",
+      "description": "The EDID changed since the previous snapshot (display swapped, receiver powered on or off); capabilities were re-evaluated.",
+      "when": {
+        "eq": [
+          "e.sink.changed",
+          true
+        ]
+      },
+      "evidence": [
+        "e.sink.changed",
+        "e.sink.model"
+      ],
+      "hint": {
+        "generic": "A different display ({e.sink.model}) now answers on this connector. Re-check the mode and HDR choice."
+      }
+    },
+    {
+      "code": "SINK_CHAIN_NARROWS",
+      "severity": "warning",
+      "hop": "sink_chain",
+      "description": "A receiver or splitter in the path advertises fewer modes, HDR formats or colour formats than the display behind it supports.",
+      "when": {
+        "all": [
+          {
+            "nonempty": "e.sink.downstream_hdr_formats"
+          },
+          {
+            "not_subset": [
+              "e.sink.downstream_hdr_formats",
+              "$e.sink.hdr_formats"
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.sink.downstream_hdr_formats",
+        "e.sink.hdr_formats"
+      ],
+      "inputs_pending": [
+        "e.sink.downstream_hdr_formats"
+      ],
+      "hint": {
+        "generic": "The device in between passes on less ({e.sink.hdr_formats}) than the display takes ({e.sink.downstream_hdr_formats}). Enable its 4K/HDR passthrough (often called 'enhanced' or '8K' mode), or connect the display directly."
+      }
+    },
+    {
+      "code": "SINK_EDID_FIXED",
+      "severity": "info",
+      "hop": "sink_chain",
+      "description": "A splitter or extractor serves a fixed or copied EDID.",
+      "when": {
+        "eq": [
+          "e.sink.edid_fixed",
+          true
+        ]
+      },
+      "evidence": [
+        "e.sink.edid_fixed",
+        "e.sink.model"
+      ],
+      "inputs_pending": [
+        "e.sink.edid_fixed"
+      ],
+      "hint": {
+        "generic": "The EDID comes from the device in between, not the display; set its EDID mode to pass through or copy the display's."
+      }
+    },
+    {
+      "code": "SINK_DATA_SUSPECT",
+      "severity": "info",
+      "hop": "sink",
+      "description": "EDID values are implausible (a zero peak luminance, an EDID 1.4 without range limits) or a quirk entry corrects them.",
+      "when": {
+        "nonempty": "e.sink.suspect"
+      },
+      "evidence": [
+        "e.sink.suspect",
+        "e.sink.model",
+        "e.sink.quirks"
+      ],
+      "confidence": "inferred",
+      "hint": {
+        "generic": "The display's EDID looks wrong ({e.sink.suspect}). Values derived from it are marked inferred; a quirk pack in /etc/displaycaps/quirks can correct them."
+      }
+    },
+    {
+      "code": "LINK_TMDS_CAPPED",
+      "severity": "warning",
+      "hop": "link",
+      "description": "A better format for the active mode needs more than the TMDS limit and no FRL link is up.",
+      "when": {
+        "all": [
+          {
+            "eq": [
+              "e.link.tmds_capped",
+              true
+            ]
+          },
+          {
+            "ne": [
+              "e.link.signal",
+              "frl"
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.link.signal",
+        "e.link.color_format",
+        "e.link.bit_depth",
+        "e.link.rejected",
+        "e.sink.max_tmds_mhz"
+      ],
+      "confidence": "inferred",
+      "hint": {
+        "generic": "The link runs TMDS, which can't carry this mode at full quality ({e.link.rejected}); it sends {e.link.color_format} {e.link.bit_depth}-bit instead. HDMI 2.1 FRL (a 48G cable and FRL on in the driver) or a lower refresh carries more."
+      }
+    },
+    {
+      "code": "FRL_DISABLED_BY_DRIVER",
+      "severity": "warning",
+      "hop": "kms_driver",
+      "description": "The sink supports HDMI 2.1 FRL, but the driver has it off (amdgpu before Linux 7.4 without dcfeaturemask bit 0x400).",
+      "when": {
+        "all": [
+          {
+            "eq": [
+              "e.sink.frl",
+              true
+            ]
+          },
+          {
+            "eq": [
+              "e.driver.frl",
+              "disabled_by_driver"
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.sink.frl",
+        "e.driver.frl",
+        "e.driver.name"
+      ],
+      "confidence": "inferred",
+      "hint": {
+        "generic": "FRL is off in {e.driver.name}, so the link is limited to TMDS. On Linux 7.2 and 7.3, add bit 0x400 to amdgpu.dcfeaturemask on the kernel command line; Linux 7.4 turns FRL on by default."
+      }
+    },
+    {
+      "code": "CHROMA_SUBSAMPLED",
+      "severity": "warning",
+      "hop": "link",
+      "description": "The link runs YCbCr 4:2:2 or 4:2:0 while the content or the desktop needs 4:4:4.",
+      "when": {
+        "all": [
+          {
+            "eq": [
+              "e.link.chroma_subsampled",
+              true
+            ]
+          },
+          {
+            "any": [
+              {
+                "not": {
+                  "known": "app.needs_chroma"
+                }
+              },
+              {
+                "intersects": [
+                  "app.needs_chroma",
+                  [
+                    "rgb",
+                    "ycbcr444"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.link.color_format",
+        "e.link.signal",
+        "app.needs_chroma"
+      ],
+      "confidence": "inferred",
+      "hint": {
+        "generic": "The link carries {e.link.color_format}, which blurs coloured text and fine detail. A lower refresh or depth, or more link bandwidth (FRL, DisplayPort), lets it carry RGB."
+      }
+    },
+    {
+      "code": "BIT_DEPTH_REDUCED",
+      "severity": "warning",
+      "hop": "link",
+      "description": "Content of 10 or 12 bits reaches the link at fewer bits (max bpc, the compositor or link bandwidth).",
+      "when": {
+        "all": [
+          {
+            "known": "app.bit_depth"
+          },
+          {
+            "any": [
+              {
+                "gt": [
+                  "app.bit_depth",
+                  "$e.link.bit_depth"
+                ]
+              },
+              {
+                "gt": [
+                  "app.bit_depth",
+                  "$e.kms.max_bpc"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "app.bit_depth",
+        "e.link.bit_depth",
+        "e.kms.max_bpc"
+      ],
+      "confidence": "inferred",
+      "hint": {
+        "generic": "{app.bit_depth}-bit content reaches the display at {e.link.bit_depth} bits (max bpc {e.kms.max_bpc}); expect banding in gradients.",
+        "kwin": "{app.bit_depth}-bit content reaches the display at {e.link.bit_depth} bits (max bpc {e.kms.max_bpc}). KWin raises max bpc when HDR is on: System Settings → Display & Monitor → High Dynamic Range."
+      }
+    },
+    {
+      "code": "RANGE_SETTING_INEFFECTIVE",
+      "severity": "info",
+      "hop": "kms_driver",
+      "description": "Broadcast RGB is set, but the link is YCbCr, so the setting has no effect.",
+      "when": {
+        "all": [
+          {
+            "known": "e.kms.broadcast_rgb"
+          },
+          {
+            "ne": [
+              "e.kms.broadcast_rgb",
+              "Automatic"
+            ]
+          },
+          {
+            "intersects": [
+              "e.link.color_format",
+              [
+                "ycbcr444",
+                "ycbcr422",
+                "ycbcr420"
+              ]
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.kms.broadcast_rgb",
+        "e.link.color_format"
+      ],
+      "confidence": "inferred",
+      "hint": {
+        "generic": "Broadcast RGB '{e.kms.broadcast_rgb}' only applies to RGB; the link carries {e.link.color_format}, which the driver always sends limited-range."
+      }
+    },
+    {
+      "code": "RANGE_MISMATCH",
+      "severity": "warning",
+      "hop": "link",
+      "description": "Source and sink likely disagree on RGB range: full range on a TV mode, or limited range on a PC mode, to a sink that ignores the signalled range.",
+      "when": {
+        "all": [
+          {
+            "eq": [
+              "e.link.color_format",
+              "rgb"
+            ]
+          },
+          {
+            "eq": [
+              "e.sink.rgb_range_selectable",
+              false
+            ]
+          },
+          {
+            "any": [
+              {
+                "all": [
+                  {
+                    "eq": [
+                      "e.kms.broadcast_rgb",
+                      "Full"
+                    ]
+                  },
+                  {
+                    "eq": [
+                      "e.mode.ce",
+                      true
+                    ]
+                  }
+                ]
+              },
+              {
+                "all": [
+                  {
+                    "eq": [
+                      "e.kms.broadcast_rgb",
+                      "Limited 16:235"
+                    ]
+                  },
+                  {
+                    "eq": [
+                      "e.mode.ce",
+                      false
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.kms.broadcast_rgb",
+        "e.mode.ce",
+        "e.sink.rgb_range_selectable",
+        "e.link.color_format"
+      ],
+      "confidence": "inferred",
+      "hint": {
+        "generic": "The display can't be told the range, and Broadcast RGB '{e.kms.broadcast_rgb}' doesn't match what it expects for this mode: blacks will look crushed or grey. Set Broadcast RGB to Automatic, or match the display's own range setting."
+      }
+    },
+    {
+      "code": "HDR_AVAILABLE_NOT_ENABLED",
+      "severity": "info",
+      "hop": "compositor",
+      "description": "The sink supports HDR10 or HLG, but the compositor's HDR mode is off.",
+      "when": {
+        "all": [
+          {
+            "eq": [
+              "e.sink.hdr_static",
+              true
+            ]
+          },
+          {
+            "eq": [
+              "e.compositor.hdr_enabled",
+              false
+            ]
+          },
+          {
+            "eq": [
+              "e.session",
+              "wayland"
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.sink.hdr_formats",
+        "e.compositor.hdr_enabled",
+        "e.compositor.kind"
+      ],
+      "hint": {
+        "generic": "The display takes {e.sink.hdr_formats}, but HDR is off in the compositor. Turn HDR on for this display in the compositor's display settings.",
+        "kwin": "The display takes {e.sink.hdr_formats}, but HDR is off. Turn it on in System Settings → Display & Monitor → High Dynamic Range.",
+        "mutter": "The display takes {e.sink.hdr_formats}, but HDR is off. Turn it on in Settings → Displays → HDR (GNOME 48 or later)."
+      }
+    },
+    {
+      "code": "HDR_WITHOUT_WIDE_COLOR",
+      "severity": "warning",
+      "hop": "compositor",
+      "description": "HDR is on but BT.2020 signalling is off, so colours look muted on many displays.",
+      "when": {
+        "all": [
+          {
+            "eq": [
+              "e.compositor.hdr_enabled",
+              true
+            ]
+          },
+          {
+            "eq": [
+              "e.compositor.wide_color_enabled",
+              false
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.compositor.hdr_enabled",
+        "e.compositor.wide_color_enabled",
+        "e.compositor.kind"
+      ],
+      "hint": {
+        "generic": "HDR is on without wide colour (BT.2020); turn wide colour gamut on for this display in the compositor's settings."
+      }
+    },
+    {
+      "code": "HDR_LUMINANCE_UNKNOWN",
+      "severity": "info",
+      "hop": "sink",
+      "description": "The EDID gives no usable peak luminance, so tone mapping falls back to a guess.",
+      "when": {
+        "all": [
+          {
+            "eq": [
+              "e.sink.hdr_static",
+              true
+            ]
+          },
+          {
+            "any": [
+              {
+                "not": {
+                  "known": "e.sink.max_luminance_nits"
+                }
+              },
+              {
+                "lt": [
+                  "e.sink.max_luminance_nits",
+                  1
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.sink.hdr_formats",
+        "e.sink.max_luminance_nits",
+        "e.sink.model"
+      ],
+      "hint": {
+        "generic": "The display states no peak luminance, so players guess when they tone-map (mpv: set target-peak to the display's measured or specified peak)."
+      }
+    },
+    {
+      "code": "DYNAMIC_HDR_NO_PATH",
+      "severity": "info",
+      "hop": "whole_path",
+      "description": "The sink supports Dolby Vision or HDR10+, but no path can send it (KMS carries static HDR metadata only); the player must tone-map.",
+      "when": {
+        "all": [
+          {
+            "nonempty": "e.sink.dynamic_hdr"
+          },
+          {
+            "eq": [
+              "e.paths.dynamic_hdr",
+              false
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.sink.dynamic_hdr",
+        "e.paths.dynamic_hdr"
+      ],
+      "hint": {
+        "generic": "The display takes {e.sink.dynamic_hdr}, which no Linux display path can send yet. Play such content as HDR10: the player maps the dynamic metadata itself."
+      }
+    },
+    {
+      "code": "NO_COLOR_MANAGEMENT",
+      "severity": "info",
+      "hop": "compositor",
+      "once": true,
+      "description": "The compositor offers no color-management-v1, so apps can't present HDR on Wayland.",
+      "when": {
+        "all": [
+          {
+            "eq": [
+              "e.session",
+              "wayland"
+            ]
+          },
+          {
+            "eq": [
+              "e.compositor.color_managed",
+              false
+            ]
+          },
+          {
+            "eq": [
+              "e.sink.hdr_static",
+              true
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.compositor.color_managed",
+        "e.compositor.kind",
+        "e.sink.hdr_formats"
+      ],
+      "hint": {
+        "generic": "The compositor has no color-management-v1, so HDR video can't reach this HDR display through Wayland. Current KWin, Mutter and wlroots releases offer it: update the compositor."
+      }
+    },
+    {
+      "code": "X11_NO_HDR",
+      "severity": "info",
+      "hop": "environment",
+      "once": true,
+      "description": "The session is X11, which has no HDR path for apps.",
+      "when": {
+        "all": [
+          {
+            "eq": [
+              "e.session",
+              "x11"
+            ]
+          },
+          {
+            "eq": [
+              "e.sink.hdr_static",
+              true
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.session",
+        "e.sink.hdr_formats"
+      ],
+      "hint": {
+        "generic": "X11 has no HDR output path. Log in to a Wayland session to show HDR on this display."
+      }
+    },
+    {
+      "code": "REFRESH_MISMATCH",
+      "severity": "warning",
+      "hop": "whole_path",
+      "description": "The content's frame rate doesn't divide the display refresh, and a mode that matches it exists.",
+      "when": {
+        "all": [
+          {
+            "eq": [
+              "e.path.refresh_fits",
+              false
+            ]
+          },
+          {
+            "eq": [
+              "e.path.fitting_mode_exists",
+              true
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "app.frame_rate_hz",
+        "e.mode.refresh_hz",
+        "e.path.fitting_mode"
+      ],
+      "hint": {
+        "generic": "{app.frame_rate_hz} fps content on a {e.mode.refresh_hz} Hz mode judders. Switch to {e.path.fitting_mode} (mpv: --display-fps-override or a refresh-switch script; Kodi: adjust display refresh rate)."
+      }
+    },
+    {
+      "code": "VRR_CAPABLE_NOT_ENABLED",
+      "severity": "info",
+      "hop": "compositor",
+      "description": "The connector is VRR-capable, but the compositor never uses VRR.",
+      "when": {
+        "all": [
+          {
+            "eq": [
+              "e.kms.vrr_capable",
+              true
+            ]
+          },
+          {
+            "eq": [
+              "e.compositor.vrr_policy",
+              "never"
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.kms.vrr_capable",
+        "e.compositor.vrr_policy",
+        "e.sink.vrr_min_hz",
+        "e.sink.vrr_max_hz"
+      ],
+      "hint": {
+        "generic": "The display supports variable refresh ({e.sink.vrr_min_hz}–{e.sink.vrr_max_hz} Hz) but the compositor has it off.",
+        "kwin": "The display supports variable refresh ({e.sink.vrr_min_hz}–{e.sink.vrr_max_hz} Hz). Set Adaptive Sync to Automatic in System Settings → Display & Monitor.",
+        "mutter": "The display supports variable refresh ({e.sink.vrr_min_hz}–{e.sink.vrr_max_hz} Hz). Turn on Variable Refresh Rate in Settings → Displays; where GNOME still marks it experimental, enable mutter's variable-refresh-rate experimental feature first."
+      }
+    },
+    {
+      "code": "VRR_RANGE_NARROW",
+      "severity": "info",
+      "hop": "sink",
+      "description": "VRR max is under twice the min, so low-framerate compensation can't work.",
+      "when": {
+        "eq": [
+          "e.sink.vrr_lfc",
+          false
+        ]
+      },
+      "evidence": [
+        "e.sink.vrr_min_hz",
+        "e.sink.vrr_max_hz"
+      ],
+      "hint": {
+        "generic": "The VRR range {e.sink.vrr_min_hz}–{e.sink.vrr_max_hz} Hz is too narrow for low-framerate compensation: below {e.sink.vrr_min_hz} fps it stutters. Some displays offer a wider range in their own menu."
+      }
+    },
+    {
+      "code": "ALLM_AVAILABLE",
+      "severity": "info",
+      "hop": "sink",
+      "description": "The sink supports Auto Low Latency Mode (for games and emulators).",
+      "when": {
+        "eq": [
+          "e.sink.allm",
+          true
+        ]
+      },
+      "evidence": [
+        "e.sink.allm",
+        "e.sink.model"
+      ],
+      "hint": {
+        "generic": "The display supports ALLM: it can switch to its low-latency game mode when the source asks for it."
+      }
+    },
+    {
+      "code": "ADAPTER_IN_PATH",
+      "severity": "info",
+      "hop": "sink_chain",
+      "description": "An HDMI sink is on a DP connector, or a dock or MST hub sits in the path.",
+      "when": {
+        "intersects": [
+          "e.sink.chain",
+          [
+            "adapter",
+            "dock",
+            "mst_hub"
+          ]
+        ]
+      },
+      "evidence": [
+        "e.sink.chain",
+        "e.connector"
+      ],
+      "confidence": "inferred",
+      "hint": {
+        "generic": "There is a {e.sink.chain} between the GPU and the display; its own limits (often HDMI 2.0 or lower, and no VRR or HDR passthrough) apply and can't be read."
+      }
+    },
+    {
+      "code": "DECODE_SOFTWARE_ONLY",
+      "severity": "warning",
+      "hop": "decoder",
+      "description": "No hardware decoder for the content's codec, profile, bit depth or size.",
+      "when": {
+        "eq": [
+          "app.decode_hw",
+          false
+        ]
+      },
+      "evidence": [
+        "app.codec",
+        "app.bit_depth",
+        "app.decode_hw"
+      ],
+      "hint": {
+        "generic": "No GPU decoder here takes {app.codec} at {app.bit_depth} bits; the player decodes in software, which costs CPU and may drop frames at high resolutions."
+      }
+    },
+    {
+      "code": "DECODE_DRIVER_MISSING_IN_SANDBOX",
+      "severity": "warning",
+      "hop": "environment",
+      "scope": "system",
+      "description": "The host GPU has a decoder, but the sandbox runtime has no matching driver.",
+      "when": {
+        "nonempty": "g.decode.gaps"
+      },
+      "evidence": [
+        "g.decode.gaps",
+        "g.sandbox.kind"
+      ],
+      "hint": {
+        "generic": "The sandbox runtime lacks {g.decode.gaps}, so video decodes in software although the GPU has a decoder. Flatpak: update the runtime's GL extension for the host driver (flatpak update). Snap: connect the gpu-2404 content interface."
+      }
+    },
+    {
+      "code": "CLIENT_PROTOCOL_SKEW",
+      "severity": "info",
+      "hop": "compositor",
+      "description": "The compositor's color-management version differs from what the app's toolkit speaks.",
+      "when": {
+        "all": [
+          {
+            "known": "app.toolkit_cm_version"
+          },
+          {
+            "ne": [
+              "app.toolkit_cm_version",
+              "$g.compositor.cm_version"
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "app.toolkit_cm_version",
+        "g.compositor.cm_version"
+      ],
+      "inputs_pending": [
+        "app.toolkit_cm_version",
+        "g.compositor.cm_version"
+      ],
+      "hint": {
+        "generic": "The toolkit speaks color-management v{app.toolkit_cm_version}, the compositor v{g.compositor.cm_version}; HDR may fall back to SDR until both are updated."
+      }
+    },
+    {
       "code": "SANDBOX_PERMISSION_MISSING",
       "severity": "warning",
       "hop": "environment",
       "scope": "system",
       "description": "The app runs in a Flatpak or Snap that lacks a permission needed to read a layer.",
-      "when": { "nonempty": "g.sandbox.required_missing" },
-      "evidence": ["g.sandbox.kind", "g.sandbox.required_missing"],
+      "when": {
+        "nonempty": "g.sandbox.required_missing"
+      },
+      "evidence": [
+        "g.sandbox.kind",
+        "g.sandbox.required_missing"
+      ],
       "hint": {
         "generic": "The sandbox lacks {g.sandbox.required_missing}. Fix: {g.sandbox.required_fixes}"
+      }
+    },
+    {
+      "code": "APP_FORMAT_BELOW_PATH",
+      "severity": "info",
+      "hop": "application",
+      "description": "The app renders less than the path can deliver, for example SDR into an HDR-capable path.",
+      "when": {
+        "all": [
+          {
+            "eq": [
+              "app.render_hdr",
+              false
+            ]
+          },
+          {
+            "nonempty": "e.path.hdr_formats"
+          },
+          {
+            "known": "app.hdr"
+          }
+        ]
+      },
+      "evidence": [
+        "app.render_hdr",
+        "app.hdr",
+        "e.path.hdr_formats"
+      ],
+      "inputs_pending": [
+        "app.render_hdr"
+      ],
+      "hint": {
+        "generic": "The app renders SDR, but this path carries {e.path.hdr_formats}; render {app.hdr} to keep the content's range."
+      }
+    },
+    {
+      "code": "CONTENT_EXCEEDS_PATH",
+      "severity": "warning",
+      "hop": "whole_path",
+      "description": "The content needs more than the path can deliver; names the hop and the best fallback.",
+      "when": {
+        "eq": [
+          "e.path.can_show",
+          "no"
+        ]
+      },
+      "evidence": [
+        "e.path.kind",
+        "e.path.blocked_at",
+        "e.path.blocked_reason",
+        "e.recommended"
+      ],
+      "confidence": "inferred",
+      "hint": {
+        "generic": "This path can't show the content as asked: {e.path.blocked_reason} (at the {e.path.blocked_at} hop). Best fallback: {e.recommended}."
       }
     }
   ]

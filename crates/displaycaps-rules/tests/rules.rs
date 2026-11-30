@@ -18,7 +18,7 @@ fn cases() -> Vec<Case> {
 fn bundled_pack_loads_cleanly() {
     let r = RuleSet::bundled();
     assert!(r.issues.is_empty(), "{:?}", r.issues);
-    assert_eq!(r.rules.len(), 1);
+    assert_eq!(r.rules.len(), 28);
     for (rule, _) in &r.rules {
         assert!(
             rule.hint.contains_key("generic"),

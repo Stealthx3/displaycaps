@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-rules/src/query.rs: the answer
+// type and the effective-set lookup are kept; the audio checks (rates, channels, codecs) are
+// replaced by video ones (size and frame rate, HDR, colorimetry, depth, chroma, decode).
+//! Content queries on a snapshot: "can this endpoint show HEVC Main10, PQ, BT.2020, 3840×2160 at
+//! 23.976 fps via a colour-managed Wayland surface?", answered from the effective set with the hop
+//! that blocks it. Pure, no I/O, no locks.
+
+use displaycaps_model::{
+    Availability, ColorFormat, ContentRequest, EndpointId, HdrFormat, HopKind, LayerKind,
+    PresentationPath, Snapshot,
+};
+
+use crate::paths::{hw_decode, rate_fits};
+
+/// The answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Answer {
+    /// The path carries the content as asked.
+    Yes,
+    /// It doesn't: the hop that blocks it and why.
+    No {
+        /// The hop that blocks it.
+        hop: HopKind,
+        /// Why.
+        reason: String,
+    },
+    /// Not enough is known, with what's missing.
+    Unknown(String),
+}
+
+fn hop_of(l: LayerKind) -> HopKind {
+    match l {
+        LayerKind::SinkChain => HopKind::Sink,
+        LayerKind::HostHardware | LayerKind::KernelDriver | LayerKind::Kms => HopKind::KmsDriver,
+        LayerKind::Link => HopKind::Link,
+        LayerKind::Compositor => HopKind::Compositor,
+        LayerKind::Decode => HopKind::Decoder,
+        LayerKind::Environment => HopKind::Environment,
+    }
+}
+
+/// Whether `endpoint` can show `content` via `path`. Needs effective sets in the snapshot (scope
+/// field group `effective`); a decode answer needs the opt-in decode check.
+pub fn can_show(
+    s: &Snapshot,
+    endpoint: &EndpointId,
+    path: PresentationPath,
+    content: &ContentRequest,
+) -> Answer {
+    let Some(e) = s.endpoints.iter().find(|e| &e.id == endpoint) else {
+        return Answer::Unknown(format!("no endpoint {} in the snapshot", endpoint.0));
+    };
+    let Some(eff) = e.effective.iter().find(|x| x.presentation_path == path) else {
+        return Answer::Unknown(format!(
+            "no effective set for {} (no sink, or `effective` not in the scope)",
+            endpoint.0
+        ));
+    };
+    if let Availability::Unknown { detail, .. } = &eff.availability {
+        return Answer::Unknown(detail.clone().unwrap_or_else(|| "path not available".into()));
+    }
+    let by = |field| {
+        eff.limited_by
+            .iter()
+            .find(|l| l.field == field)
+            .map(|l| hop_of(l.layer))
+    };
+    use displaycaps_model::FieldGroup as F;
+    let mut missing = vec![];
+
+    // Size and frame rate: a mode at least as large whose refresh shows the frame rate.
+    if let (Some(w), Some(h)) = (content.width, content.height) {
+        match eff.caps.modes.as_ref().and_then(|m| m.known()) {
+            None => missing.push("modes"),
+            Some(modes) => {
+                let big: Vec<_> = modes
+                    .iter()
+                    .filter(|m| m.width >= w && m.height >= h && !m.interlaced)
+                    .collect();
+                if big.is_empty() {
+                    return Answer::No {
+                        hop: by(F::Modes).unwrap_or(HopKind::Sink),
+                        reason: format!("no mode of {w}×{h} or larger"),
+                    };
+                }
+                if let Some(fr) = content.frame_rate_millihz
+                    && !big.iter().any(|m| rate_fits(m.refresh_millihz, fr))
+                {
+                    return Answer::No {
+                        hop: by(F::Modes).unwrap_or(HopKind::Sink),
+                        reason: format!(
+                            "no {w}×{h} mode whose refresh is a whole multiple of {:.3} fps",
+                            f64::from(fr) / 1000.0
+                        ),
+                    };
+                }
+            }
+        }
+    }
+
+    // HDR.
+    if let Some(want) = content.hdr {
+        match eff.caps.hdr.as_ref().and_then(|h| h.known()) {
+            None => missing.push("hdr"),
+            Some(h) => {
+                let ok = h.formats.contains(&want);
+                if !ok {
+                    let hop = by(F::Hdr).unwrap_or(HopKind::Sink);
+                    let reason = match (want, hop) {
+                        (HdrFormat::DolbyVision | HdrFormat::Hdr10Plus, HopKind::KmsDriver) => {
+                            format!("{want:?} needs dynamic metadata, which KMS can't send")
+                        }
+                        (_, HopKind::Compositor) => format!(
+                            "{want:?} doesn't pass the compositor on this path (HDR off, or a \
+                             path without colour management)"
+                        ),
+                        _ => format!("the sink doesn't accept {want:?}"),
+                    };
+                    return Answer::No { hop, reason };
+                }
+            }
+        }
+    }
+
+    // Colorimetry.
+    if let Some(want) = content.colorimetry
+        && want != displaycaps_model::Colorimetry::Default
+    {
+        match eff.caps.colorimetry.as_ref().and_then(|c| c.known()) {
+            None => missing.push("colorimetry"),
+            Some(c) if !c.contains(&want) => {
+                return Answer::No {
+                    hop: by(F::Colorimetry).unwrap_or(HopKind::Sink),
+                    reason: format!("{want:?} is not carried on this path"),
+                };
+            }
+            Some(_) => {}
+        }
+    }
+
+    // Depth and chroma.
+    if content.bit_depth.is_some() || content.needs_chroma.is_some() {
+        match eff.caps.color_formats.as_ref().and_then(|c| c.known()) {
+            None => missing.push("color formats"),
+            Some(cf) => {
+                let need = content.needs_chroma;
+                let ok_fmt = |f: ColorFormat| match need {
+                    Some(ColorFormat::Rgb | ColorFormat::Ycbcr444) => {
+                        matches!(f, ColorFormat::Rgb | ColorFormat::Ycbcr444)
+                    }
+                    Some(ColorFormat::Ycbcr422) => f != ColorFormat::Ycbcr420,
+                    _ => true,
+                };
+                let depth = content.bit_depth.unwrap_or(8);
+                if !cf
+                    .iter()
+                    .any(|c| ok_fmt(c.format) && c.bit_depths.iter().any(|d| *d >= depth))
+                {
+                    return Answer::No {
+                        hop: by(F::ColorFormats).unwrap_or(HopKind::Sink),
+                        reason: match need {
+                            Some(n) => format!("no {n:?} format at {depth} bits"),
+                            None => format!("no format carries {depth} bits"),
+                        },
+                    };
+                }
+            }
+        }
+    }
+
+    // Hardware decode.
+    if content.codec.is_some() {
+        match hw_decode(&eff.caps, content) {
+            None => missing.push("decode profiles (opt-in decode check)"),
+            Some(false) => {
+                return Answer::No {
+                    hop: HopKind::Decoder,
+                    reason: "no hardware decoder for the codec, profile, depth or size".into(),
+                };
+            }
+            Some(true) => {}
+        }
+    }
+
+    // A partly read path answers from what is known; only a field the question needs and the
+    // path lacks makes the answer unknown.
+    if !missing.is_empty() {
+        return Answer::Unknown(format!("not known: {}", missing.join(", ")));
+    }
+    Answer::Yes
+}
