@@ -588,3 +588,13 @@ fn failures_a_permission_could_undo_are_not_kept() {
     f.vulkan = Some(Read::err(UnknownReason::LibraryMissing, "no loader"));
     assert!(keep(&f));
 }
+
+#[test]
+fn live_render_nodes_say_whether_they_open() {
+    // Regression: the check went through `SystemRoot`, which refuses /dev, so every node was
+    // "not openable" on the live system.
+    for g in render_nodes(&SystemRoot::Live) {
+        let opens = std::fs::File::open(format!("/dev/dri/{}", g.node)).is_ok();
+        assert_eq!(g.accessible, Some(opens), "{}", g.node);
+    }
+}

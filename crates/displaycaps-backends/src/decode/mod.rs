@@ -92,8 +92,9 @@ pub(crate) fn access(root: &SystemRoot, env: &Env, requested: bool) -> Access {
                 .iter()
                 .any(|g| matches!(g.kernel_driver.as_deref(), Some("nvidia" | "nvidia-drm")))
             {
-                // Existence only: opening nvidiactl talks to the driver.
-                drivers.nvidia_ctl = Some(root.exists("/dev/nvidiactl"));
+                // Existence only: opening nvidiactl talks to the driver. (Not through `root`, which
+                // refuses every /dev path.)
+                drivers.nvidia_ctl = Some(std::path::Path::new("/dev/nvidiactl").exists());
             }
             Access::Live(LivePlan {
                 stamp: stamp(&drivers),
@@ -103,6 +104,16 @@ pub(crate) fn access(root: &SystemRoot, env: &Env, requested: bool) -> Access {
                 va_override: proc_env("LIBVA_DRIVER_NAME"),
             })
         }
+    }
+}
+
+/// Whether this process can open a render node, on the live system. `SystemRoot` refuses every
+/// `/dev` path (its readers never open device nodes), so this asks the OS directly; opening a
+/// render node can't set modes, and the decode check opens it anyway.
+fn node_openable(root: &SystemRoot, path: &str) -> Option<bool> {
+    match root {
+        SystemRoot::Live => Some(std::fs::File::open(path).is_ok()),
+        SystemRoot::Fixture(_) => None,
     }
 }
 
@@ -191,7 +202,7 @@ fn render_nodes(root: &SystemRoot) -> Vec<RenderNode> {
                         let (a, b) = s.trim().split_once(':')?;
                         Some((a.parse().ok()?, b.parse().ok()?))
                     }),
-                accessible: Some(root.can_open(&format!("/dev/dri/{n}"))),
+                accessible: node_openable(root, &format!("/dev/dri/{n}")),
             }
         })
         .collect();
