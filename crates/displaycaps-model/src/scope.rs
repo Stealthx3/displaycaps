@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-model/src/scope.rs; layers, field
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-model/src/scope.rs; layers, field
 // groups and paths replaced with the display ones, directions removed (displays are outputs).
 //! Probe scope: what the application asks for. Information on-demand is built into the API shape:
 //! every probe takes a [`ProbeScope`], and nothing outside it is read, cached or reported.

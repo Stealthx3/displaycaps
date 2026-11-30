@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-rules/src/paths.rs: the
+// Adapted from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-rules/src/paths.rs: the
 // accumulate-per-layer shape (intersect, note the limiting layer, mark gaps partial) is kept; the
 // audio fields and access paths are replaced by display fields and presentation paths, and path
 // reports describe video hops.

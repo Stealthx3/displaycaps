@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-model/src/endpoint.rs; sink
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-model/src/endpoint.rs; sink
 // identity, the sink-key algorithm (from crates/audiocaps-backends/src/assemble/sink.rs),
 // correlation keys, layer capabilities and availability kept; endpoints redefined as display
 // connectors and the sink record extended with video fields.

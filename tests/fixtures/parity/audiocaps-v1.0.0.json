@@ -2,7 +2,7 @@
   "generator": "scripts/parity-audiocaps.sh",
   "audiocaps": {
     "version": "1.0.0",
-    "commit": "049d053f4f590667a1706fa001c2e75611bb9ff5"
+    "commit": "24ef6cdf4f590667a1706fa001c2e75611bb9ff5"
   },
   "note": "Sink identity as AudioCaps v1.0.0 reports it for each vector in edid/ (ELD model-name fallback applies when the EDID has none).",
   "vectors": {

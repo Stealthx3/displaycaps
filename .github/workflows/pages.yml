@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Adapted from AudioCaps v1.0.0 (commit 049d053) .github/workflows/pages.yml; also deploys from phase
+# Adapted from AudioCaps v1.0.0 (commit 24ef6cd) .github/workflows/pages.yml; also deploys from phase
 # branches, so the page shows phase work before it is merged.
 # Publishes the progress page (PROGRESS-BAR-STANDARD) from docs/PLAN.md to GitHub Pages.
 name: Progress page

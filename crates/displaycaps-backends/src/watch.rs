@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-backends/src/watch.rs; the sound
+// Adapted from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-backends/src/watch.rs; the sound
 // device and sound-server event sources are replaced by DRM hotplug and KMS change sources.
 //! Change events: a watch re-probes the watched scope when it is triggered and delivers the new
 //! snapshot with its diff. Events whose re-probe changes nothing in scope are dropped.

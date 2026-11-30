@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-parse/src/sad.rs; raw SAD fields kept for the combined library; the mapping to
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-parse/src/sad.rs; raw SAD fields kept for the combined library; the mapping to
 // AudioCaps' codec model removed.
 //! CTA-861 Short Audio Descriptors (SADs), shared by the ELD and EDID parsers.
 //!

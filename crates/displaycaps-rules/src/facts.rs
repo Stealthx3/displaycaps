@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-rules/src/facts.rs; the generic
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-rules/src/facts.rs; the generic
 // container is kept, the audio fact extraction is dropped and a small display set is added.
 //! Facts: a snapshot flattened into named values that rules compare. Each fact keeps the
 //! provenance and confidence of the model value it came from.

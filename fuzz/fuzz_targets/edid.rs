@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) fuzz/fuzz_targets/edid.rs; SAD codec mapping
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) fuzz/fuzz_targets/edid.rs; SAD codec mapping
 // replaced by the raw SAD accessors; the sink-key serial added.
 //! EDID + CTA-861, the sink-key serial, and serial redaction (which must keep a parsable EDID
 //! parsable and leave no serial behind).

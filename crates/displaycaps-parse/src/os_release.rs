@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-parse/src/os_release.rs; unchanged.
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-parse/src/os_release.rs; unchanged.
 //! `os-release` key/value files.
 
 /// Parses an os-release file into `(key, value)` pairs, unquoting values.

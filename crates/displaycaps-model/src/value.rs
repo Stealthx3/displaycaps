@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-model/src/value.rs; unknown reasons
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-model/src/value.rs; unknown reasons
 // and sources adapted to display layers (KMS properties, compositor protocols).
 //! Values with provenance and confidence, and explicit unknowns.
 

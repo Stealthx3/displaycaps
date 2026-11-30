@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// AppliedQuirk and PermissionGap copied from AudioCaps v1.0.0 (commit 049d053)
+// AppliedQuirk and PermissionGap copied from AudioCaps v1.0.0 (commit 24ef6cd)
 // crates/audiocaps-model/src/detail.rs; QuirkEffect redefined for video. The per-layer state types
 // are new for DisplayCaps.
 //! Layer detail: state that a capability set can't express (the active mode, KMS properties, the
@@ -21,6 +21,8 @@ use crate::value::Value;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "layer", rename_all = "snake_case")]
 pub enum LayerDetail {
+    /// What the opt-in DDC/CI and CEC reads found on the sink chain.
+    SinkChain(SinkChainDetail),
     /// Host hardware behind the connector.
     HostHardware(HostDetail),
     /// Kernel driver state.
@@ -294,6 +296,150 @@ pub enum VrrPolicy {
     Always,
     /// Only for fullscreen surfaces that ask for it (games, video).
     Automatic,
+}
+
+/// What the opt-in reads of the sink chain found. A read the application didn't ask for is
+/// absent; one it asked for that couldn't be done is `unknown` with the reason.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SinkChainDetail {
+    /// DDC/CI (monitors): VCP features read with Get VCP Feature; nothing is ever set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ddc: Option<Value<DdcInfo>>,
+    /// The CEC bus of this connector (TVs and the devices around them), read with query
+    /// messages only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cec: Option<Value<CecBus>>,
+}
+
+/// DDC/CI features read from a monitor.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DdcInfo {
+    /// The I2C bus the connector links to, e.g. `i2c-5`.
+    pub bus: String,
+    /// The kernel links no bus to the connector (the proprietary NVIDIA driver); this one was
+    /// found by matching the monitor's EDID on the GPU's own buses.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bus_matched_by_edid: bool,
+    /// One entry per feature asked for, in the order asked.
+    pub features: Vec<VcpReading>,
+    /// The capabilities string (a separate opt-in).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capabilities: Option<Value<DdcCapabilities>>,
+}
+
+/// One VCP feature.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct VcpReading {
+    /// VCP code, e.g. 16 (0x10, brightness).
+    pub code: u8,
+    /// MCCS name, e.g. `brightness`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// What the monitor answered.
+    pub result: VcpResult,
+}
+
+/// A monitor's answer to Get VCP Feature.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum VcpResult {
+    /// The current and maximum value.
+    Value {
+        /// Current value.
+        current: u16,
+        /// Maximum value (for non-continuous features, often the number of values or 0).
+        maximum: u16,
+        /// What the current value means, for named values and versions (e.g. `hdmi_1`, `2.2`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        meaning: Option<String>,
+    },
+    /// The monitor says it doesn't support the feature.
+    Unsupported,
+    /// No usable answer.
+    Failed {
+        /// Why.
+        detail: String,
+    },
+}
+
+/// A monitor's DDC/CI capabilities string.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DdcCapabilities {
+    /// The string as the monitor sent it.
+    pub raw: String,
+    /// `model(...)`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// `type(...)`, e.g. `LCD`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_type: Option<String>,
+    /// `mccs_ver(...)`, e.g. `2.2`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mccs_version: Option<String>,
+    /// DDC/CI commands it accepts.
+    #[serde(default)]
+    pub commands: Vec<u8>,
+    /// VCP features it lists.
+    #[serde(default)]
+    pub features: Vec<VcpCapability>,
+}
+
+/// A feature in the capabilities string.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct VcpCapability {
+    /// VCP code.
+    pub code: u8,
+    /// MCCS name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Values listed for a non-continuous feature.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub values: Vec<u8>,
+}
+
+// CecBus and CecDevice copied from AudioCaps v1.0.0 (commit 24ef6cd)
+// crates/audiocaps-model/src/detail.rs; audio descriptors dropped, power status and CEC version
+// added.
+/// A CEC bus as seen from one adapter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct CecBus {
+    /// Adapter driver, e.g. `pulse8-cec`, `amdgpu`.
+    pub adapter: String,
+    /// The adapter's own physical address.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub physical_address: Option<u16>,
+    /// The adapter's claimed logical addresses.
+    #[serde(default)]
+    pub own_logical_addresses: Vec<u8>,
+    /// Devices that answered.
+    pub devices: Vec<CecDevice>,
+}
+
+/// One device on the CEC bus.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct CecDevice {
+    /// Logical address (0 TV, 5 audio system, 4/8/11 playback, …).
+    pub logical_address: u8,
+    /// Device type from the logical address, e.g. `tv`, `audio_system`.
+    pub device_type: String,
+    /// Physical address.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub physical_address: Option<u16>,
+    /// OSD name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub osd_name: Option<String>,
+    /// IEEE OUI vendor id, e.g. `0005cd`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vendor_id: Option<String>,
+    /// Vendor name resolved from the OUI.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vendor: Option<String>,
+    /// Power status: `on`, `standby`, `to_on`, `to_standby`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power_status: Option<String>,
+    /// CEC version, e.g. `1.4`, `2.0`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cec_version: Option<String>,
 }
 
 /// The hardware decoders the process can reach, one entry per API and device. The layer's

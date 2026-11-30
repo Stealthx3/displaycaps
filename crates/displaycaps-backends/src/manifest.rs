@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-backends/src/manifest.rs; capture
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-backends/src/manifest.rs; capture
 // format restarted at 1 and the audio examples replaced.
 //! Capture manifest (`manifest.json`), shared by the capture tool and fixture replay.
 

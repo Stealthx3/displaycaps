@@ -70,9 +70,9 @@ Open items (not phase tasks):
 
 ## Phase 8 — DDC/CI and CEC reads (about 1 week)
 
-- [ ] **8.1** DDC/CI VCP reads, never writes (opt-in)
-- [ ] **8.2** CEC reads (opt-in)
-- [ ] **8.3** Gate: opt-ins run only when the app asks
+- [x] **8.1** DDC/CI VCP reads, never writes (opt-in; on the proprietary NVIDIA driver the bus is found by EDID)
+- [x] **8.2** CEC reads (opt-in)
+- [x] **8.3** Gate: opt-ins run only when the app asks (simulated monitor, vivid CEC in the lab, the workstation's monitors against ddcutil)
 
 ## Phase 9 — C ABI, docs, packaging (about 2 weeks)
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-cli/src/redact.rs; the Bluetooth
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-cli/src/redact.rs; the Bluetooth
 // and sound-server specifics are dropped, the address, host, user and serial rules are kept.
 //! Redaction of captured text and JSON before anything is written to disk.
 //!

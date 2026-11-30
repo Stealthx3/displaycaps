@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied unchanged from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-cli/src/timefmt.rs.
+// Copied unchanged from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-cli/src/timefmt.rs.
 //! UTC timestamp formatting without a date library.
 
 /// `YYYYMMDD-HHMMSS` in UTC for Unix seconds.

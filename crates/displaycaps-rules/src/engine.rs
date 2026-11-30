@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-rules/src/engine.rs; hops, layers
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-rules/src/engine.rs; hops, layers
 // and hint selection adapted to display (compositor-keyed hints, presentation paths).
 //! The rule engine: declarative rules over [`Facts`].
 //!

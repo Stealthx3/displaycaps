@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-rules/src/query.rs: the answer
+// Adapted from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-rules/src/query.rs: the answer
 // type and the effective-set lookup are kept; the audio checks (rates, channels, codecs) are
 // replaced by video ones (size and frame rate, HDR, colorimetry, depth, chroma, decode).
 //! Content queries on a snapshot: "can this endpoint show HEVC Main10, PQ, BT.2020, 3840×2160 at

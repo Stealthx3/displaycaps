@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-cli/src/main.rs; the audio
+// Adapted from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-cli/src/main.rs; the audio
 // subcommands (alsa-dump, server-dump, cec-dump, watch) and opt-in flags are dropped.
 //! `displaycaps` command-line tool.
 
@@ -21,20 +21,25 @@ USAGE:
   displaycaps version
   displaycaps --version
       Print the tool version and the snapshot schema version.
-  displaycaps probe [--endpoint ID]... [--layer NAME]... [--decode] [--unbounded] [--repeat N]
+  displaycaps probe [--endpoint ID]... [--layer NAME]... [--decode] [--ddc] [--vcp CODES]
+                    [--ddc-capabilities] [--cec] [--unbounded] [--repeat N]
                     [--quiet] [--content WxH@FPS] [--hdr FORMAT] [--depth BITS] [--codec CODEC]
                     [--profile NAME] [--chroma FORMAT]
       Probe the live system through the runtime (per-backend deadlines, 150 ms default) and
       print the last snapshot as JSON. --endpoint limits the scope to those endpoints; --layer
       limits it to those layers (sink_chain, host_hardware, kernel_driver, kms, link, compositor,
       decode, environment); --decode opts in to the hardware decode check (VA-API and Vulkan
-      Video); --unbounded waits for every backend; --repeat probes N times and
+      Video); --ddc to DDC/CI reads of each monitor's VCP features (--vcp 10,60 names them in
+      hex; default: version, input, brightness, contrast, colour preset, display mode, power
+      mode, firmware), --ddc-capabilities to its capabilities string as well (1-3 s), --cec to
+      CEC queries of the HDMI bus (all read-only); --unbounded waits for every backend; --repeat probes N times and
       prints each probe's time to stderr; --quiet skips the JSON. --content and the options
       after it describe what the app will show (e.g. --content 3840x2160@23.976 --hdr hdr10
       --depth 10 --codec hevc --profile Main10 --chroma ycbcr420): path reports, content
       findings and a recommendation per endpoint are computed for it. Nothing is changed.
-  displaycaps capture [--out DIR] [--label NAME]
+  displaycaps capture [--out DIR] [--label NAME] [--ddc] [--cec]
       Save a redacted, passive capture of this system as a .tar.gz (default DIR: ./captures).
+      --ddc and --cec add this library's DDC/CI and CEC facts (read-only queries).
   displaycaps import <capture.tar.gz> <fixture-dir>
       Extract a capture into a fixture directory and check its redaction.
   displaycaps check-redaction <fixture-dir>
@@ -69,6 +74,11 @@ USAGE:
       Print what VA-API and Vulkan Video report for every GPU render node, and where the
       process's drivers come from, as JSON. Read-only: no device is created and nothing is
       decoded. Lab tooling for the decode gate; captures save the same facts.
+  displaycaps ddc-facts [--endpoint ID]... [--vcp CODES] [--capabilities]
+      Print what each connected monitor answers over DDC/CI (raw replies, as captures save them)
+      as JSON. Get VCP Feature and Capabilities Request only. Lab tooling for the DDC/CI gate.
+  displaycaps cec-facts
+      Print what the configured CEC adapters' buses answer to query messages, as JSON.
   displaycaps sink <edid-file> [--keep-serial]
       Decode an EDID file into the sink record (JSON) with the bundled quirk data. The serial is
       redacted unless --keep-serial is given.
@@ -90,6 +100,11 @@ fn main() -> ExitCode {
                 .map_err(|e| e.to_string())
                 .map(|s| println!("{s}"))
         }
+        Some("ddc-facts") => cmd_ddc_facts(&args[1..]),
+        Some("cec-facts") if args.len() == 1 => displaycaps_backends::cec::read_live()
+            .map_err(|(_, d)| d)
+            .and_then(|f| serde_json::to_string_pretty(&f).map_err(|e| e.to_string()))
+            .map(|s| println!("{s}")),
         Some("watch") => cmd_watch(&args[1..]),
         Some("link") => cmd_link(&args[1..]),
         Some("replay") if args.len() == 2 => SystemRoot::fixture(&args[1])
@@ -194,6 +209,9 @@ fn cmd_probe(args: &[String]) -> Result<(), String> {
     let mut repeat = 1u32;
     let mut quiet = false;
     let mut decode = false;
+    let mut ddc: Option<Vec<u8>> = None;
+    let mut ddc_caps = false;
+    let mut cec = false;
     let mut content: Option<displaycaps_model::ContentRequest> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -219,6 +237,15 @@ fn cmd_probe(args: &[String]) -> Result<(), String> {
             }
             "--quiet" => quiet = true,
             "--decode" => decode = true,
+            "--ddc" => {
+                ddc.get_or_insert_with(Vec::new);
+            }
+            "--vcp" => {
+                let v = it.next().ok_or("--vcp needs codes, e.g. 10,60")?;
+                ddc.get_or_insert_with(Vec::new).extend(vcp_codes(v)?);
+            }
+            "--ddc-capabilities" => ddc_caps = true,
+            "--cec" => cec = true,
             "--content" | "--hdr" | "--depth" | "--codec" | "--profile" | "--chroma" => {
                 let v = it.next().ok_or_else(|| format!("{a} needs a value"))?;
                 content_arg(content.get_or_insert_with(Default::default), a, v)?;
@@ -231,6 +258,15 @@ fn cmd_probe(args: &[String]) -> Result<(), String> {
     }
     if decode {
         opts = opts.with_decode_check();
+    }
+    if let Some(codes) = ddc {
+        opts = opts.with_ddc(codes);
+    }
+    if ddc_caps {
+        opts = opts.with_ddc_capabilities();
+    }
+    if cec {
+        opts = opts.with_cec();
     }
     if let Some(c) = content {
         opts = opts.with_content(c);
@@ -259,16 +295,56 @@ fn cmd_probe(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// VCP codes in hex, comma-separated (`10,60` or `0x10,0x60`).
+fn vcp_codes(v: &str) -> Result<Vec<u8>, String> {
+    v.split(',')
+        .map(|c| {
+            let c = c.trim();
+            u8::from_str_radix(c.trim_start_matches("0x"), 16)
+                .map_err(|_| format!("--vcp: {c} isn't a hex VCP code"))
+        })
+        .collect()
+}
+
+fn cmd_ddc_facts(args: &[String]) -> Result<(), String> {
+    let mut scope = ProbeScope::everything();
+    let mut req = displaycaps_backends::runtime::DdcRequest::default();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--endpoint" => {
+                let id = it.next().ok_or("--endpoint needs an id")?;
+                scope = scope.with_endpoint(EndpointId(id.clone()));
+            }
+            "--vcp" => req
+                .codes
+                .extend(vcp_codes(it.next().ok_or("--vcp needs codes")?)?),
+            "--capabilities" => req.capabilities = true,
+            other => return Err(format!("unknown option {other}")),
+        }
+    }
+    let f = displaycaps_backends::ddc::live_facts(&scope, &req)?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&f).map_err(|e| e.to_string())?
+    );
+    Ok(())
+}
+
 fn cmd_capture(args: &[String]) -> Result<(), String> {
     let mut opts = capture::Options {
         out_dir: PathBuf::from("captures"),
         label: "system".into(),
+        ddc: false,
+        cec: false,
     };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--out" => opts.out_dir = it.next().ok_or("--out needs a directory")?.into(),
             "--label" => opts.label = it.next().ok_or("--label needs a name")?.clone(),
+            "--ddc" => opts.ddc = true,
+            "--cec" => opts.cec = true,
             other => return Err(format!("unknown option {other}")),
         }
     }

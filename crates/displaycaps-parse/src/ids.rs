@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-parse/src/ids.rs; pnp_id added from crates/audiocaps-parse/src/eld.rs.
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-parse/src/ids.rs; pnp_id added from crates/audiocaps-parse/src/eld.rs.
 //! Name tables: EDID PNP manufacturer ids and CEC (IEEE OUI) vendor ids, for audio and display
 //! makers. A missing entry means "not in the table", never a guess. [`pnp_id`] comes from
 //! AudioCaps' `eld.rs`.

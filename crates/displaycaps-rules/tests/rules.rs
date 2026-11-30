@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-rules/tests/rules.rs; rule count
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-rules/tests/rules.rs; rule count
 // and override examples adapted to the DisplayCaps pack.
 //! Rule pack gate: each bundled rule fires only when it should. Every rule has at least one case
 //! where it fires and one near miss where it must stay silent (`packs/rules-core.cases.json`).

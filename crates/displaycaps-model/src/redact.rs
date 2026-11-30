@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-model/src/redact.rs; Bluetooth addresses removed, renamed for DisplayCaps.
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-model/src/redact.rs; Bluetooth addresses removed, renamed for DisplayCaps.
 //! Redaction of sensitive values: serial numbers and device names.
 //!
 //! Sensitive strings are wrapped in [`Sensitive`]. Exports are redacted by default

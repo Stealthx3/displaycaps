@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-backends/Cargo.toml; the audio
+# Adapted from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-backends/Cargo.toml; the audio
 # backends and their dependencies are dropped.
 [package]
 name = "displaycaps-backends"
@@ -20,7 +20,7 @@ serde.workspace = true
 serde_json.workspace = true
 drm.workspace = true
 drm-ffi.workspace = true
-nix.workspace = true
+nix = { workspace = true, features = ["ioctl"] }
 wayland-client.workspace = true
 wayland-protocols.workspace = true
 wayland-protocols-wlr.workspace = true
@@ -30,6 +30,7 @@ zruntime.workspace = true
 xcb.workspace = true
 ash.workspace = true
 libloading.workspace = true
+cec_linux.workspace = true
 
 [lints]
 workspace = true

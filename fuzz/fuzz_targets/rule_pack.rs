@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) fuzz/fuzz_targets/rule_pack.rs; renamed for DisplayCaps.
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) fuzz/fuzz_targets/rule_pack.rs; renamed for DisplayCaps.
 //! Rule and quirk packs: arbitrary pack text loads without panicking, and every loaded rule
 //! evaluates on arbitrary facts. Input: pack text, a NUL byte, facts JSON.
 #![no_main]

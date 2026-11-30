@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-model/src/lib.rs.
+// Adapted from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-model/src/lib.rs.
 //! DisplayCaps data model.
 //!
 //! OS-neutral types for everything DisplayCaps reports: the probe [`ProbeScope`], display

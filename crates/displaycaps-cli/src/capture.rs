@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-cli/src/capture.rs; the generic
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-cli/src/capture.rs; the generic
 // framework (staging, file copy with redaction, command recording, tarball) is kept, every audio
 // collector is dropped and the DRM connector copy is new and minimal.
 //! `displaycaps capture`: saves the files and command outputs that DisplayCaps reads into a
@@ -19,6 +19,11 @@
 //! library's own compositor facts, `displaycaps-compositor.json`); and `vainfo -a`,
 //! `vulkaninfo --summary` and this library's own decode facts, `displaycaps-decode.json` (render
 //! nodes only: no device is created and nothing is decoded). A tool that isn't installed is recorded as skipped.
+//!
+//! Opt-in (`--ddc`, `--cec`): this library's DDC/CI facts (`displaycaps-ddc.json`: the default VCP
+//! features and the capabilities string of each connected monitor, read with Get VCP Feature
+//! only) and CEC facts (`displaycaps-cec.json`: query messages on configured adapters only). These
+//! are the only reads of `/dev`, and only when asked.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -43,6 +48,47 @@ pub struct Options {
     pub out_dir: PathBuf,
     /// Label for the tarball name, e.g. `htpc`.
     pub label: String,
+    /// Opt-in: save DDC/CI facts.
+    pub ddc: bool,
+    /// Opt-in: save CEC facts.
+    pub cec: bool,
+}
+
+/// Records one of this library's in-process readers: its JSON output, redacted, or why not.
+fn in_process(
+    st: &mut Staging,
+    name: &str,
+    skipped: Option<&str>,
+    facts: impl FnOnce() -> Result<String, String>,
+) -> CapturedCommand {
+    let mut rec = CapturedCommand {
+        name: name.to_string(),
+        argv: vec!["(in-process)".into()],
+        exit_code: None,
+        output_file: None,
+        skipped: skipped.map(String::from),
+    };
+    if skipped.is_some() {
+        return rec;
+    }
+    match facts() {
+        Ok(mut text) => {
+            text.push('\n');
+            let file = format!("{name}.json");
+            match fs::write(st.dir.join("commands").join(&file), st.redactor.text(&text)) {
+                Ok(()) => {
+                    rec.exit_code = Some(0);
+                    rec.output_file = Some(file);
+                }
+                Err(e) => rec.skipped = Some(format!("could not write {file}: {e}")),
+            }
+        }
+        Err(e) => {
+            rec.exit_code = Some(1);
+            rec.skipped = Some(e);
+        }
+    }
+    rec
 }
 
 struct Staging {
@@ -402,6 +448,33 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
         Err(e) => rec.skipped = Some(format!("could not write {file}: {e}")),
     }
     commands.push(rec);
+
+    let ddc_req = displaycaps_backends::runtime::DdcRequest {
+        codes: vec![],
+        capabilities: true,
+    };
+    commands.push(in_process(
+        &mut st,
+        displaycaps_backends::ddc::CAPTURED,
+        (!opts.ddc).then_some("DDC/CI not requested (capture --ddc)"),
+        || {
+            displaycaps_backends::ddc::live_facts(
+                &displaycaps_model::ProbeScope::everything(),
+                &ddc_req,
+            )
+            .and_then(|f| serde_json::to_string_pretty(&f).map_err(|e| e.to_string()))
+        },
+    ));
+    commands.push(in_process(
+        &mut st,
+        displaycaps_backends::cec::CAPTURED,
+        (!opts.cec).then_some("CEC not requested (capture --cec)"),
+        || {
+            displaycaps_backends::cec::read_live()
+                .map_err(|(_, d)| d)
+                .and_then(|f| serde_json::to_string_pretty(&f).map_err(|e| e.to_string()))
+        },
+    ));
 
     let manifest = Manifest {
         format: CAPTURE_FORMAT,

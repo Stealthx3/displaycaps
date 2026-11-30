@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # cargo-deny configuration for the fuzz workspace only: the main gate plus NCSA (libfuzzer-sys,
-# Copied from AudioCaps v1.0.0 (commit 049d053) fuzz/deny.toml.
+# Copied from AudioCaps v1.0.0 (commit 24ef6cd) fuzz/deny.toml.
 # decision 2026-11-09). The harness is never shipped.
 # Permissive licenses compatible with LGPL-2.1-or-later are allowed. "MIT OR Apache-2.0" crates
 # pass because MIT is allowed (taken under MIT). Apache-2.0-only, GPL-only, unknown or unlisted

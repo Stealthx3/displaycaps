@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// The identity part follows AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-backends/src/assemble/sink.rs
+// The identity part follows AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-backends/src/assemble/sink.rs
 // (sink key, PNP name, serial); the video mapping is new for DisplayCaps.
 //! The sink record: what the device at the far end of the cable says it is and can show, built
 //! from its EDID (CTA-861 and DisplayID included) and quirk data.

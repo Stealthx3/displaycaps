@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-model/src/path.rs; effective sets,
+// Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-model/src/path.rs; effective sets,
 // limits, path reports, hops and losses kept in shape; access paths replaced by presentation
 // paths, stream formats by video formats, and content requests and recommendations added.
 //! Presentation paths, effective sets, path reports, content requests and recommendations.

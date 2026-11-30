@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-backends/src/probe.rs; the audio
+// Adapted from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-backends/src/probe.rs; the audio
 // backends are replaced by the environment, sysfs DRM and KMS backends.
 //! The scoped probe: runs the backends the scope asks for as tasks on the runtime's executor,
 //! each with its own deadline, and assembles a [`Snapshot`].
@@ -16,7 +16,9 @@ use displaycaps_model::{
 
 use std::collections::BTreeMap;
 
+use crate::cec::{self, CecRead};
 use crate::compositor::{self, CompRead};
+use crate::ddc::{self, DdcRead};
 use crate::decode::{self, DecRead};
 use crate::drm::{self, KmsRead, SysRead};
 use crate::environment::{self, Env};
@@ -47,6 +49,10 @@ struct Results {
     compositor_timed_out: bool,
     decode: Option<DecRead>,
     decode_timed_out: bool,
+    ddc: Option<DdcRead>,
+    ddc_timed_out: bool,
+    cec: Option<CecRead>,
+    cec_timed_out: bool,
 }
 
 /// The sysfs DRM backend: one step lists the tree and reads what the scope asks for.
@@ -224,6 +230,136 @@ impl Task<Results> for DecodeTask {
     }
 }
 
+/// The DDC/CI backend (opt-in): the first step plans (a fixture replays at once); live, it then
+/// starts the reader thread and later steps wait for it briefly.
+struct DdcTask<'a> {
+    root: &'a SystemRoot,
+    scope: &'a ProbeScope,
+    request: &'a runtime::DdcRequest,
+    deadline: Option<std::time::Instant>,
+    started: bool,
+    rx: Option<std::sync::mpsc::Receiver<DdcRead>>,
+    out: Option<DdcRead>,
+}
+
+impl Task<Results> for DdcTask<'_> {
+    fn backend(&self) -> Backend {
+        Backend::Ddc
+    }
+
+    fn step(&mut self) -> bool {
+        if let Some(rx) = &self.rx {
+            return match rx.recv_timeout(std::time::Duration::from_millis(1)) {
+                Ok(r) => {
+                    self.out = Some(r);
+                    true
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => false,
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    self.out = Some(DdcRead::Unreadable(
+                        UnknownReason::ReadError,
+                        "the DDC/CI reader stopped".into(),
+                    ));
+                    true
+                }
+            };
+        }
+        if std::mem::replace(&mut self.started, true) {
+            return true;
+        }
+        match ddc::access(self.root, self.scope, Some(self.request)) {
+            ddc::Access::Done(r) => {
+                self.out = Some(r);
+                true
+            }
+            ddc::Access::Live(plan) => {
+                self.rx = Some(ddc::start_live(plan, self.deadline));
+                false
+            }
+        }
+    }
+
+    fn finish(self: Box<Self>, out: &mut Results, timed_out: bool) {
+        out.ddc_timed_out = timed_out;
+        out.ddc = if timed_out { None } else { self.out };
+    }
+}
+
+/// The CEC backend (opt-in): a fixture replays in one step; live, the first step finds the buses
+/// of the HDMI connectors in scope and the bus is read on its own thread (each query waits for
+/// its reply).
+struct CecTask<'a> {
+    root: &'a SystemRoot,
+    scope: &'a ProbeScope,
+    deadline: Option<std::time::Instant>,
+    started: bool,
+    rx: Option<std::sync::mpsc::Receiver<CecRead>>,
+    out: Option<CecRead>,
+}
+
+impl Task<Results> for CecTask<'_> {
+    fn backend(&self) -> Backend {
+        Backend::Cec
+    }
+
+    fn step(&mut self) -> bool {
+        if let Some(rx) = &self.rx {
+            return match rx.recv_timeout(std::time::Duration::from_millis(1)) {
+                Ok(r) => {
+                    self.out = Some(r);
+                    true
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => false,
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    self.out = Some(CecRead::Unreadable(
+                        UnknownReason::ReadError,
+                        "the CEC reader stopped".into(),
+                    ));
+                    true
+                }
+            };
+        }
+        if std::mem::replace(&mut self.started, true) {
+            return true;
+        }
+        let SystemRoot::Live = self.root else {
+            self.out = Some(cec::read(self.root, true, None, None));
+            return true;
+        };
+        let wanted = match cec::wanted(self.root, self.scope) {
+            Ok(w) => w,
+            Err((r, d)) => {
+                self.out = Some(CecRead::Unreadable(r, d));
+                return true;
+            }
+        };
+        let (tx, rx) = std::sync::mpsc::channel();
+        let deadline = self.deadline;
+        match std::thread::Builder::new()
+            .name("displaycaps-cec".into())
+            .spawn(move || {
+                let _ = tx.send(cec::read(&SystemRoot::Live, true, Some(&wanted), deadline));
+            }) {
+            Ok(_) => {
+                self.rx = Some(rx);
+                false
+            }
+            Err(e) => {
+                self.out = Some(CecRead::Unreadable(
+                    UnknownReason::ReadError,
+                    format!("can't start the CEC reader: {e}"),
+                ));
+                true
+            }
+        }
+    }
+
+    fn finish(self: Box<Self>, out: &mut Results, timed_out: bool) {
+        out.cec_timed_out = timed_out;
+        out.cec = if timed_out { None } else { self.out };
+    }
+}
+
 /// The environment backend: one step reads everything.
 struct EnvTask<'a> {
     root: &'a SystemRoot,
@@ -246,6 +382,13 @@ impl Task<Results> for EnvTask<'_> {
         out.environment_timed_out = timed_out;
         out.environment = self.out;
     }
+}
+
+/// Whether the DDC/CI and CEC opt-ins run for this probe: only when the application asked and
+/// the scope holds the sink chain layer and the sink record.
+pub(crate) fn chain_opt_ins(scope: &ProbeScope, opts: &ProbeOptions) -> (bool, bool) {
+    let chain = ddc::in_scope(scope) && drm::in_scope(scope);
+    (chain && opts.ddc.is_some(), chain && opts.cec)
 }
 
 pub(crate) fn probe_inner(root: &SystemRoot, scope: &ProbeScope, opts: &ProbeOptions) -> Snapshot {
@@ -308,6 +451,29 @@ pub(crate) fn probe_after(
     if scope.layers.includes(&LayerKind::Decode) {
         tasks.push(Box::new(DecodeTask {
             access: Some(decode::access(root, &env, opts.decode_check)),
+            rx: None,
+            out: None,
+        }));
+    }
+    let (run_ddc, run_cec) = chain_opt_ins(scope, opts);
+    let at = |b: Backend| opts.deadline(b).map(|d| std::time::Instant::now() + d);
+    if let Some(request) = opts.ddc.as_ref().filter(|_| run_ddc) {
+        tasks.push(Box::new(DdcTask {
+            root,
+            scope,
+            request,
+            deadline: at(Backend::Ddc),
+            started: false,
+            rx: None,
+            out: None,
+        }));
+    }
+    if run_cec {
+        tasks.push(Box::new(CecTask {
+            root,
+            scope,
+            deadline: at(Backend::Cec),
+            started: false,
             rx: None,
             out: None,
         }));
@@ -389,6 +555,35 @@ pub(crate) fn probe_after(
         let a = compositor::attach(&mut endpoints, &edids, &read, scope, now);
         drm_avail.insert(LayerKind::Compositor, a);
         endpoints.sort_by(|a, b| a.id.cmp(&b.id));
+    }
+
+    if let Some(req) = opts.ddc.as_ref().filter(|_| run_ddc) {
+        let read = match res.ddc.take() {
+            Some(r) => r,
+            None if res.ddc_timed_out => {
+                DdcRead::Unreadable(UnknownReason::Timeout, "DDC/CI backend deadline".into())
+            }
+            None => {
+                DdcRead::Unreadable(UnknownReason::Timeout, "DDC/CI backend did not run".into())
+            }
+        };
+        ddc::attach(
+            &mut endpoints,
+            &read,
+            req,
+            matches!(root, SystemRoot::Live),
+            now,
+        );
+    }
+    if run_cec {
+        let read = match res.cec.take() {
+            Some(r) => r,
+            None if res.cec_timed_out => {
+                CecRead::Unreadable(UnknownReason::Timeout, "CEC backend deadline".into())
+            }
+            None => CecRead::Unreadable(UnknownReason::Timeout, "CEC backend did not run".into()),
+        };
+        cec::attach(&mut endpoints, &read, &edids, now);
     }
 
     if let Some(d) = &dec {

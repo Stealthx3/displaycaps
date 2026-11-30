@@ -84,3 +84,24 @@ All notable changes to this project are documented here. The format follows
 - The starter rule pack: 28 diagnostic codes with compositor- and
   distro-aware hints; packs can be overridden from `/etc/displaycaps/rules/`
   or the app's bundle. Catalogue in `docs/rules.md`.
+- DDC/CI reads (opt-in, `ProbeOptions::with_ddc`, `probe --ddc --vcp 10,60`):
+  each connected monitor's VCP features (default: VCP version, input source,
+  brightness, contrast, colour preset, display mode, power mode, firmware),
+  with value names, read with Get VCP Feature only over the I2C bus the
+  kernel links from the connector; the capabilities string is a second
+  opt-in (`with_ddc_capabilities`, `--ddc-capabilities`). Nothing is set.
+- CEC reads (opt-in, `ProbeOptions::with_cec`, `probe --cec`): the HDMI
+  connector's CEC bus (devices, OSD names, vendors, power status, CEC
+  version) through configured adapters with query messages only, for HDMI
+  connectors in scope; an audio system between the PC and the TV joins the
+  sink chain as a receiver.
+- On drivers that link no I2C bus to their connectors (the proprietary NVIDIA
+  driver), the DDC/CI opt-in finds each monitor's bus by matching its EDID on
+  the GPU's own I2C buses.
+- `displaycaps ddc-facts` and `cec-facts` (lab tooling); `capture --ddc
+  --cec` saves both for fixtures to replay.
+
+### Fixed
+
+- The decode check's live device tests (can the render node be opened, does
+  `/dev/nvidiactl` exist) always failed, so every GPU read as not granted.

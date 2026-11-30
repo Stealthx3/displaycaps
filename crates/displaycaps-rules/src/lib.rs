@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Adapted from AudioCaps v1.0.0 (commit 049d053) crates/audiocaps-rules/src/lib.rs; the findings
+// Adapted from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-rules/src/lib.rs; the findings
 // pass is kept; access paths and can-play queries are replaced by presentation paths, content
 // queries and recommendations.
 //! DisplayCaps declarative data and analysis.
