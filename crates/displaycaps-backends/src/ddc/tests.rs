@@ -109,6 +109,7 @@ fn monitor() -> Sim {
             (0x14, (0x0B, 0x05)),
             (0xD6, (5, 1)),
             (0xC9, (0, 0x0104)),
+            (0x87, (0, 0)),
         ]),
         null: vec![0xDC],
         caps: b"(prot(monitor)type(LCD)model(TEST27)cmds(01 02 03 0C E3 F3)vcp(02 10 12 14(01 05 0B) 60(0F 11 12) C9 D6(01 04) DF)mccs_ver(2.2))".to_vec(),
@@ -164,6 +165,19 @@ fn reads_the_default_features() {
     assert!(matches!(get(0xDF), VcpResult::Value { meaning: Some(m), .. } if m == "2.2"));
     assert!(matches!(get(0x14), VcpResult::Value { meaning: Some(m), .. } if m == "6500k"));
     assert_eq!(get(0xDC), VcpResult::Unsupported, "null message");
+    let zero = read_monitor(&mut monitor(), &[0x87], false, &|| false);
+    let zero = attach_one(
+        zero,
+        &DdcRequest {
+            codes: vec![0x87],
+            capabilities: false,
+        },
+    );
+    assert_eq!(
+        zero.features[0].result,
+        VcpResult::Unsupported,
+        "all value bytes 0"
+    );
     assert_eq!(
         info.features.iter().map(|r| r.code).collect::<Vec<_>>(),
         displaycaps_parse::ddc::DEFAULT_CODES.to_vec()

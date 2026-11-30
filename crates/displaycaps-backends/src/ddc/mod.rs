@@ -677,6 +677,13 @@ fn reading(f: Option<&FeatureFacts>, code: u8) -> VcpReading {
         },
         Some(FeatureFacts { reply: Some(b), .. }) => match p::parse_vcp_reply(code, b) {
             Ok(p::VcpReply::Unsupported) => VcpResult::Unsupported,
+            // All four value bytes 0: monitors answer this way for a feature they lack (ddcutil
+            // reads it the same way).
+            Ok(p::VcpReply::Value {
+                current: 0,
+                maximum: 0,
+                ..
+            }) => VcpResult::Unsupported,
             Ok(p::VcpReply::Value {
                 current, maximum, ..
             }) => VcpResult::Value {
