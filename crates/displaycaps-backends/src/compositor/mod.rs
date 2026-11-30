@@ -130,7 +130,7 @@ pub(crate) fn access(root: &SystemRoot, env: &Env, want: Want) -> Access {
                 ..LivePlan::default()
             };
             match kind {
-                SessionKind::Wayland => p.wayland = crate::sandbox::wayland_socket(env),
+                SessionKind::Wayland => p.wayland = crate::sandbox::wayland_socket_at(root, env),
                 SessionKind::X11 => {
                     p.x11 = env.get("DISPLAY");
                     p.gnome_x11 = env

@@ -6713,7 +6713,8 @@
             }
           ]
         }
-      }
+      },
+      "additionalProperties": false
     },
     "Hop": {
       "description": "One hop in a path report.",

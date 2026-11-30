@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from AudioCaps v1.0.0 (commit 24ef6cd) packaging/snap/snapcraft.yaml: display plugs.
+# DisplayCaps permission template for strict snaps. Copy the plugs your app needs. DisplayCaps
+# never fails without one: it reports the hidden layers as `unknown` (reason `not_granted`) and
+# names the missing plug and the `snap connect` fix (SANDBOX_PERMISSION_MISSING).
+#
+# The plugs are verified by scripts/gate-sandbox.sh (results in packaging/README.md), which
+# stages the portable build itself; the `parts` build below is the snapcraft equivalent.
+name: displaycaps-probe
+base: core24
+version: '0.1'
+summary: DisplayCaps sandbox test
+description: The displaycaps CLI in a strict snap, for the DisplayCaps sandbox release gate.
+grade: devel
+confinement: strict
+
+apps:
+  displaycaps-probe:
+    command: bin/displaycaps
+    environment:
+      LD_LIBRARY_PATH: $SNAP/lib:$SNAP/usr/lib/x86_64-linux-gnu
+    plugs:
+      # Minimum. The compositor layer on Wayland. Auto-connected on desktops.
+      - wayland
+      # Minimum. GPU access: read-only KMS on the card nodes and render nodes. Auto-connected.
+      - opengl
+      # Optional. udev hotplug events and other device attributes; nothing DisplayCaps reads
+      # needs it on current snapd (the DRM connectors' EDID and status come through opengl).
+      # - hardware-observe
+      # Full. /sys/module: driver parameters such as amdgpu's FRL feature mask. Manual connection.
+      - kernel-module-observe
+      # Full. The X11 layer (RandR). Auto-connected.
+      - x11
+      # Session bus (Mutter's DisplayConfig is not covered by any interface). Auto-connected.
+      - desktop
+      # Decode opt-in: the GPU userspace drivers from the gpu-2404 content snap.
+      # - gpu-2404
+
+parts:
+  displaycaps:
+    plugin: rust
+    source: ../..
+    rust-cargo-parameters: [--package, displaycaps-cli]
+    build-packages: [pkg-config, clang, libclang-dev, libdrm-dev, libwayland-dev, libdbus-1-dev, libxcb1-dev]
+    stage-packages: [libxcb1]

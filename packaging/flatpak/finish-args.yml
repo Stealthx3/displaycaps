@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from AudioCaps v1.0.0 (commit 24ef6cd) packaging/flatpak/finish-args.yml: display
+# permissions.
+# DisplayCaps permission template for Flatpak apps. Copy the finish-args your app needs into its
+# manifest. DisplayCaps never fails without a permission: it reports the hidden layers as
+# `unknown` (reason `not_granted`) and names the missing permission and the fix
+# (SANDBOX_PERMISSION_MISSING). Never require --device=all for DisplayCaps' sake.
+#
+# Verified by scripts/gate-sandbox.sh (results in packaging/README.md).
+finish-args:
+  # Minimum. The compositor layer on Wayland: outputs, color-management-v1 (HDR), and the
+  # compositor's own output protocols where it offers them to sandboxed clients.
+  - --socket=wayland
+  # Minimum. Read-only KMS (active mode, max bpc, HDR metadata, VRR) on the card nodes, and the
+  # decode opt-in on the render nodes. Most video apps already have it for GPU rendering.
+  - --device=dri
+  # Full. The X11 layer (RandR) when there's no Wayland session.
+  - --socket=fallback-x11
+  # Full, GNOME. Mutter's DisplayConfig: GNOME's HDR, colour mode and VRR state.
+  - --talk-name=org.gnome.Mutter.DisplayConfig
+  # Opt-ins only: DDC/CI (/dev/i2c-*) and CEC (/dev/cec*). Grants every device node, so add it
+  # only if your app uses those opt-ins.
+  # - --device=all

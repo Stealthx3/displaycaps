@@ -76,7 +76,7 @@ Open items (not phase tasks):
 
 ## Phase 9 — C ABI, docs, packaging (about 2 weeks)
 
-- [ ] **9.1** C ABI with cbindgen header (`dc_` prefix), events by callback or pollable fd
-- [ ] **9.2** Consumer docs: C, C++, Python, .NET, mpv mapping, SDL3 mapping
-- [ ] **9.3** Flatpak and Snap permission templates
-- [ ] **9.4** Gate: doc examples pass; sandbox release gate passes
+- [x] **9.1** C ABI with cbindgen header (`dc_` prefix), events by callback or pollable fd (plus content queries)
+- [x] **9.2** Consumer docs: C, C++, Python, .NET, mpv mapping, SDL3 mapping
+- [x] **9.3** Flatpak and Snap permission templates
+- [x] **9.4** Gate: doc examples pass; sandbox release gate passes (Flatpak on GNOME, Plasma and Sway; strict snap on Ubuntu)

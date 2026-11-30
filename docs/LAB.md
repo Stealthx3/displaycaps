@@ -17,7 +17,8 @@ _Standard: VM-LAB-STANDARD v1.2 · Created 2026-11-21_
 | Guest | Kind | Base | vCPU/RAM | Purpose | Snapshots |
 |---|---|---|---|---|---|
 | lab-displaycaps-main | vm | lab-base-debian13 | 4 / 6 GB | build, tests, cargo-deny, fuzz build, edid-decode and di-edid-decode oracles | clean, provisioned |
-| lab-displaycaps-desktop | vm | lab-base-debian13 | 4 / 8 GB | virtio-gpu (no virgl) with GNOME, Plasma (KWin; plasmashell needs GPU GL) and Sway via GDM autologin; captures | clean, desktops |
+| lab-displaycaps-desktop | vm | lab-base-debian13 | 4 / 8 GB | virtio-gpu (no virgl) with GNOME, Plasma (KWin; plasmashell needs GPU GL) and Sway via GDM autologin; captures; the Flatpak half of the sandbox gate (flatpak, freedesktop 24.08) | clean, desktops |
+| lab-displaycaps-snap | vm | noble-base (Ubuntu 24.04) | 4 / 6 GB | the strict-snap half of the sandbox gate: snapd, core24, Sway started by the lab user through seatd (lab in `video`, `render`) on virtio-gpu with pixman rendering | clean |
 
 ## Provisioning
 - scripts/provision.sh: Rust toolchain (rustup, pinned by rust-toolchain.toml), build deps (pkg-config, clang, libdrm-dev, libwayland-dev, libdbus-1-dev, strace), cargo-deny, cargo-fuzz on the pinned nightly.
@@ -49,6 +50,14 @@ _Standard: VM-LAB-STANDARD v1.2 · Created 2026-11-21_
 - `scripts/decode-diff.py [--old-vulkaninfo] FACTS.json VAINFO.txt VULKANINFO.txt [renderDN]`: `displaycaps decode-facts` against `vainfo -a --display drm --device /dev/dri/renderDN` (decode profiles, render-target formats, largest picture) and `vulkaninfo` (device, driver, render node, decode queue, decode extensions, the decode queue's codec operations). Debian 13's vulkan-tools (1.4.304) prints no per-profile video capabilities and can't name the VP9 bit (`--old-vulkaninfo`); the facts carry the driver's raw bits, and each Vulkan profile is cross-checked against VA-API on the same GPU.
 - The lab guests' virtio GPU has no decoder (VA-API's virtio_gpu driver fails to start without virgl; Vulkan has only llvmpipe), so real profiles come from host hardware, which needs a one-time exception.
 - Fixtures: `tests/fixtures/decode/*.json` (the workstation's NVIDIA GPU, the same in a simulated Flatpak without the GL extension, the lab guest), replayed by `decode/tests.rs` and seeded into the decode fuzz target.
+
+## Packaging and the sandbox gate (phase 9)
+- Portable build (main): `scripts/lab.sh run 'bash scripts/build-portable.sh'` builds the CLI and `libdisplaycaps.so.1` in an Ubuntu 24.04 podman container (`--network=host`: the guest's rootless podman network stalls on apt). Pull it with `scripts/lab.sh pull /home/lab/src/target/portable dist`, drop `dist/portable/build`, and rsync it to the gate guest's `~/portable`.
+- Examples gate (main): `scripts/lab.sh run 'bash scripts/gate-examples.sh'` (needs mono-mcs, mono-runtime and valgrind in the guest).
+- Flatpak half (desktop): `bash scripts/gate-sandbox.sh setup`, then per desktop `line=$(bash scripts/desktop-session.sh <gnome|plasma|sway>) && eval "$line" && bash scripts/gate-sandbox.sh flatpak <desktop>`; `summary` prints the results.
+- Snap half (snap): `SNAP=1 bash scripts/gate-sandbox.sh setup`; start Sway with `LIBSEAT_BACKEND=seatd WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway` (Ubuntu's seatd serves the `video` group), export `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY=wayland-1` and `XDG_SESSION_TYPE=wayland`, then `bash scripts/gate-sandbox.sh snap sway`.
+- That Sway has no logind session, so the unsandboxed baseline skips KMS (`no_session`); inside the snap the seat file is denied and KMS is read, since Sway holds DRM master.
+- The main guest's cloud kernel lacks vivid; Debian's standard kernel (`linux-image-amd64`) is installed there for the CEC checks and is the default boot entry.
 
 ## Commands
 - Build: `scripts/lab.sh run 'cargo build --workspace'`
