@@ -51,19 +51,56 @@ pub enum Backend {
     Decode,
     /// CEC bus (opt-in).
     Cec,
+    /// DDC/CI (opt-in).
+    Ddc,
 }
 
 impl Backend {
     /// Every backend.
-    pub const ALL: [Backend; 6] = [
+    pub const ALL: [Backend; 7] = [
         Self::Sysfs,
         Self::Environment,
         Self::Kms,
         Self::Compositor,
         Self::Decode,
         Self::Cec,
+        Self::Ddc,
     ];
 }
+
+/// What the DDC/CI opt-in reads from each monitor in scope.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DdcRequest {
+    /// VCP codes to read with Get VCP Feature; empty reads
+    /// [`displaycaps_parse::ddc::DEFAULT_CODES`].
+    pub codes: Vec<u8>,
+    /// Also read the capabilities string, which takes 1–3 s per monitor.
+    pub capabilities: bool,
+}
+
+impl DdcRequest {
+    /// The codes to read, in order, without repeats.
+    pub fn codes(&self) -> Vec<u8> {
+        let src: &[u8] = if self.codes.is_empty() {
+            &displaycaps_parse::ddc::DEFAULT_CODES
+        } else {
+            &self.codes
+        };
+        let mut v: Vec<u8> = vec![];
+        for c in src {
+            if !v.contains(c) {
+                v.push(*c);
+            }
+        }
+        v
+    }
+}
+
+/// The DDC/CI deadline unless the application sets one: about 100 ms per feature with the
+/// standard's delays, a few monitors in parallel.
+pub const DDC_DEADLINE: Duration = Duration::from_secs(2);
+/// What reading the capabilities string adds to the DDC/CI deadline.
+pub const DDC_CAPABILITIES_DEADLINE: Duration = Duration::from_secs(3);
 
 /// Probe options.
 #[derive(Debug, Clone, PartialEq)]
@@ -76,6 +113,8 @@ pub struct ProbeOptions {
     pub cec: bool,
     /// Opt-in: check which video decode profiles the hardware offers. Off by default.
     pub decode_check: bool,
+    /// Opt-in: read VCP features over DDC/CI (Get VCP Feature only). Off (`None`) by default.
+    pub ddc: Option<DdcRequest>,
     /// Extra quirk-pack directories from the application's bundle; they override the bundled
     /// pack and the system directories.
     pub quirk_dirs: Vec<std::path::PathBuf>,
@@ -108,6 +147,7 @@ impl Default for ProbeOptions {
             deadlines: vec![],
             cec: false,
             decode_check: false,
+            ddc: None,
             quirk_dirs: vec![],
             rule_dirs: vec![],
             content: None,
@@ -157,6 +197,52 @@ impl ProbeOptions {
                 .push((Backend::Decode, crate::decode::DEFAULT_DEADLINE));
         }
         self
+    }
+
+    /// Opts in to DDC/CI reads of the VCP features `codes` (none: the default set) from every
+    /// monitor in scope, with a 2 s deadline unless set.
+    ///
+    /// Only the I2C bus the kernel links from the connector is used, only at the DDC/CI address
+    /// (0x37, never the EDID's), and only Get VCP Feature is sent: nothing on the monitor
+    /// changes. A monitor with DDC/CI turned off in its menu doesn't answer; its features are
+    /// `unknown`.
+    pub fn with_ddc(mut self, codes: impl IntoIterator<Item = u8>) -> Self {
+        let caps = self.ddc.as_ref().is_some_and(|d| d.capabilities);
+        self.ddc = Some(DdcRequest {
+            codes: codes.into_iter().collect(),
+            capabilities: caps,
+        });
+        self.ddc_deadline();
+        self
+    }
+
+    /// Opts in to reading each monitor's DDC/CI capabilities string as well (it implies
+    /// [`Self::with_ddc`] with the default features unless set); adds 3 s to the default DDC/CI
+    /// deadline.
+    pub fn with_ddc_capabilities(mut self) -> Self {
+        let mut d = self.ddc.take().unwrap_or_default();
+        d.capabilities = true;
+        self.ddc = Some(d);
+        self.ddc_deadline();
+        self
+    }
+
+    fn ddc_deadline(&mut self) {
+        if self.default_deadline.is_none() {
+            return;
+        }
+        let want = DDC_DEADLINE
+            + if self.ddc.as_ref().is_some_and(|d| d.capabilities) {
+                DDC_CAPABILITIES_DEADLINE
+            } else {
+                Duration::ZERO
+            };
+        match self.deadlines.iter_mut().find(|(b, _)| *b == Backend::Ddc) {
+            // Raise our own default, never one the application set.
+            Some((_, d)) if *d == DDC_DEADLINE => *d = want,
+            Some(_) => {}
+            None => self.deadlines.push((Backend::Ddc, want)),
+        }
     }
 
     /// Adds an application rule-pack directory.
@@ -224,6 +310,7 @@ impl ProbeOptions {
             .iter()
             .filter(|b| **b != Backend::Cec || self.cec)
             .filter(|b| **b != Backend::Decode || self.decode_check)
+            .filter(|b| **b != Backend::Ddc || self.ddc.is_some())
             .map(|b| self.deadline(*b))
             .try_fold(Duration::ZERO, |acc, d| d.map(|d| acc.max(d)))
     }
@@ -554,5 +641,22 @@ mod tests {
             ProbeOptions::default().with_cec().longest(),
             Some(Duration::from_secs(5))
         );
+        assert!(o.ddc.is_none());
+        let d = ProbeOptions::default().with_ddc([]);
+        assert_eq!(d.longest(), Some(DDC_DEADLINE));
+        assert_eq!(
+            d.ddc.as_ref().unwrap().codes(),
+            displaycaps_parse::ddc::DEFAULT_CODES.to_vec()
+        );
+        let d = d.with_ddc_capabilities();
+        assert_eq!(d.longest(), Some(Duration::from_secs(5)));
+        let d = ProbeOptions::default()
+            .with_deadline(Backend::Ddc, Duration::from_secs(1))
+            .with_ddc_capabilities()
+            .with_ddc([0x10, 0x10, 0x60]);
+        assert_eq!(d.deadline(Backend::Ddc), Some(Duration::from_secs(1)));
+        let r = d.ddc.unwrap();
+        assert!(r.capabilities);
+        assert_eq!(r.codes(), vec![0x10, 0x60]);
     }
 }

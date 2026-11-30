@@ -1,0 +1,142 @@
+{
+  "monitors": [
+    {
+      "connector": "card1-DP-1",
+      "bus": "i2c-7",
+      "features": [
+        {
+          "code": 223,
+          "reply": [
+            110,
+            136,
+            2,
+            0,
+            223,
+            0,
+            0,
+            0,
+            2,
+            2,
+            107
+          ]
+        },
+        {
+          "code": 96,
+          "reply": [
+            110,
+            136,
+            2,
+            0,
+            96,
+            0,
+            0,
+            3,
+            0,
+            15,
+            216
+          ]
+        },
+        {
+          "code": 16,
+          "reply": [
+            110,
+            136,
+            2,
+            0,
+            16,
+            0,
+            0,
+            100,
+            0,
+            40,
+            232
+          ]
+        },
+        {
+          "code": 18,
+          "reply": [
+            110,
+            136,
+            2,
+            0,
+            18,
+            0,
+            0,
+            100,
+            0,
+            75,
+            137
+          ]
+        },
+        {
+          "code": 20,
+          "reply": [
+            110,
+            136,
+            2,
+            0,
+            20,
+            0,
+            0,
+            11,
+            0,
+            5,
+            174
+          ]
+        },
+        {
+          "code": 220,
+          "reply": [
+            110,
+            128,
+            190
+          ]
+        },
+        {
+          "code": 214,
+          "reply": [
+            110,
+            136,
+            2,
+            0,
+            214,
+            0,
+            0,
+            5,
+            0,
+            1,
+            102
+          ]
+        },
+        {
+          "code": 201,
+          "reply": [
+            110,
+            136,
+            2,
+            0,
+            201,
+            0,
+            0,
+            0,
+            1,
+            4,
+            120
+          ]
+        }
+      ],
+      "capabilities": {
+        "text": "(prot(monitor)type(LCD)model(TEST27)cmds(01 02 03 0C E3 F3)vcp(02 10 12 14(01 05 0B) 60(0F 11 12) C9 D6(01 04) DF)mccs_ver(2.2))"
+      }
+    },
+    {
+      "connector": "card1-HDMI-A-1",
+      "bus": "i2c-8",
+      "error": {
+        "reason": "not_exposed",
+        "detail": "the monitor doesn't answer DDC/CI (turned off in its menu, or not supported)"
+      },
+      "features": []
+    }
+  ]
+}

@@ -6,11 +6,14 @@
 #   scripts/lab.sh run 'bash scripts/fuzz.sh seed'
 #   scripts/lab.sh run 'bash scripts/fuzz.sh start 86400'   # detached; all targets in parallel
 #   scripts/lab.sh run 'bash scripts/fuzz.sh summary'
+#   FUZZ_TARGETS='ddc cec' before start or summary runs only those targets.
 # Corpora, logs and crash artifacts stay under fuzz/ (git-ignored).
 set -uo pipefail
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 cd "$(dirname "$0")/.."
-TARGETS=(edid cta_video displayid timing os_release rule_pack drm_info uevent hdr_metadata link compositor decode analyze)
+TARGETS=(edid cta_video displayid timing os_release rule_pack drm_info uevent hdr_metadata link compositor decode analyze ddc ddc_parse cec)
+# FUZZ_TARGETS="ddc cec" limits start and summary to those targets.
+[ -n "${FUZZ_TARGETS:-}" ] && read -ra TARGETS <<<"$FUZZ_TARGETS"
 F=fuzz
 
 seed_files() { # target dir pattern...
@@ -54,6 +57,14 @@ case "${1:-}" in
     seed_files compositor -name displaycaps-compositor.json
     seed_files decode -name displaycaps-decode.json
     for p in tests/fixtures/decode/*.json; do mkdir -p "$F/corpus/decode"; cp "$p" "$F/corpus/decode/seed-$(basename "$p")"; done
+    seed_files ddc -name displaycaps-ddc.json
+    seed_files cec -name displaycaps-cec.json
+    for t in ddc cec; do for p in tests/fixtures/$t/*.json; do mkdir -p "$F/corpus/$t"; cp "$p" "$F/corpus/$t/seed-$(basename "$p")"; done; done
+    # DDC/CI: a brightness reply (40 of 100), the null message, a capabilities fragment.
+    mkdir -p "$F/corpus/ddc_parse"
+    printf '\x10\x6e\x88\x02\x00\x10\x00\x00\x64\x00\x28\xe8' >"$F/corpus/ddc_parse/seed-vcp"
+    printf '\x6e\x80\xbe' >"$F/corpus/ddc_parse/seed-null"
+    printf '(prot(monitor)type(LCD)model(TEST27)cmds(01 02 03 0C E3 F3)vcp(02 10 12 14(01 05 0B) 60(0F 11 12) DF)mccs_ver(2.2))' >"$F/corpus/ddc_parse/seed-caps"
     # Analysis: the golden snapshots, alone and with an HDR10 film as the content.
     mkdir -p "$F/corpus/analyze"
     for p in tests/fixtures/*.snapshot.json; do

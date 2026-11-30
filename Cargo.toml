@@ -39,6 +39,7 @@ zruntime = "0.2"
 xcb = { version = "1.7", features = ["randr"] }
 ash = "0.38"
 libloading = "0.8"
+cec_linux = "0.2"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

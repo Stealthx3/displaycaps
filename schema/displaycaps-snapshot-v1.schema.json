@@ -4243,6 +4243,20 @@
       "description": "State and detail per layer.",
       "oneOf": [
         {
+          "description": "What the opt-in DDC/CI and CEC reads found on the sink chain.",
+          "type": "object",
+          "properties": {
+            "layer": {
+              "type": "string",
+              "const": "sink_chain"
+            }
+          },
+          "$ref": "#/$defs/SinkChainDetail",
+          "required": [
+            "layer"
+          ]
+        },
+        {
           "description": "Host hardware behind the connector.",
           "type": "object",
           "properties": {
@@ -4329,6 +4343,534 @@
       ]
     },
     "Value19": {
+      "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
+      "oneOf": [
+        {
+          "description": "The value was read or derived.",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "known"
+            },
+            "value": {
+              "description": "The value itself.",
+              "$ref": "#/$defs/DdcInfo"
+            },
+            "confidence": {
+              "description": "Measured (read directly) or inferred (derived from tables or quirk data).",
+              "$ref": "#/$defs/Confidence"
+            },
+            "provenance": {
+              "description": "Where and when the value was read.",
+              "$ref": "#/$defs/Provenance"
+            }
+          },
+          "required": [
+            "state",
+            "value",
+            "confidence",
+            "provenance"
+          ]
+        },
+        {
+          "description": "The value could not be determined.",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "unknown"
+            },
+            "reason": {
+              "description": "Why the value is unknown.",
+              "$ref": "#/$defs/UnknownReason"
+            },
+            "detail": {
+              "description": "Human-readable detail, e.g. the missing permission or the error text.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "DdcInfo": {
+      "description": "DDC/CI features read from a monitor.",
+      "type": "object",
+      "properties": {
+        "bus": {
+          "description": "The I2C bus the connector links to, e.g. `i2c-5`.",
+          "type": "string"
+        },
+        "features": {
+          "description": "One entry per feature asked for, in the order asked.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VcpReading"
+          }
+        },
+        "capabilities": {
+          "description": "The capabilities string (a separate opt-in).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Value20"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "bus",
+        "features"
+      ]
+    },
+    "VcpReading": {
+      "description": "One VCP feature.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "VCP code, e.g. 16 (0x10, brightness).",
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "name": {
+          "description": "MCCS name, e.g. `brightness`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "result": {
+          "description": "What the monitor answered.",
+          "$ref": "#/$defs/VcpResult"
+        }
+      },
+      "required": [
+        "code",
+        "result"
+      ]
+    },
+    "VcpResult": {
+      "description": "A monitor's answer to Get VCP Feature.",
+      "oneOf": [
+        {
+          "description": "The current and maximum value.",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "value"
+            },
+            "current": {
+              "description": "Current value.",
+              "type": "integer",
+              "format": "uint16",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "maximum": {
+              "description": "Maximum value (for non-continuous features, often the number of values or 0).",
+              "type": "integer",
+              "format": "uint16",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "meaning": {
+              "description": "What the current value means, for named values and versions (e.g. `hdmi_1`, `2.2`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "current",
+            "maximum"
+          ]
+        },
+        {
+          "description": "The monitor says it doesn't support the feature.",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "unsupported"
+            }
+          },
+          "required": [
+            "state"
+          ]
+        },
+        {
+          "description": "No usable answer.",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "failed"
+            },
+            "detail": {
+              "description": "Why.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "detail"
+          ]
+        }
+      ]
+    },
+    "Value20": {
+      "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
+      "oneOf": [
+        {
+          "description": "The value was read or derived.",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "known"
+            },
+            "value": {
+              "description": "The value itself.",
+              "$ref": "#/$defs/DdcCapabilities"
+            },
+            "confidence": {
+              "description": "Measured (read directly) or inferred (derived from tables or quirk data).",
+              "$ref": "#/$defs/Confidence"
+            },
+            "provenance": {
+              "description": "Where and when the value was read.",
+              "$ref": "#/$defs/Provenance"
+            }
+          },
+          "required": [
+            "state",
+            "value",
+            "confidence",
+            "provenance"
+          ]
+        },
+        {
+          "description": "The value could not be determined.",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "unknown"
+            },
+            "reason": {
+              "description": "Why the value is unknown.",
+              "$ref": "#/$defs/UnknownReason"
+            },
+            "detail": {
+              "description": "Human-readable detail, e.g. the missing permission or the error text.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "DdcCapabilities": {
+      "description": "A monitor's DDC/CI capabilities string.",
+      "type": "object",
+      "properties": {
+        "raw": {
+          "description": "The string as the monitor sent it.",
+          "type": "string"
+        },
+        "model": {
+          "description": "`model(...)`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "display_type": {
+          "description": "`type(...)`, e.g. `LCD`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mccs_version": {
+          "description": "`mccs_ver(...)`, e.g. `2.2`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commands": {
+          "description": "DDC/CI commands it accepts.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint8",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "default": []
+        },
+        "features": {
+          "description": "VCP features it lists.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VcpCapability"
+          },
+          "default": []
+        }
+      },
+      "required": [
+        "raw"
+      ]
+    },
+    "VcpCapability": {
+      "description": "A feature in the capabilities string.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "VCP code.",
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "name": {
+          "description": "MCCS name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "values": {
+          "description": "Values listed for a non-continuous feature.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint8",
+            "minimum": 0,
+            "maximum": 255
+          }
+        }
+      },
+      "required": [
+        "code"
+      ]
+    },
+    "Value21": {
+      "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
+      "oneOf": [
+        {
+          "description": "The value was read or derived.",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "known"
+            },
+            "value": {
+              "description": "The value itself.",
+              "$ref": "#/$defs/CecBus"
+            },
+            "confidence": {
+              "description": "Measured (read directly) or inferred (derived from tables or quirk data).",
+              "$ref": "#/$defs/Confidence"
+            },
+            "provenance": {
+              "description": "Where and when the value was read.",
+              "$ref": "#/$defs/Provenance"
+            }
+          },
+          "required": [
+            "state",
+            "value",
+            "confidence",
+            "provenance"
+          ]
+        },
+        {
+          "description": "The value could not be determined.",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "unknown"
+            },
+            "reason": {
+              "description": "Why the value is unknown.",
+              "$ref": "#/$defs/UnknownReason"
+            },
+            "detail": {
+              "description": "Human-readable detail, e.g. the missing permission or the error text.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "CecBus": {
+      "description": "A CEC bus as seen from one adapter.",
+      "type": "object",
+      "properties": {
+        "adapter": {
+          "description": "Adapter driver, e.g. `pulse8-cec`, `amdgpu`.",
+          "type": "string"
+        },
+        "physical_address": {
+          "description": "The adapter's own physical address.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "own_logical_addresses": {
+          "description": "The adapter's claimed logical addresses.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint8",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "default": []
+        },
+        "devices": {
+          "description": "Devices that answered.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CecDevice"
+          }
+        }
+      },
+      "required": [
+        "adapter",
+        "devices"
+      ]
+    },
+    "CecDevice": {
+      "description": "One device on the CEC bus.",
+      "type": "object",
+      "properties": {
+        "logical_address": {
+          "description": "Logical address (0 TV, 5 audio system, 4/8/11 playback, …).",
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "device_type": {
+          "description": "Device type from the logical address, e.g. `tv`, `audio_system`.",
+          "type": "string"
+        },
+        "physical_address": {
+          "description": "Physical address.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "osd_name": {
+          "description": "OSD name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "vendor_id": {
+          "description": "IEEE OUI vendor id, e.g. `0005cd`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "vendor": {
+          "description": "Vendor name resolved from the OUI.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "power_status": {
+          "description": "Power status: `on`, `standby`, `to_on`, `to_standby`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cec_version": {
+          "description": "CEC version, e.g. `1.4`, `2.0`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "logical_address",
+        "device_type"
+      ]
+    },
+    "SinkChainDetail": {
+      "description": "What the opt-in reads of the sink chain found. A read the application didn't ask for is\nabsent; one it asked for that couldn't be done is `unknown` with the reason.",
+      "type": "object",
+      "properties": {
+        "ddc": {
+          "description": "DDC/CI (monitors): VCP features read with Get VCP Feature; nothing is ever set.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Value19"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cec": {
+          "description": "The CEC bus of this connector (TVs and the devices around them), read with query\nmessages only.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Value21"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Value22": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {
@@ -4446,7 +4988,7 @@
       "properties": {
         "gpu": {
           "description": "The GPU this connector belongs to.",
-          "$ref": "#/$defs/Value19"
+          "$ref": "#/$defs/Value22"
         },
         "connector_index": {
           "description": "Connector index on the card for its type, e.g. `1` for `HDMI-A-1`.",
@@ -4462,7 +5004,7 @@
         "gpu"
       ]
     },
-    "Value20": {
+    "Value23": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {
@@ -4551,7 +5093,7 @@
         },
         "enabled": {
           "description": "Whether it is enabled.",
-          "$ref": "#/$defs/Value21"
+          "$ref": "#/$defs/Value24"
         }
       },
       "required": [
@@ -4559,7 +5101,7 @@
         "enabled"
       ]
     },
-    "Value21": {
+    "Value24": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {
@@ -4627,7 +5169,7 @@
         },
         "parameters": {
           "description": "Module parameters that matter for display (e.g. `dcfeaturemask`), as read.",
-          "$ref": "#/$defs/Value20"
+          "$ref": "#/$defs/Value23"
         },
         "features": {
           "description": "Feature gates worked out from the parameters and kernel version (e.g. HDMI FRL).",
@@ -4642,7 +5184,7 @@
         "parameters"
       ]
     },
-    "Value22": {
+    "Value25": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {
@@ -4706,7 +5248,7 @@
         }
       ]
     },
-    "Value23": {
+    "Value26": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {
@@ -4767,7 +5309,7 @@
         }
       ]
     },
-    "Value24": {
+    "Value27": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {
@@ -4825,7 +5367,7 @@
         }
       ]
     },
-    "Value25": {
+    "Value28": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {
@@ -4944,13 +5486,13 @@
       "properties": {
         "active_mode": {
           "description": "The active mode, when the connector drives a CRTC.",
-          "$ref": "#/$defs/Value22"
+          "$ref": "#/$defs/Value25"
         },
         "max_bpc": {
           "description": "`max bpc`: the current value.",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value23"
+              "$ref": "#/$defs/Value26"
             },
             {
               "type": "null"
@@ -4972,7 +5514,7 @@
           "description": "`color format` property (Linux 7.3+), when the driver has it.",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value24"
+              "$ref": "#/$defs/Value27"
             },
             {
               "type": "null"
@@ -4983,7 +5525,7 @@
           "description": "`HDR_OUTPUT_METADATA` blob, decoded; `None` inside the value when unset (SDR).",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value25"
+              "$ref": "#/$defs/Value28"
             },
             {
               "type": "null"
@@ -5005,7 +5547,7 @@
           "description": "`vrr_capable` on the connector.",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value21"
+              "$ref": "#/$defs/Value24"
             },
             {
               "type": "null"
@@ -5016,7 +5558,7 @@
           "description": "`VRR_ENABLED` on the CRTC.",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value21"
+              "$ref": "#/$defs/Value24"
             },
             {
               "type": "null"
@@ -5061,7 +5603,7 @@
         "active_mode"
       ]
     },
-    "Value26": {
+    "Value29": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {
@@ -5193,7 +5735,7 @@
         }
       ]
     },
-    "Value27": {
+    "Value30": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {
@@ -5266,7 +5808,7 @@
         }
       ]
     },
-    "Value28": {
+    "Value31": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {
@@ -5362,21 +5904,21 @@
       "properties": {
         "signal": {
           "description": "TMDS, FRL or DisplayPort, and its rate.",
-          "$ref": "#/$defs/Value26"
+          "$ref": "#/$defs/Value29"
         },
         "color_format": {
           "description": "Colour format on the wire.",
-          "$ref": "#/$defs/Value24"
+          "$ref": "#/$defs/Value27"
         },
         "bit_depth": {
           "description": "Bits per component on the wire.",
-          "$ref": "#/$defs/Value23"
+          "$ref": "#/$defs/Value26"
         },
         "range": {
           "description": "Quantization range on the wire.",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value27"
+              "$ref": "#/$defs/Value30"
             },
             {
               "type": "null"
@@ -5387,7 +5929,7 @@
           "description": "Whether DSC is in use.",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value21"
+              "$ref": "#/$defs/Value24"
             },
             {
               "type": "null"
@@ -5396,11 +5938,11 @@
         },
         "required_kbps": {
           "description": "Data rate the signal needs, in kbit/s.",
-          "$ref": "#/$defs/Value28"
+          "$ref": "#/$defs/Value31"
         },
         "capacity_kbps": {
           "description": "Data rate the link can carry, in kbit/s.",
-          "$ref": "#/$defs/Value28"
+          "$ref": "#/$defs/Value31"
         },
         "limited_by": {
           "description": "Devices between the GPU and the sink that limit the link (adapter, dock, MST).",
@@ -5425,7 +5967,7 @@
         "capacity_kbps"
       ]
     },
-    "Value29": {
+    "Value32": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {
@@ -5483,7 +6025,7 @@
         }
       ]
     },
-    "Value30": {
+    "Value33": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {
@@ -5542,7 +6084,7 @@
         }
       ]
     },
-    "Value31": {
+    "Value34": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {
@@ -5657,7 +6199,7 @@
         "transfer"
       ]
     },
-    "Value32": {
+    "Value35": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {
@@ -5749,13 +6291,13 @@
         },
         "enabled": {
           "description": "The output is enabled.",
-          "$ref": "#/$defs/Value21"
+          "$ref": "#/$defs/Value24"
         },
         "mode": {
           "description": "The current mode as the compositor reports it.",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value29"
+              "$ref": "#/$defs/Value32"
             },
             {
               "type": "null"
@@ -5766,7 +6308,7 @@
           "description": "Scale factor.",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value30"
+              "$ref": "#/$defs/Value33"
             },
             {
               "type": "null"
@@ -5777,7 +6319,7 @@
           "description": "HDR mode switched on.",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value21"
+              "$ref": "#/$defs/Value24"
             },
             {
               "type": "null"
@@ -5788,7 +6330,7 @@
           "description": "Wide colour gamut (BT.2020 signalling) switched on.",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value21"
+              "$ref": "#/$defs/Value24"
             },
             {
               "type": "null"
@@ -5799,7 +6341,7 @@
           "description": "SDR content brightness in nits, when HDR is on.",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value30"
+              "$ref": "#/$defs/Value33"
             },
             {
               "type": "null"
@@ -5810,7 +6352,7 @@
           "description": "The output's image description (color-management-v1, or the compositor's own API).",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value31"
+              "$ref": "#/$defs/Value34"
             },
             {
               "type": "null"
@@ -5821,7 +6363,7 @@
           "description": "VRR policy.",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value32"
+              "$ref": "#/$defs/Value35"
             },
             {
               "type": "null"
@@ -5843,7 +6385,7 @@
           "description": "Max bits per component the compositor requests.",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value23"
+              "$ref": "#/$defs/Value26"
             },
             {
               "type": "null"
@@ -6183,13 +6725,13 @@
         },
         "format": {
           "description": "Format carried at this hop.",
-          "$ref": "#/$defs/Value33"
+          "$ref": "#/$defs/Value36"
         },
         "rate_kbps": {
           "description": "Data rate carried, in kbit/s (link hops).",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value28"
+              "$ref": "#/$defs/Value31"
             },
             {
               "type": "null"
@@ -6200,7 +6742,7 @@
           "description": "Highest data rate this hop can carry, in kbit/s (link hops).",
           "anyOf": [
             {
-              "$ref": "#/$defs/Value28"
+              "$ref": "#/$defs/Value31"
             },
             {
               "type": "null"
@@ -6276,7 +6818,7 @@
         }
       ]
     },
-    "Value33": {
+    "Value36": {
       "description": "A reported value: either known, with where it came from and how sure we are, or explicitly\nunknown with the reason. A layer that can't be read is never reported as \"unsupported\".",
       "oneOf": [
         {

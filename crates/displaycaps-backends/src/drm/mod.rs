@@ -500,7 +500,7 @@ fn wants_sink(scope: &ProbeScope) -> bool {
         .any(|g| scope.fields.includes(g))
 }
 
-fn connector_in_scope(scope: &ProbeScope, c: &SysConnector) -> bool {
+pub(crate) fn connector_in_scope(scope: &ProbeScope, c: &SysConnector) -> bool {
     let class = sysfs::class(&sysfs::connector_type(&c.kind));
     scope.includes_endpoint(class, &EndpointId(c.name.clone()))
 }

@@ -11,10 +11,13 @@
 //!
 //! The environment layer (os-release, kernel, sandbox, display session), the sysfs DRM layers
 //! (sink chain, host hardware, kernel driver), read-only KMS and the link inferred from it, the
-//! compositor and, when the application opts in, the decode layer are read here. Nothing outside
+//! compositor and, when the application opts in, the decode layer and the sink chain's DDC/CI
+//! and CEC reads are done here. Nothing outside
 //! the probe scope is read or reported.
 
+pub mod cec;
 pub mod compositor;
+pub mod ddc;
 pub mod decode;
 pub(crate) mod drm;
 mod environment;
@@ -61,6 +64,28 @@ pub mod fuzzing {
     /// Decode facts JSON, through the decode layer for a DRM endpoint and a compositor one.
     pub fn decode(data: &[u8]) {
         crate::decode::fuzz(data);
+    }
+
+    /// DDC/CI facts JSON, through the sink chain layer.
+    pub fn ddc(data: &[u8]) {
+        crate::ddc::fuzz(data);
+    }
+
+    /// CEC facts JSON, through the sink chain layer of two HDMI endpoints.
+    pub fn cec(data: &[u8]) {
+        crate::cec::fuzz(data);
+    }
+
+    /// DDC/CI replies and capabilities strings (the bytes a monitor sends).
+    pub fn ddc_parse(data: &[u8]) {
+        use displaycaps_parse::ddc as p;
+        // The first byte picks the feature; the rest is the reply.
+        let (code, reply) = data.split_first().map_or((0x10, data), |(c, r)| (*c, r));
+        if let Ok(p::VcpReply::Value { current, .. }) = p::parse_vcp_reply(code, reply) {
+            let _ = p::value_meaning(code, current);
+        }
+        let _ = p::parse_capabilities_fragment(0, data);
+        let _ = p::parse_capabilities(&String::from_utf8_lossy(data));
     }
 
     /// An `HDR_OUTPUT_METADATA` blob.

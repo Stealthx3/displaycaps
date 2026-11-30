@@ -1,0 +1,40 @@
+{
+  "adapters": [
+    {
+      "node": "cec0",
+      "driver": "amdgpu",
+      "physical_address": 4352,
+      "logical_addresses": [
+        4
+      ],
+      "devices": [
+        {
+          "logical_address": 0,
+          "device_type": "tv",
+          "physical_address": 0,
+          "osd_name": "TV",
+          "power_status": "on",
+          "cec_version": "1.4"
+        },
+        {
+          "logical_address": 5,
+          "device_type": "audio_system",
+          "physical_address": 4096,
+          "osd_name": "AVR",
+          "vendor_id": "0005cd",
+          "vendor": "Denon",
+          "power_status": "on"
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "node": "cec1",
+      "driver": "pulse8-cec",
+      "physical_address": null,
+      "logical_addresses": [],
+      "devices": [],
+      "skipped": "the adapter has no logical address; not configuring it (that would change the bus)"
+    }
+  ]
+}

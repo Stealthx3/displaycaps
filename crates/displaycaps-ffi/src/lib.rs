@@ -118,6 +118,15 @@ struct OptionsJson {
     /// Opt-in: hardware decode check.
     #[serde(default)]
     decode_check: bool,
+    /// Opt-in: DDC/CI reads of the monitors' VCP features (Get VCP Feature only).
+    #[serde(default)]
+    ddc: bool,
+    /// The VCP codes to read (implies `ddc`); default: the standard set.
+    #[serde(default)]
+    ddc_codes: Vec<u8>,
+    /// Opt-in: each monitor's DDC/CI capabilities string as well (implies `ddc`; 1-3 s).
+    #[serde(default)]
+    ddc_capabilities: bool,
     /// What the app will show.
     content: Option<ContentRequest>,
     /// The environment variables the probe reads (`XDG_SESSION_TYPE`, `WAYLAND_DISPLAY`,
@@ -223,6 +232,12 @@ fn parse_options(s: Option<&str>) -> Result<ProbeOptions, String> {
     }
     if j.decode_check {
         o = o.with_decode_check();
+    }
+    if j.ddc || !j.ddc_codes.is_empty() {
+        o = o.with_ddc(j.ddc_codes.iter().copied());
+    }
+    if j.ddc_capabilities {
+        o = o.with_ddc_capabilities();
     }
     if let Some(c) = j.content {
         o = o.with_content(c);
@@ -682,7 +697,11 @@ mod tests {
             Some(vec![("DISPLAY".to_string(), ":0".to_string())])
         );
         assert_eq!(o.watch_interval, Some(Duration::from_millis(250)));
-        assert!(o.decode_check && !o.cec);
+        assert!(o.decode_check && !o.cec && o.ddc.is_none());
+        let o = parse_options(Some(r#"{"ddc_codes":[16,96],"ddc_capabilities":true}"#)).unwrap();
+        let d = o.ddc.unwrap();
+        assert_eq!(d.codes, vec![16, 96]);
+        assert!(d.capabilities);
         assert!(parse_options(Some(r#"{"nope":1}"#)).is_err());
         assert_eq!(parse_scope(Some("{}")).unwrap(), ProbeScope::everything());
         let s = parse_scope(Some(

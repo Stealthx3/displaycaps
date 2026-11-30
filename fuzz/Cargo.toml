@@ -118,3 +118,24 @@ path = "fuzz_targets/analyze.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "ddc"
+path = "fuzz_targets/ddc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ddc_parse"
+path = "fuzz_targets/ddc_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cec"
+path = "fuzz_targets/cec.rs"
+test = false
+doc = false
+bench = false
