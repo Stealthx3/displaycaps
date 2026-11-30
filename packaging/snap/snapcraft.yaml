@@ -4,7 +4,8 @@
 # never fails without one: it reports the hidden layers as `unknown` (reason `not_granted`) and
 # names the missing plug and the `snap connect` fix (SANDBOX_PERMISSION_MISSING).
 #
-# Verified by scripts/gate-sandbox.sh (results in packaging/README.md).
+# The plugs are verified by scripts/gate-sandbox.sh (results in packaging/README.md), which
+# stages the portable build itself; the `parts` build below is the snapcraft equivalent.
 name: displaycaps-probe
 base: core24
 version: '0.1'
@@ -17,15 +18,15 @@ apps:
   displaycaps-probe:
     command: bin/displaycaps
     environment:
-      LD_LIBRARY_PATH: $SNAP/lib
+      LD_LIBRARY_PATH: $SNAP/lib:$SNAP/usr/lib/x86_64-linux-gnu
     plugs:
       # Minimum. The compositor layer on Wayland. Auto-connected on desktops.
       - wayland
       # Minimum. GPU access: read-only KMS on the card nodes and render nodes. Auto-connected.
       - opengl
-      # Full. udev hotplug events and other device attributes. (The DRM connectors' EDID and
-      # status are readable through opengl on current snapd.) Manual connection.
-      - hardware-observe
+      # Optional. udev hotplug events and other device attributes; nothing DisplayCaps reads
+      # needs it on current snapd (the DRM connectors' EDID and status come through opengl).
+      # - hardware-observe
       # Full. /sys/module: driver parameters such as amdgpu's FRL feature mask. Manual connection.
       - kernel-module-observe
       # Full. The X11 layer (RandR). Auto-connected.

@@ -116,7 +116,7 @@ A layer outside the scope isn't read at all. Endpoint ids are the DRM connector 
 ## Options
 
 `NULL` options means the defaults: passive, 150 ms per-backend deadlines, redaction on, no opt-ins.
-Every field is optional, and unknown fields are rejected.
+Every field is optional, and unknown fields are rejected (inside `content` too).
 
 | Field | Meaning |
 | --- | --- |
@@ -125,7 +125,7 @@ Every field is optional, and unknown fields are rejected.
 | `decode_check` | Opt-in. Ask VA-API and Vulkan Video which decode profiles the GPUs offer. Loads libva and the Vulkan loader at that moment; no decode session is created. |
 | `ddc`, `ddc_codes`, `ddc_capabilities` | Opt-in. Read monitors' VCP features over DDC/CI (Get VCP Feature only; `ddc_codes` picks them, e.g. `[16, 96]` for brightness and input source) and, with `ddc_capabilities`, their capabilities strings (1–3 s per monitor). Nothing on the monitor changes. |
 | `cec` | Opt-in. Query the HDMI-CEC bus of connected HDMI outputs in scope (query messages only; `/dev/cec*`, if your sandbox exposes it). |
-| `environment` | The variables the probe reads (`XDG_SESSION_TYPE`, `WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR`, `SNAP_NAME`); default: the process environment. |
+| `environment` | The variables the probe reads (`XDG_SESSION_TYPE`, `WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR`, `XDG_CURRENT_DESKTOP`, `SNAP_NAME`); default: the process environment. |
 | `watch_interval_ms` | A watch also re-probes on this timer. |
 | `quirk_dirs`, `rule_dirs` | Your app's own quirk and rule packs (see [rules.md](rules.md)). |
 | `redact` | `false` turns redaction off: serial numbers and device names are returned in the clear. Leave it on for anything you log or upload. |
@@ -178,8 +178,9 @@ app's `runtimes/linux-x64/native/` directory, or set `NativeLibrary.SetDllImport
 `[LibraryImport]` with `StringMarshalling.Utf8` on .NET 7 and later. Read owned strings and pass
 them back to `dc_string_free`; don't use `Marshal.FreeHGlobal`. Keep the callback delegate
 referenced for as long as the watch runs (`GC.KeepAlive`). In thread mode the callback runs on a
-non-.NET thread, so marshal to your UI context. The example builds with `dotnet build`
-(`Probe.csproj`, .NET 8) and with Mono's `mcs`; the lab gate runs it on Mono.
+non-.NET thread, so marshal to your UI context. The lab gate builds the example with Mono's `mcs`
+and runs it on Mono; `Probe.csproj` (.NET 8) is there for `dotnet build`, which the gate doesn't
+run.
 
 ## mpv mapping (Icefin Player)
 
@@ -191,7 +192,7 @@ options (or call `dc_snapshot_best_mode`), read the endpoint the window is on, a
 | `--target-trc=` | The recommendation's `hdr`: `hdr10` → `pq`, `hlg` → `hlg`; absent (SDR) → `srgb` or `gamma2.2`, or leave mpv's `auto`. Only ask for `pq`/`hlg` when `dc_snapshot_can_show` said `yes` on `wayland_color_managed`, so the compositor really has an HDR path. |
 | `--target-prim=` | HDR or wide-gamut content on a path whose effective colorimetry includes BT.2020 → `bt.2020`; otherwise `bt.709`, or `auto`. |
 | `--target-peak=` | The recommendation's `target_peak_nits`. It comes from the sink's HDR static metadata, or the compositor's image description when that narrows it. When it's absent (`HDR_LUMINANCE_UNKNOWN`), leave mpv's `auto`. |
-| `--target-colorspace-hint=` | `yes` on the colour-managed path with HDR on; `auto` otherwise. With `--target-colorspace-hint-mode=target` (the default), mpv describes the display it targets, which is what DisplayCaps measured. |
+| `--target-colorspace-hint=` | `yes` on the colour-managed path with HDR on; leave the default otherwise. On mpv versions that have `--target-colorspace-hint-mode`, its `target` mode describes the display mpv renders for, which is what DisplayCaps measured; check the option against the mpv you ship. |
 | `--hwdec=` | With the decode opt-in, a profile in the decode layer that matches the content (codec, profile, bit depth, size) on the GPU that drives the endpoint (`drives_endpoint`): `vaapi` for a VA-API profile, `vulkan` for Vulkan Video (needs `--vo=gpu-next`), `nvdec` on NVIDIA. No matching profile (`DECODE_SOFTWARE_ONLY`) → `no`, or `auto-safe` to let mpv try. A `driver_gap` in a sandbox explains why the host decodes but the app can't. |
 | `--video-sync=display-resample` | When the active refresh isn't a whole multiple of the frame rate and no fitting mode exists (otherwise switch modes, below). |
 | `--display-fps-override=` | Only if mpv can't read the refresh itself; the active mode's `refresh_millihz` / 1000. |

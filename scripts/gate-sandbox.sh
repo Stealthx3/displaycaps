@@ -11,6 +11,7 @@
 #   snap LABEL     inside a session (Ubuntu guest): pack a strict snap and probe with the
 #                  auto-connected plugs, then with every plug
 #   summary        print the results
+#   check          the pass/fail criteria over the recorded runs; exits 1 on any failure
 #
 # Checks the plan's open sandbox items (is /sys/class/drm visible in a Flatpak; can a sandboxed app
 # open the KMS card node; do compositors expose their output protocols to sandboxed clients;
@@ -188,5 +189,54 @@ cmd_summary() {
   for e in "$W"/*.err; do [ -s "$e" ] && { echo "== $(basename "$e")"; tail -3 "$e"; }; done; true
 }
 
-cmd="${1:?setup|flatpak|snap|summary}"; shift || true
+cmd_check() {
+  python3 - "$W" <<'PY'
+import glob, json, os, sys
+w = sys.argv[1]
+fails = []
+def load(l):
+    st = json.load(open(f"{w}/{l}.status"))
+    t = open(f"{w}/{l}.summary").read()
+    return st, (json.loads(t) if t.startswith("{") else {})
+labels = sorted(os.path.basename(f)[:-7] for f in glob.glob(f"{w}/*.status"))
+if not labels:
+    fails.append("no runs recorded")
+for l in labels:
+    st, m = load(l)
+    desk = l.split("-")[0]
+    lay = m.get("layers", {})
+    miss = set(m.get("missing") or [])
+    # Every probe succeeds, in or out of a sandbox.
+    if st["status"] != "ok" or not m.get("layers"):
+        fails.append(f"{l}: {st['status']}"); continue
+    if l.endswith("-fp-none"):
+        if lay.get("kms") != "unknown:not_granted" or "SANDBOX_PERMISSION_MISSING" not in m["findings"]:
+            fails.append(f"{l}: KMS not hidden with a permission finding")
+        if not {"--device=dri", "--socket=wayland"} <= miss:
+            fails.append(f"{l}: missing {sorted(miss)}")
+    if l.endswith("-fp-min") or l.endswith("-snap-auto"):
+        host = load(f"{desk}-host")[1].get("layers", {})
+        allowed = {"--talk-name=org.gnome.Mutter.DisplayConfig"} if desk == "gnome" and l.endswith("-fp-min") else set()
+        if miss - allowed:
+            fails.append(f"{l}: missing {sorted(miss)}")
+        if not l.endswith("-snap-auto") or host.get("kms") == "read":
+            for layer in ("sink_chain", "kms", "link"):
+                if lay.get(layer) != host.get(layer) and lay.get(layer) != "read":
+                    fails.append(f"{l}: {layer} {lay.get(layer)} vs host {host.get(layer)}")
+        want_comp = {"partial"} if allowed else {host.get("compositor"), "read"}
+        if lay.get("compositor") not in want_comp:
+            fails.append(f"{l}: compositor {lay.get('compositor')}")
+    if l.endswith("-fp-full") and lay.get("compositor") != "read":
+        fails.append(f"{l}: compositor {lay.get('compositor')}")
+for p in glob.glob(f"{w}/*fp-python.txt"):
+    if not open(p).read().startswith("abi "):
+        fails.append(f"{os.path.basename(p)}: no output")
+for f in fails:
+    print("FAIL", f)
+print(f"sandbox gate: {'PASS' if not fails else 'FAIL'} ({len(labels)} runs)")
+sys.exit(1 if fails else 0)
+PY
+}
+
+cmd="${1:?setup|flatpak|snap|summary|check}"; shift || true
 "cmd_$cmd" "$@"

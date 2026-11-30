@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: System libraries
-        run: sudo apt-get update -q && sudo apt-get install -y -q libxcb1-dev pkg-config
+        run: sudo apt-get update -q && sudo apt-get install -y -q pkg-config libxcb1-dev libxcb-randr0-dev
       - name: Toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - name: Format
@@ -30,3 +30,5 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests
         run: cargo test --workspace
+      - name: C header is current
+        run: bash scripts/gen-header.sh --check

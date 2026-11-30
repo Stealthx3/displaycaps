@@ -100,8 +100,17 @@ All notable changes to this project are documented here. The format follows
   the GPU's own I2C buses.
 - `displaycaps ddc-facts` and `cec-facts` (lab tooling); `capture --ddc
   --cec` saves both for fixtures to replay.
+- C ABI content queries: `dc_snapshot_can_show` and `dc_snapshot_best_mode`.
+- Consumer guide (`docs/consumers.md`) with C, C++, Python and .NET examples
+  and mpv and SDL3 mappings.
+- Flatpak and Snap permission templates (`packaging/`), a portable build for
+  the freedesktop 24.08 runtime and core24, and a sandbox release gate.
+- A Rust CI workflow (format, clippy, tests).
 
 ### Fixed
 
+- In a strict snap, the compositor layer found no Wayland socket (it sits
+  above the snap's private runtime directory).
+- Flatpak apps outside GNOME were told to add Mutter's D-Bus permission.
 - The decode check's live device tests (can the render node be opened, does
   `/dev/nvidiactl` exist) always failed, so every GPU read as not granted.

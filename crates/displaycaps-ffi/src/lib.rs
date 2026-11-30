@@ -130,7 +130,7 @@ struct OptionsJson {
     /// What the app will show.
     content: Option<ContentRequest>,
     /// The environment variables the probe reads (`XDG_SESSION_TYPE`, `WAYLAND_DISPLAY`,
-    /// `DISPLAY`, `XDG_RUNTIME_DIR`, `SNAP_NAME`); default: the process environment.
+    /// `DISPLAY`, `XDG_RUNTIME_DIR`, `XDG_CURRENT_DESKTOP`, `SNAP_NAME`); default: the process environment.
     environment: Option<std::collections::BTreeMap<String, String>>,
     /// A watch re-probes by itself every this many milliseconds (default: only when triggered).
     watch_interval_ms: Option<u64>,
@@ -157,6 +157,22 @@ unsafe fn cstr<'a>(p: *const c_char) -> Option<&'a str> {
         // SAFETY: the caller guarantees a valid NUL-terminated string.
         unsafe { CStr::from_ptr(p) }.to_str().ok()
     }
+}
+
+/// A string argument: `Ok(None)` for NULL, an error for bytes that aren't UTF-8 (so a bad scope
+/// is never mistaken for NULL, which means everything).
+///
+/// # Safety
+/// `p` must be NULL or a valid NUL-terminated string.
+unsafe fn cstr_arg<'a>(p: *const c_char, what: &str) -> Result<Option<&'a str>, String> {
+    if p.is_null() {
+        return Ok(None);
+    }
+    // SAFETY: the caller guarantees a valid NUL-terminated string.
+    unsafe { CStr::from_ptr(p) }
+        .to_str()
+        .map(Some)
+        .map_err(|_| format!("{what} is not UTF-8"))
 }
 
 fn owned(s: String) -> *mut c_char {
@@ -351,7 +367,19 @@ pub unsafe extern "C" fn dc_probe(
         return std::ptr::null_mut();
     };
     // SAFETY: forwarded caller guarantee.
-    let (scope, opts) = unsafe { (cstr(scope_json), cstr(options_json)) };
+    let args = unsafe {
+        (
+            cstr_arg(scope_json, "scope"),
+            cstr_arg(options_json, "options"),
+        )
+    };
+    let (scope, opts) = match args {
+        (Ok(s), Ok(o)) => (s, o),
+        (Err(e), _) | (_, Err(e)) => {
+            set_error(e);
+            return std::ptr::null_mut();
+        }
+    };
     let scope = match parse_scope(scope) {
         Ok(s) => s,
         Err(e) => {
@@ -500,7 +528,7 @@ unsafe fn query_args<'a>(
     // SAFETY: the caller guarantees valid pointers or NULL.
     let s = unsafe { snap.as_ref() }.ok_or("snapshot is NULL")?;
     // SAFETY: as above.
-    let id = unsafe { cstr(id) }.ok_or("endpoint id is NULL")?;
+    let id = unsafe { cstr_arg(id, "endpoint id") }?.ok_or("endpoint id is NULL")?;
     let e = s
         .snap
         .endpoints
@@ -508,12 +536,12 @@ unsafe fn query_args<'a>(
         .find(|e| e.id.0 == id)
         .ok_or_else(|| format!("no endpoint {id}"))?;
     // SAFETY: as above.
-    let content: ContentRequest = match unsafe { cstr(content_json) } {
+    let content: ContentRequest = match unsafe { cstr_arg(content_json, "content") }? {
         Some(j) => serde_json::from_str(j).map_err(|e| format!("content: {e}"))?,
         None => return Err("content is NULL".into()),
     };
     // SAFETY: as above.
-    let path = match unsafe { cstr(path) } {
+    let path = match unsafe { cstr_arg(path, "presentation path") }? {
         Some(p) => serde_json::from_value(serde_json::Value::String(p.to_string()))
             .map_err(|_| format!("unknown presentation path {p}"))?,
         None => displaycaps_rules::paths::preferred_path(e, Some(&content))
@@ -583,8 +611,8 @@ pub unsafe extern "C" fn dc_snapshot_best_mode(
     // SAFETY: the caller's guarantees are passed on.
     let r = unsafe { query_args(snap, id, path, content_json) }
         .and_then(|(s, id, path, c)| displaycaps_rules::recommend::best_mode_for(s, &id, path, &c));
-    match r {
-        Ok(rec) => owned(serde_json::to_string(&rec).unwrap_or_default()),
+    match r.and_then(|rec| serde_json::to_string(&rec).map_err(|e| e.to_string())) {
+        Ok(json) => owned(json),
         Err(e) => {
             set_error(e);
             std::ptr::null_mut()
@@ -618,7 +646,19 @@ pub unsafe extern "C" fn dc_watch_new(
         return std::ptr::null_mut();
     }
     // SAFETY: forwarded caller guarantee.
-    let (scope, opts) = unsafe { (cstr(scope_json), cstr(options_json)) };
+    let args = unsafe {
+        (
+            cstr_arg(scope_json, "scope"),
+            cstr_arg(options_json, "options"),
+        )
+    };
+    let (scope, opts) = match args {
+        (Ok(s), Ok(o)) => (s, o),
+        (Err(e), _) | (_, Err(e)) => {
+            set_error(e);
+            return std::ptr::null_mut();
+        }
+    };
     let (scope, opts) = match (parse_scope(scope), parse_options(opts)) {
         (Ok(s), Ok(o)) => (s, o),
         (Err(e), _) | (_, Err(e)) => {
@@ -956,7 +996,25 @@ mod tests {
                 let r: serde_json::Value = serde_json::from_str(&take(r)).unwrap();
                 assert!(r.get("mode").is_some(), "{r}");
             }
-            // Bad arguments: NULL with a reason.
+            // Bad arguments: NULL with a reason; bytes that aren't UTF-8 are never taken for NULL.
+            let latin1 = [0xe9u8, 0];
+            assert!(
+                dc_snapshot_can_show(snap, id.as_ptr(), latin1.as_ptr().cast(), film.as_ptr())
+                    .is_null()
+            );
+            assert!(
+                CStr::from_ptr(dc_last_error())
+                    .to_str()
+                    .unwrap()
+                    .contains("not UTF-8")
+            );
+            assert!(dc_probe(ctx, latin1.as_ptr().cast(), std::ptr::null()).is_null());
+            assert!(
+                CStr::from_ptr(dc_last_error())
+                    .to_str()
+                    .unwrap()
+                    .contains("scope is not UTF-8")
+            );
             let bad = c("teleport");
             assert!(dc_snapshot_can_show(snap, id.as_ptr(), bad.as_ptr(), film.as_ptr()).is_null());
             assert!(

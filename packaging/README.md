@@ -12,7 +12,8 @@ permission and the exact fix (`flatpak override …` or `snap connect …`).
 - Flatpak: [`flatpak/finish-args.yml`](flatpak/finish-args.yml) (copy into your manifest) and a
   test app manifest, [`flatpak/io.github.stealthx3.DisplayCapsProbe.yml`](flatpak/io.github.stealthx3.DisplayCapsProbe.yml)
   (lab only, not published).
-- Snap: [`snap/snapcraft.yaml`](snap/snapcraft.yaml) (plugs, and the one library core24 lacks).
+- Snap: [`snap/snapcraft.yaml`](snap/snapcraft.yaml) (plugs, and the one library core24 lacks). The
+  gate stages the portable build itself, so the plugs are verified, not the snapcraft `parts`.
 - Build the library for both with `scripts/build-portable.sh`. It builds in an Ubuntu 24.04
   container, so it needs glibc 2.39 and runs on the freedesktop 24.08 runtime and on core24. Its
   only dependency outside glibc is libxcb (and libXau, libXdmcp), which the freedesktop runtime
@@ -46,7 +47,7 @@ the host's: when the host decodes but the runtime lacks the driver, the GPU gets
 | `x11` | yes | The X11 layer (RandR). | Only matters without Wayland. |
 | `desktop` | yes | The session bus. | n/a |
 | `kernel-module-observe` | no | `/sys/module` driver parameters (amdgpu's FRL feature mask). | AppArmor denies `/sys/module`; the driver's parameters are missing, so `FRL_DISABLED_BY_DRIVER` becomes an inferred hint. |
-| `hardware-observe` | no | udev hotplug events and other device attributes. | A watch relies on compositor output events (not exercised by the gate). |
+| `hardware-observe` (optional, commented out) | no | udev hotplug events and other device attributes; nothing DisplayCaps reads needs it. | A watch relies on compositor output events (not exercised by the gate). |
 | `gpu-2404` | content | The decode opt-in's userspace drivers. | The decode layer is `library_missing`. |
 
 No snap interface grants `/dev/cec*` or a connector's I2C bus without a gadget-specific slot, so
@@ -78,5 +79,9 @@ covered by any snap interface.
   AppArmor denials were `/sys/module` (fixed by `kernel-module-observe`), `/run/systemd/seats`
   and `drm/parameters/edid_firmware`. The decode opt-in reported `library_missing` (no
   `gpu-2404`).
+- `scripts/gate-sandbox.sh check` applies the pass/fail criteria (every probe succeeds; with
+  nothing granted KMS is hidden and the permissions are named; with the minimum the sink chain,
+  KMS and link match the host and nothing but GNOME's Mutter talk-name is missing; the Python
+  example runs): PASS on these runs, and FAIL on the run made before the Mutter fix.
 - Two library fixes came out of the gate: the Wayland socket one level above a snap's private
   runtime directory, and Mutter's talk-name no longer reported missing off GNOME.

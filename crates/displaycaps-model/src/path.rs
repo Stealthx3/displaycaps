@@ -190,6 +190,7 @@ pub enum LossKind {
 
 /// What an application intends to show, for content queries, path reports and recommendations.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ContentRequest {
     /// Codec, for decode checks.
     #[serde(default, skip_serializing_if = "Option::is_none")]

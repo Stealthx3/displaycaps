@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from AudioCaps v1.0.0 (commit 24ef6cd) scripts/lab-sync-back.sh; renamed for DisplayCaps,
+# and the cbindgen header added.
 # lab-sync-back.sh — copy files generated in the build guest (lockfile, schema, golden snapshots,
-# Copied from AudioCaps v1.0.0 (commit 24ef6cd) scripts/lab-sync-back.sh; renamed for DisplayCaps.
 # fixtures, the cbindgen header, and `crates` after `cargo fmt` in the guest) back into the working
 # tree. Only these
 # paths are allowed. Push first (lab.sh run does), and don't edit on the host in between.

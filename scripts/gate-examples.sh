@@ -19,7 +19,7 @@ ln -sf libdisplaycaps.so "target/release/libdisplaycaps.so.1"
 if bash scripts/gen-header.sh --check >/dev/null; then say "header current" ok; else say "header current" FAIL; fail=1; fi
 
 # Only dc_* symbols are exported.
-extra="$(nm -D --defined-only "$lib" | awk '$2 ~ /^[TD]$/ {print $3}' | grep -v '^dc_' || true)"
+extra="$(nm -D --defined-only "$lib" | awk '$2 ~ /^[A-Z]$/ && $2 != "U" {print $3}' | grep -v '^dc_' || true)"
 [ -z "$extra" ] && say "exports dc_* only" ok || { say "exports dc_* only" "FAIL: $(echo $extra | head -c 200)"; fail=1; }
 
 cc -std=c11 -Wall -Wextra -Werror -Iinclude examples/c/probe.c -Ltarget/release -ldisplaycaps -o "$out/probe-c"
@@ -56,7 +56,8 @@ for fx in workstation lab-gnome lab-plasma lab-plasma-x11 lab-sway; do
   done
   say "$fx ($lines lines)" "identical: $langs"
 done
-[ "$have_cs" = 1 ] || say ".NET example" "SKIPPED (no mcs/mono)"
+# The .NET example is part of the gate: missing Mono is a failure (scripts/provision.sh installs it).
+[ "$have_cs" = 1 ] || { say ".NET example" "FAIL (no mcs/mono)"; fail=1; }
 
 # Errors come back through dc_last_error, not crashes.
 cat > "$out/errors.c" <<'C'

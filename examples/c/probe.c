@@ -34,6 +34,7 @@ int main(int argc, char **argv) {
     dc_snapshot *snap = dc_probe(ctx, NULL, "{\"deadline_ms\":0}");
     if (!snap) {
         fprintf(stderr, "probe: %s\n", dc_last_error());
+        dc_context_free(ctx);
         return 1;
     }
     size_t n = dc_snapshot_endpoint_count(snap);
@@ -51,7 +52,7 @@ int main(int argc, char **argv) {
         dc_string_free(mode);
     }
     char *findings = dc_snapshot_findings_json(snap);
-    printf("findings_bytes %zu\n", strlen(findings));
+    printf("findings_bytes %zu\n", findings ? strlen(findings) : 0);
     dc_string_free(findings);
     dc_snapshot_free(snap);
 
@@ -59,6 +60,7 @@ int main(int argc, char **argv) {
     dc_watch *w = dc_watch_new(ctx, NULL, "{\"deadline_ms\":0}", DC_WATCH_DISPATCH, on_update, NULL);
     if (!w) {
         fprintf(stderr, "watch: %s\n", dc_last_error());
+        dc_context_free(ctx);
         return 1;
     }
     struct pollfd pfd = {.fd = dc_watch_fd(w), .events = POLLIN};

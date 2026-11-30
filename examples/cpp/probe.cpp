@@ -52,7 +52,7 @@ int main(int argc, char **argv) try {
             std::printf("%s best_mode %s\n", id, mode ? mode.get() : dc_last_error());
         }
         dc::String findings(dc_snapshot_findings_json(snap.get()));
-        std::printf("findings_bytes %zu\n", std::strlen(findings.get()));
+        std::printf("findings_bytes %zu\n", findings ? std::strlen(findings.get()) : 0);
     }
     auto on_update = [](void *, const dc_snapshot *s, const char *diff) {
         std::printf("watch generation %llu endpoints %zu diff_bytes %zu\n",

@@ -127,7 +127,7 @@ pub struct ProbeOptions {
     /// masked).
     pub redaction: Option<displaycaps_model::RedactionPolicy>,
     /// The environment variables the probe reads (`XDG_SESSION_TYPE`, `WAYLAND_DISPLAY`,
-    /// `DISPLAY`, `XDG_RUNTIME_DIR`, `SNAP_NAME`), as `(name, value)` pairs. `None` reads the
+    /// `DISPLAY`, `XDG_RUNTIME_DIR`, `XDG_CURRENT_DESKTOP`, `SNAP_NAME`), as `(name, value)` pairs. `None` reads the
     /// process environment for the live system and nothing for a fixture.
     pub environment: Option<Vec<(String, String)>>,
     /// How often a watch re-probes on its own; `None` re-probes only when asked

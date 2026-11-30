@@ -384,17 +384,23 @@ impl Task<Results> for EnvTask<'_> {
     }
 }
 
-/// Drops sandbox permission gaps that only matter to another desktop: Mutter's DisplayConfig once
-/// the compositor is known and isn't Mutter. (Without the compositor it may be GNOME, so the gap
-/// stays.)
-fn drop_foreign_gaps(e: &mut EnvironmentInfo) {
-    let not_mutter = e
+/// Drops sandbox permission gaps that only matter to another desktop: Mutter's DisplayConfig when
+/// the session is known not to be GNOME, either because the compositor is identified as another
+/// Wayland compositor, or because `XDG_CURRENT_DESKTOP` names a desktop and GNOME isn't in it.
+/// (GNOME on X11 is identified as Xorg, and a compositor that hides its protocols from the
+/// sandbox as `other`, so those alone keep the gap.)
+fn drop_foreign_gaps(e: &mut EnvironmentInfo, desktop: Option<&str>) {
+    use displaycaps_model::CompositorKind as K;
+    let other_wayland = e
         .session
         .known()
         .and_then(|s| s.compositor.as_ref())
-        .is_some_and(|c| c.kind != displaycaps_model::CompositorKind::Mutter);
+        .is_some_and(|c| !matches!(c.kind, K::Mutter | K::Xorg | K::Other));
+    let other_desktop = desktop.is_some_and(|d| {
+        !d.trim().is_empty() && !d.split(':').any(|x| x.eq_ignore_ascii_case("gnome"))
+    });
     if let (true, Some(displaycaps_model::Sandbox::Flatpak { missing, .. })) =
-        (not_mutter, e.sandbox.known_mut())
+        (other_wayland || other_desktop, e.sandbox.known_mut())
     {
         missing.retain(|g| !g.permission.contains("org.gnome.Mutter"));
     }
@@ -522,7 +528,7 @@ pub(crate) fn probe_after(
         s.protocols = protocols;
     }
     if let Some(e) = &mut res.environment {
-        drop_foreign_gaps(e);
+        drop_foreign_gaps(e, env.get("XDG_CURRENT_DESKTOP").as_deref());
     }
 
     let mut edids: BTreeMap<String, Vec<u8>> = BTreeMap::new();
@@ -746,14 +752,20 @@ mod tests {
             Some(Sandbox::Flatpak { missing, .. }) => missing.len(),
             _ => 0,
         };
-        for (kind, want) in [
-            (Some(CompositorKind::Wlroots), 1),
-            (Some(CompositorKind::Mutter), 2),
-            (None, 2),
+        for (kind, desktop, want) in [
+            (Some(CompositorKind::Wlroots), None, 1),
+            (Some(CompositorKind::Kwin), Some("KDE"), 1),
+            (Some(CompositorKind::Mutter), Some("GNOME"), 2),
+            // GNOME on X11 and a compositor hidden from the sandbox: the desktop decides.
+            (Some(CompositorKind::Xorg), Some("ubuntu:GNOME"), 2),
+            (Some(CompositorKind::Xorg), None, 2),
+            (Some(CompositorKind::Other), Some("sway"), 1),
+            (Some(CompositorKind::Other), None, 2),
+            (None, None, 2),
         ] {
             let mut e = env(kind);
-            drop_foreign_gaps(&mut e);
-            assert_eq!(missing(&e), want, "{kind:?}");
+            drop_foreign_gaps(&mut e, desktop);
+            assert_eq!(missing(&e), want, "{kind:?} {desktop:?}");
         }
     }
 
