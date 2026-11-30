@@ -72,3 +72,15 @@ All notable changes to this project are documented here. The format follows
   `vainfo -a`.
 - `displaycaps compositor-facts` (lab tooling); captures save the
   compositor facts too.
+- Effective sets per presentation path (colour-managed Wayland, Wayland, X11,
+  direct KMS), each with the layer that limited every field and the reason a
+  path can't be used.
+- Path reports: the hops from the application to the sink, with formats,
+  link rates, losses and the bottleneck.
+- Content queries (`query::can_show`) and best-mode recommendations
+  (`recommend::best_mode_for`, and one per endpoint when the app gives its
+  content): returned to the app, never applied. `probe --content`, `--hdr`,
+  `--depth`, `--codec`, `--profile` and `--chroma` describe the content.
+- The starter rule pack: 28 diagnostic codes with compositor- and
+  distro-aware hints; packs can be overridden from `/etc/displaycaps/rules/`
+  or the app's bundle. Catalogue in `docs/rules.md`.

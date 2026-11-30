@@ -10,7 +10,7 @@
 set -uo pipefail
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 cd "$(dirname "$0")/.."
-TARGETS=(edid cta_video displayid timing os_release rule_pack drm_info uevent hdr_metadata link compositor decode)
+TARGETS=(edid cta_video displayid timing os_release rule_pack drm_info uevent hdr_metadata link compositor decode analyze)
 F=fuzz
 
 seed_files() { # target dir pattern...
@@ -54,6 +54,12 @@ case "${1:-}" in
     seed_files compositor -name displaycaps-compositor.json
     seed_files decode -name displaycaps-decode.json
     for p in tests/fixtures/decode/*.json; do mkdir -p "$F/corpus/decode"; cp "$p" "$F/corpus/decode/seed-$(basename "$p")"; done
+    # Analysis: the golden snapshots, alone and with an HDR10 film as the content.
+    mkdir -p "$F/corpus/analyze"
+    for p in tests/fixtures/*.snapshot.json; do
+      cp "$p" "$F/corpus/analyze/seed-$(basename "$p")"
+      { cat "$p"; printf '\0{"codec":"hevc","bit_depth":10,"width":3840,"height":2160,"frame_rate_millihz":23976,"hdr":"hdr10"}'; } > "$F/corpus/analyze/seed-film-$(basename "$p")"
+    done
     mkdir -p "$F/corpus/uevent" "$F/corpus/hdr_metadata" "$F/corpus/link"
     # A 4K120 CTA timing on HDMI with FRL 4×12 at both ends, RGB/4:2:0 at 8-12 bits.
     printf '\x00\x0f\x70\x08\x60\x20\x12\x00\x30\x11\xca\x08\x05\x00\x00\x43\xc0\x27\x09\x00\x1c\x09\x03\x0a' >"$F/corpus/link/seed-4k120"
