@@ -5,8 +5,8 @@
 //! each with its own deadline, and assembles a [`Snapshot`].
 //!
 //! Backends so far: environment, sysfs DRM (sink chain, host hardware, kernel driver), read-only
-//! KMS (and the link inferred from it) and the compositor. The decode layer reports `unknown`
-//! with reason `not_implemented` until its phase. Nothing outside the scope is read: each backend runs only
+//! KMS (and the link inferred from it), the compositor and, opt-in, decode. Nothing outside the
+//! scope is read: each backend runs only
 //! when one of its layers is in scope, and a layer outside the scope is not mentioned at all.
 
 use displaycaps_model::{
@@ -17,6 +17,7 @@ use displaycaps_model::{
 use std::collections::BTreeMap;
 
 use crate::compositor::{self, CompRead};
+use crate::decode::{self, DecRead};
 use crate::drm::{self, KmsRead, SysRead};
 use crate::environment::{self, Env};
 use crate::root::SystemRoot;
@@ -44,6 +45,8 @@ struct Results {
     kms_timed_out: bool,
     compositor: Option<CompRead>,
     compositor_timed_out: bool,
+    decode: Option<DecRead>,
+    decode_timed_out: bool,
 }
 
 /// The sysfs DRM backend: one step lists the tree and reads what the scope asks for.
@@ -172,6 +175,55 @@ impl Task<Results> for CompositorTask {
     }
 }
 
+/// The decode backend (opt-in): replayed facts or a reason in one step; live, the first step
+/// starts the reader thread and later steps wait for it briefly.
+struct DecodeTask {
+    access: Option<decode::Access>,
+    rx: Option<std::sync::mpsc::Receiver<DecRead>>,
+    out: Option<DecRead>,
+}
+
+impl Task<Results> for DecodeTask {
+    fn backend(&self) -> Backend {
+        Backend::Decode
+    }
+
+    fn step(&mut self) -> bool {
+        if let Some(rx) = &self.rx {
+            return match rx.recv_timeout(std::time::Duration::from_millis(1)) {
+                Ok(r) => {
+                    self.out = Some(r);
+                    true
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => false,
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    self.out = Some(DecRead::Unreadable(
+                        UnknownReason::ReadError,
+                        "the decode reader stopped".into(),
+                    ));
+                    true
+                }
+            };
+        }
+        match self.access.take() {
+            Some(decode::Access::Done(r)) => {
+                self.out = Some(r);
+                true
+            }
+            Some(decode::Access::Live(plan)) => {
+                self.rx = Some(decode::start_live(plan));
+                false
+            }
+            None => true,
+        }
+    }
+
+    fn finish(self: Box<Self>, out: &mut Results, timed_out: bool) {
+        out.decode_timed_out = timed_out;
+        out.decode = if timed_out { None } else { self.out };
+    }
+}
+
 /// The environment backend: one step reads everything.
 struct EnvTask<'a> {
     root: &'a SystemRoot,
@@ -242,7 +294,25 @@ pub(crate) fn probe_inner(root: &SystemRoot, scope: &ProbeScope, opts: &ProbeOpt
             out: None,
         }));
     }
+    if scope.layers.includes(&LayerKind::Decode) {
+        tasks.push(Box::new(DecodeTask {
+            access: Some(decode::access(root, &env, opts.decode_check)),
+            rx: None,
+            out: None,
+        }));
+    }
     runtime::run(tasks, opts, &mut res);
+    let dec = match res.decode.take() {
+        Some(d) => Some(d),
+        None if res.decode_timed_out => Some(DecRead::Unreadable(
+            UnknownReason::Timeout,
+            "decode backend deadline".into(),
+        )),
+        None => None,
+    };
+    if let (Some(e), Some(d)) = (&mut res.environment, &dec) {
+        e.graphics_driver = decode::graphics_driver(d, now);
+    }
     let comp = match res.compositor.take() {
         Some(c) => Some(c),
         None if res.compositor_timed_out => Some(CompRead::Unreadable(
@@ -308,6 +378,11 @@ pub(crate) fn probe_inner(root: &SystemRoot, scope: &ProbeScope, opts: &ProbeOpt
         let a = compositor::attach(&mut endpoints, &edids, &read, scope, now);
         drm_avail.insert(LayerKind::Compositor, a);
         endpoints.sort_by(|a, b| a.id.cmp(&b.id));
+    }
+
+    if let Some(d) = &dec {
+        let a = decode::attach(&mut endpoints, d, scope, now);
+        drm_avail.insert(LayerKind::Decode, a);
     }
 
     let layers = LayerKind::ALL
@@ -470,7 +545,7 @@ mod tests {
                 (
                     LayerKind::Decode,
                     Availability::Unknown {
-                        reason: UnknownReason::NotImplemented,
+                        reason: UnknownReason::NotRequested,
                         ..
                     },
                 ) => {}

@@ -626,7 +626,7 @@ mod tests {
         .unwrap()
     }
 
-    /// The HTPC: an RX 9070 XT on amdgpu, simulated as 600 MHz TMDS, FRL 4×12 and DSC (the GPU's
+    /// The HTPC: its AMD GPU on amdgpu, simulated as 600 MHz TMDS, FRL 4×12 and DSC (the GPU's
     /// limits can't be read; these are an assumption for the simulation).
     fn htpc() -> Scenario {
         Scenario {

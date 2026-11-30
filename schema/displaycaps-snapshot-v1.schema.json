@@ -4311,6 +4311,20 @@
           "required": [
             "layer"
           ]
+        },
+        {
+          "description": "The hardware decoders this process can reach (opt-in decode check).",
+          "type": "object",
+          "properties": {
+            "layer": {
+              "type": "string",
+              "const": "decode"
+            }
+          },
+          "$ref": "#/$defs/DecodeDetail",
+          "required": [
+            "layer"
+          ]
         }
       ]
     },
@@ -5852,6 +5866,121 @@
         "compositor",
         "output_name",
         "enabled"
+      ]
+    },
+    "DecodeDevice": {
+      "description": "One decode API on one device.",
+      "type": "object",
+      "properties": {
+        "api": {
+          "description": "The API.",
+          "$ref": "#/$defs/DecodeApi"
+        },
+        "render_node": {
+          "description": "The DRM render node, e.g. `renderD128`, when known.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "card": {
+          "description": "The DRM card of the same GPU, e.g. `card1`, when known.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kernel_driver": {
+          "description": "The GPU's kernel driver, e.g. `amdgpu`, when known.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "The device or driver as the API names it (Vulkan device name, VA-API vendor string).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "driver": {
+          "description": "The user-space driver: the VA-API driver (`radeonsi`, `iHD`) or the Vulkan driver name\n(`radv`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "drives_endpoint": {
+          "description": "Whether this GPU drives the endpoint (decoded frames reach it without a copy between\nGPUs). `None` when the endpoint's GPU is unknown.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "profiles": {
+          "description": "The decode profiles, or why they couldn't be read.",
+          "$ref": "#/$defs/Value17"
+        },
+        "driver_gap": {
+          "description": "Set when the app runs in a sandbox whose runtime lacks the user-space driver for this GPU,\nso the host's hardware decoder is out of reach.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DriverGap"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "api",
+        "profiles"
+      ]
+    },
+    "DriverGap": {
+      "description": "A GPU whose decode driver is missing from the sandbox runtime.",
+      "type": "object",
+      "properties": {
+        "expected_driver": {
+          "description": "The user-space driver this GPU needs (`radeonsi`, `iHD`, `radv`).",
+          "type": "string"
+        },
+        "kernel_driver": {
+          "description": "The GPU's kernel driver on the host (`amdgpu`).",
+          "type": "string"
+        },
+        "origin": {
+          "description": "Where the process's drivers come from.",
+          "$ref": "#/$defs/DriverOrigin"
+        },
+        "detail": {
+          "description": "What was looked for and where.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "expected_driver",
+        "kernel_driver",
+        "origin",
+        "detail"
+      ]
+    },
+    "DecodeDetail": {
+      "description": "The hardware decoders the process can reach, one entry per API and device. The layer's\n`decode` capability set is the union of their profiles: any GPU's decoder can feed any output.",
+      "type": "object",
+      "properties": {
+        "devices": {
+          "description": "Each decoder, by API and device.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DecodeDevice"
+          }
+        }
+      },
+      "required": [
+        "devices"
       ]
     },
     "EffectiveSet": {

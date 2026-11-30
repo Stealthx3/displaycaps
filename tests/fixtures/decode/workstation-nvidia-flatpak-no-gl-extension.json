@@ -1,0 +1,41 @@
+{
+  "gpus": [
+    {
+      "node": "renderD128",
+      "card": "card1",
+      "kernel_driver": "nvidia",
+      "pci_vendor": 4318,
+      "pci_device": 0,
+      "dev": [
+        226,
+        128
+      ]
+    }
+  ],
+  "vaapi": {
+    "ok": [
+      {
+        "node": "renderD128",
+        "driver": "nvidia",
+        "result": {
+          "err": {
+            "reason": "library_missing",
+            "detail": "no VA-API driver nvidia in /tmp/emptydri"
+          }
+        }
+      }
+    ]
+  },
+  "vulkan": {
+    "err": {
+      "reason": "library_missing",
+      "detail": "vkCreateInstance: Unable to find a Vulkan driver"
+    }
+  },
+  "drivers": {
+    "sandbox": "flatpak",
+    "va_dirs": [
+      "/tmp/emptydri"
+    ]
+  }
+}

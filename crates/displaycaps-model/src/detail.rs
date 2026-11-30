@@ -9,9 +9,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::caps::{
-    ColorFormat, Colorimetry, DpLink, Eotf, FrlRate, HdrCapabilities, MilliHertz, Mode, QuantRange,
+    ColorFormat, Colorimetry, DecodeApi, DecodeProfile, DpLink, Eotf, FrlRate, HdrCapabilities,
+    MilliHertz, Mode, QuantRange,
 };
-use crate::snapshot::CompositorKind;
+use crate::snapshot::{CompositorKind, DriverOrigin};
 use crate::value::Value;
 
 /// State and detail per layer.
@@ -30,6 +31,8 @@ pub enum LayerDetail {
     Link(LinkState),
     /// The compositor's view of the output.
     Compositor(CompositorOutput),
+    /// The hardware decoders this process can reach (opt-in decode check).
+    Decode(DecodeDetail),
 }
 
 /// GPU and connector hardware.
@@ -291,6 +294,60 @@ pub enum VrrPolicy {
     Always,
     /// Only for fullscreen surfaces that ask for it (games, video).
     Automatic,
+}
+
+/// The hardware decoders the process can reach, one entry per API and device. The layer's
+/// `decode` capability set is the union of their profiles: any GPU's decoder can feed any output.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DecodeDetail {
+    /// Each decoder, by API and device.
+    pub devices: Vec<DecodeDevice>,
+}
+
+/// One decode API on one device.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DecodeDevice {
+    /// The API.
+    pub api: DecodeApi,
+    /// The DRM render node, e.g. `renderD128`, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub render_node: Option<String>,
+    /// The DRM card of the same GPU, e.g. `card1`, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card: Option<String>,
+    /// The GPU's kernel driver, e.g. `amdgpu`, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kernel_driver: Option<String>,
+    /// The device or driver as the API names it (Vulkan device name, VA-API vendor string).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The user-space driver: the VA-API driver (`radeonsi`, `iHD`) or the Vulkan driver name
+    /// (`radv`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub driver: Option<String>,
+    /// Whether this GPU drives the endpoint (decoded frames reach it without a copy between
+    /// GPUs). `None` when the endpoint's GPU is unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drives_endpoint: Option<bool>,
+    /// The decode profiles, or why they couldn't be read.
+    pub profiles: Value<Vec<DecodeProfile>>,
+    /// Set when the app runs in a sandbox whose runtime lacks the user-space driver for this GPU,
+    /// so the host's hardware decoder is out of reach.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub driver_gap: Option<DriverGap>,
+}
+
+/// A GPU whose decode driver is missing from the sandbox runtime.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DriverGap {
+    /// The user-space driver this GPU needs (`radeonsi`, `iHD`, `radv`).
+    pub expected_driver: String,
+    /// The GPU's kernel driver on the host (`amdgpu`).
+    pub kernel_driver: String,
+    /// Where the process's drivers come from.
+    pub origin: DriverOrigin,
+    /// What was looked for and where.
+    pub detail: String,
 }
 
 /// What a quirk entry corrects or adds.

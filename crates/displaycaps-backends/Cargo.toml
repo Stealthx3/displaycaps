@@ -28,6 +28,8 @@ wayland-protocols-plasma.workspace = true
 zbus.workspace = true
 zruntime.workspace = true
 xcb.workspace = true
+ash.workspace = true
+libloading.workspace = true
 
 [lints]
 workspace = true

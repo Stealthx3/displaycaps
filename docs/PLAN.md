@@ -57,9 +57,9 @@ Open items (not phase tasks):
 
 ## Phase 6 — Decode layer, opt-in (about 2 weeks)
 
-- [ ] **6.1** VA-API profiles, loaded lazily
-- [ ] **6.2** Vulkan Video profiles, loaded lazily
-- [ ] **6.3** Gate: matches vainfo and vulkaninfo; sandbox driver gap flagged
+- [x] **6.1** VA-API profiles, loaded lazily
+- [x] **6.2** Vulkan Video profiles, loaded lazily
+- [x] **6.3** Gate: matches vainfo and vulkaninfo; sandbox driver gap flagged
 
 ## Phase 7 — Path reports and rules (about 3 weeks)
 

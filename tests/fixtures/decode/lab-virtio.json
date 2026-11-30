@@ -1,0 +1,58 @@
+{
+  "gpus": [
+    {
+      "node": "renderD128",
+      "card": "card0",
+      "kernel_driver": "virtio-pci",
+      "pci_vendor": 6900,
+      "pci_device": 4176,
+      "dev": [
+        226,
+        128
+      ]
+    }
+  ],
+  "vaapi": {
+    "ok": [
+      {
+        "node": "renderD128",
+        "driver": "virtio_gpu",
+        "result": {
+          "err": {
+            "reason": "read_error",
+            "detail": "vaInitialize failed with status 0x2"
+          }
+        }
+      }
+    ]
+  },
+  "vulkan": {
+    "ok": {
+      "api_version": "1.4.309",
+      "devices": [
+        {
+          "name": "llvmpipe (LLVM 19.1.7, 256 bits)",
+          "kind": "cpu",
+          "vendor_id": 65541,
+          "device_id": 0,
+          "api_version": "1.4.305",
+          "driver_name": "llvmpipe",
+          "driver_info": "Mesa 25.0.7-2+deb13u1 (LLVM 19.1.7)",
+          "decode_queue": false
+        }
+      ]
+    }
+  },
+  "drivers": {
+    "va_dirs": [
+      "/usr/lib/x86_64-linux-gnu/dri"
+    ],
+    "va_drivers": [
+      "d3d12",
+      "nouveau",
+      "r600",
+      "radeonsi",
+      "virtio_gpu"
+    ]
+  }
+}

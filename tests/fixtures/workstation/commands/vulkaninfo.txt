@@ -57,9 +57,9 @@ GPU0:
 	apiVersion         = 1.4.329
 	driverVersion      = 595.99.2.0
 	vendorID           = 0x10de
-	deviceID           = 0x2684
+	deviceID           = 0x0000
 	deviceType         = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU
-	deviceName         = NVIDIA GeForce RTX 4090
+	deviceName         = NVIDIA [redacted-machine-info]
 	driverID           = DRIVER_ID_NVIDIA_PROPRIETARY
 	driverName         = NVIDIA
 	driverInfo         = 595.99.02
