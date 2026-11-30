@@ -141,6 +141,28 @@ pub(crate) fn wayland_socket(env: &Env) -> Option<String> {
     Some(format!("{}/{display}", runtime.trim_end_matches('/')))
 }
 
+/// [`wayland_socket`], where the socket is. In a strict snap, `XDG_RUNTIME_DIR` is the snap's
+/// private `…/snap.<name>` directory, and the `wayland` plug grants the session's socket one level
+/// up (desktop launchers usually link it in; a plain `snap run` doesn't).
+pub(crate) fn wayland_socket_at(root: &SystemRoot, env: &Env) -> Option<String> {
+    let p = wayland_socket(env)?;
+    if root.is_socket(&p) {
+        return Some(p);
+    }
+    if env.get("SNAP_NAME").is_some()
+        && let Some(display) = env.get("WAYLAND_DISPLAY").filter(|d| !d.starts_with('/'))
+        && let Some(rt) = env.get("XDG_RUNTIME_DIR")
+        && let Some((parent, own)) = rt.trim_end_matches('/').rsplit_once('/')
+        && own.starts_with("snap.")
+    {
+        let up = format!("{parent}/{display}");
+        if root.is_socket(&up) {
+            return Some(up);
+        }
+    }
+    Some(p)
+}
+
 /// The unix socket path of a local X11 display (`:N` or `:N.S`).
 fn x11_socket(env: &Env) -> Option<String> {
     let display = env.get("DISPLAY")?;
@@ -172,7 +194,7 @@ pub(crate) fn snap(root: &SystemRoot, env: &Env) -> (Vec<String>, Vec<Permission
     let live = matches!(root, SystemRoot::Live);
     // The display sockets: judged only when the session names one.
     check(
-        live.then(|| wayland_socket(env))
+        live.then(|| wayland_socket_at(root, env))
             .flatten()
             .map(|p| root.is_socket(&p)),
         "wayland",
@@ -298,6 +320,39 @@ mod tests {
             Some("/tmp/.X11-unix/X1".into())
         );
         assert_eq!(x11_socket(&env(&[("DISPLAY", "host:0")])), None);
+    }
+
+    #[test]
+    fn a_snap_finds_the_wayland_socket_one_level_up() {
+        let f = crate::testutil::TempFixture::new("ID=ubuntu\n");
+        std::fs::create_dir_all(f.path().join("root/run/user/1000/snap.player")).unwrap();
+        std::fs::write(f.path().join("root/run/user/1000/wayland-1"), "").unwrap();
+        let root = SystemRoot::fixture(f.path()).unwrap();
+        let env = |v: &[(&str, &str)]| {
+            Env::Given(
+                v.iter()
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect(),
+            )
+        };
+        let snap = env(&[
+            ("SNAP_NAME", "player"),
+            ("WAYLAND_DISPLAY", "wayland-1"),
+            ("XDG_RUNTIME_DIR", "/run/user/1000/snap.player"),
+        ]);
+        assert_eq!(
+            wayland_socket_at(&root, &snap),
+            Some("/run/user/1000/wayland-1".into())
+        );
+        // Not a snap: no guessing.
+        let plain = env(&[
+            ("WAYLAND_DISPLAY", "wayland-1"),
+            ("XDG_RUNTIME_DIR", "/run/user/1000/snap.player"),
+        ]);
+        assert_eq!(
+            wayland_socket_at(&root, &plain),
+            Some("/run/user/1000/snap.player/wayland-1".into())
+        );
     }
 
     #[test]

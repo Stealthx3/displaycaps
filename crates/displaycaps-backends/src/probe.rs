@@ -384,6 +384,22 @@ impl Task<Results> for EnvTask<'_> {
     }
 }
 
+/// Drops sandbox permission gaps that only matter to another desktop: Mutter's DisplayConfig once
+/// the compositor is known and isn't Mutter. (Without the compositor it may be GNOME, so the gap
+/// stays.)
+fn drop_foreign_gaps(e: &mut EnvironmentInfo) {
+    let not_mutter = e
+        .session
+        .known()
+        .and_then(|s| s.compositor.as_ref())
+        .is_some_and(|c| c.kind != displaycaps_model::CompositorKind::Mutter);
+    if let (true, Some(displaycaps_model::Sandbox::Flatpak { missing, .. })) =
+        (not_mutter, e.sandbox.known_mut())
+    {
+        missing.retain(|g| !g.permission.contains("org.gnome.Mutter"));
+    }
+}
+
 /// Whether the DDC/CI and CEC opt-ins run for this probe: only when the application asked and
 /// the scope holds the sink chain layer and the sink record.
 pub(crate) fn chain_opt_ins(scope: &ProbeScope, opts: &ProbeOptions) -> (bool, bool) {
@@ -504,6 +520,9 @@ pub(crate) fn probe_after(
     {
         s.compositor = Some(info);
         s.protocols = protocols;
+    }
+    if let Some(e) = &mut res.environment {
+        drop_foreign_gaps(e);
     }
 
     let mut edids: BTreeMap<String, Vec<u8>> = BTreeMap::new();
@@ -678,6 +697,64 @@ mod tests {
 
     fn avail(s: &Snapshot, l: LayerKind) -> &Availability {
         &s.layers.iter().find(|x| x.layer == l).unwrap().availability
+    }
+
+    #[test]
+    fn mutter_permission_only_matters_under_mutter() {
+        use displaycaps_model::{
+            CompositorInfo, CompositorKind, PermissionGap, Sandbox, SessionInfo, SessionKind,
+        };
+        let p = || displaycaps_model::Provenance {
+            layer: LayerKind::Environment,
+            source: displaycaps_model::Source::derived("test"),
+            read_at_ms: 0,
+        };
+        let gap = |perm: &str| PermissionGap {
+            permission: perm.into(),
+            layers: vec![LayerKind::Compositor],
+            fix: String::new(),
+            required: false,
+        };
+        let env = |kind: Option<CompositorKind>| EnvironmentInfo {
+            os: displaycaps_model::Value::unknown(UnknownReason::NotExposed, None),
+            kernel: displaycaps_model::Value::unknown(UnknownReason::NotExposed, None),
+            sandbox: displaycaps_model::Value::measured(
+                Sandbox::Flatpak {
+                    granted: vec![],
+                    missing: vec![
+                        gap("--talk-name=org.gnome.Mutter.DisplayConfig"),
+                        gap("--socket=fallback-x11"),
+                    ],
+                },
+                p(),
+            ),
+            session: displaycaps_model::Value::measured(
+                SessionInfo {
+                    kind: SessionKind::Wayland,
+                    compositor: kind.map(|kind| CompositorInfo {
+                        kind,
+                        name: "x".into(),
+                        version: None,
+                    }),
+                    protocols: vec![],
+                },
+                p(),
+            ),
+            graphics_driver: None,
+        };
+        let missing = |e: &EnvironmentInfo| match e.sandbox.known() {
+            Some(Sandbox::Flatpak { missing, .. }) => missing.len(),
+            _ => 0,
+        };
+        for (kind, want) in [
+            (Some(CompositorKind::Wlroots), 1),
+            (Some(CompositorKind::Mutter), 2),
+            (None, 2),
+        ] {
+            let mut e = env(kind);
+            drop_foreign_gaps(&mut e);
+            assert_eq!(missing(&e), want, "{kind:?}");
+        }
     }
 
     #[test]

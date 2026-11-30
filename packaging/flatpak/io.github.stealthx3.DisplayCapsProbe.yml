@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from AudioCaps v1.0.0 (commit 24ef6cd) packaging/flatpak/io.github.stealthx3.AudioCapsProbe.yml.
+# Test app for the sandbox release gate: the `displaycaps` CLI and libdisplaycaps.so.1 in the
+# freedesktop runtime, with the minimum finish-args. The gate adds the others per run with
+# `flatpak run --socket=... --talk-name=...` and checks what each one unlocks. Not published.
+#
+# The gate builds without flatpak-builder (prebuilt binary, `flatpak build-init/finish/export`);
+# this manifest is the equivalent for flatpak-builder users.
+app-id: io.github.stealthx3.DisplayCapsProbe
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: displaycaps
+finish-args:
+  - --socket=wayland
+  - --device=dri
+modules:
+  - name: displaycaps
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 displaycaps /app/bin/displaycaps
+      - install -Dm755 libdisplaycaps.so.1 /app/lib/libdisplaycaps.so.1
+      - install -Dm644 displaycaps.h /app/include/displaycaps.h
+    sources:
+      - type: file
+        path: ../../target/portable/displaycaps
+      - type: file
+        path: ../../target/portable/libdisplaycaps.so.1
+      - type: file
+        path: ../../include/displaycaps.h
