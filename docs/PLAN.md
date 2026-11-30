@@ -63,10 +63,10 @@ Open items (not phase tasks):
 
 ## Phase 7 — Path reports and rules (about 3 weeks)
 
-- [ ] **7.1** Effective sets per presentation path
-- [ ] **7.2** Path reports, content queries and best-mode recommendations
-- [ ] **7.3** Declarative starter rule pack
-- [ ] **7.4** Gate: each starter rule fires only when it should
+- [x] **7.1** Effective sets per presentation path
+- [x] **7.2** Path reports, content queries and best-mode recommendations
+- [x] **7.3** Declarative starter rule pack
+- [x] **7.4** Gate: each starter rule fires only when it should
 
 ## Phase 8 — DDC/CI and CEC reads (about 1 week)
 
