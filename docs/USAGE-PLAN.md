@@ -1,29 +1,31 @@
 # Usage Plan — DisplayCaps
-_Standard: TOKEN-USAGE-OPTIMIZATION-STANDARD v1 · Created 2026-11-21 · Modelled on AudioCaps' plan_
+_Standard: TOKEN-USAGE-OPTIMIZATION-STANDARD v1.3 · Created 2026-11-21 · Modelled on AudioCaps' plan_
+_Plan: Claude Max · weekly reset Wednesday ~21:00 Pacific · project share per IceSuite/SUITE-USAGE-PLAN.md_
 
 ## Routing (A)
-| Task type | Tier | Why |
-|---|---|---|
-| Data model, schema v1, API shape, crate boundaries (task 1.4) | opus (highest tier in this plan) | every later phase builds on it; expensive to reverse |
-| Link-budget maths design (TMDS/FRL/DP/DSC), path-report algebra, rule engine changes | opus | cross-layer reasoning, silent-loss bugs are subtle |
-| Copying AudioCaps v1.0.0 code, renames, provenance headers | sonnet | mechanical but must stay faithful; tests catch drift |
-| EDID/CTA/DisplayID block parsers | sonnet | spec-driven, oracle- and fuzz-checked; escalate oracle disagreements to opus |
-| Backends (sysfs, KMS, Wayland, Mutter, RandR, VA-API, Vulkan) | sonnet | known APIs; escalate passivity or concurrency bugs to opus |
-| Rule pack entries, quirk data, fixtures | sonnet | mechanical once the engine exists |
-| Docs, changelog, decision-log entries | sonnet | routine writing |
-| Lab build/test runs, oracle runs, fuzz triage | haiku | report failures only |
-| Codebase inventory, dependency/license audit | haiku | conclusion only |
-| Gate review before each phase hand-off | opus | high-stakes, unanchored review |
+Project default effort (`.claude/settings.json` → `effortLevel`): medium. Planning, reviews and audits `high`; executing planned work `medium`; mechanical steps `low` (§3.1).
+| Task type | Tier | Effort | Why |
+|---|---|---|---|
+| Data model, schema v1, API shape, crate boundaries (task 1.4) | opus (highest tier in this plan) | high | every later phase builds on it; expensive to reverse |
+| Link-budget maths design (TMDS/FRL/DP/DSC), path-report algebra, rule engine changes | opus | high | cross-layer reasoning, silent-loss bugs are subtle |
+| Copying AudioCaps v1.0.0 code, renames, provenance headers | sonnet | medium | mechanical but must stay faithful; tests catch drift |
+| EDID/CTA/DisplayID block parsers | sonnet | medium | spec-driven, oracle- and fuzz-checked; escalate oracle disagreements to opus |
+| Backends (sysfs, KMS, Wayland, Mutter, RandR, VA-API, Vulkan) | sonnet | medium | known APIs; escalate passivity or concurrency bugs to opus |
+| Rule pack entries, quirk data, fixtures | sonnet | medium | mechanical once the engine exists |
+| Docs, changelog, decision-log entries | sonnet | medium | routine writing |
+| Lab build/test runs, oracle runs, fuzz triage | haiku | low | report failures only |
+| Codebase inventory, dependency/license audit | haiku | low | conclusion only |
+| Gate review before each phase hand-off | opus | high | high-stakes, unanchored review |
 
 The main thread runs on whatever model the maintainer picks; work tiered below it is delegated to the agents
 below when it is large enough to be worth a brief.
 
 ## Agents (B)
-| Agent | Model | Tools | Used for |
-|---|---|---|---|
-| scout | haiku | Read, Grep, Glob | locate code, inventory fixtures, audit deps |
-| runner | haiku | Bash | `scripts/lab.sh run` builds/tests; returns failures only |
-| reviewer | opus | Read, Grep, Glob, Bash | gate review of a phase diff against its gate |
+| Agent | Model | Effort | Tools | Used for |
+|---|---|---|---|---|
+| scout | haiku | low | Read, Grep, Glob | locate code, inventory fixtures, audit deps |
+| runner | haiku | low | Bash | `scripts/lab.sh run` builds/tests; returns failures only |
+| reviewer | opus | high | Read, Grep, Glob, Bash | gate review of a phase diff against its gate |
 
 Defined in `.claude/agents/`. Small lookups stay in the main thread.
 
@@ -49,6 +51,8 @@ Candidates to watch: capture diffing, fixture redaction check, oracle-diff summa
 | P2 | EDID video parser (split by block family if long) | L ×2 | 2.3 and 2.7 |
 | P3–P9 | One or two sessions per phase | M | each gate |
 Never two L sessions back to back where limits are tight; Phase 2 is the largest step.
+- §6.1: one L or two S/M sessions per 5-hour window; checkpoint (commit, tick the plan, handoff) at about 80% of a window.
+- The weekly rules (plan to ~80% of the weekly limit; cut back when over ~70% with more than two days to reset) apply after the owner's 2–9 Dec usage check; budgets are suspended until then.
 
 ## Context (E)
 - Never read by default: `target/`, `Cargo.lock`, `schema/*.json` (generated), `tests/fixtures/**`, `docs/progress/`, `docs/plan/*.pdf` (diagrams only), the AudioCaps repo outside its `v1.0.0` export in the scratchpad
@@ -70,6 +74,7 @@ Never two L sessions back to back where limits are tight; Phase 2 is the largest
 - 2026-11-30 — Phases 6 and 7 approved and merged (PRs 1 and 2, via the coordinating session). Phase 8 in the main thread: DDC/CI and CEC readers, one unanchored gate review (1 high, 3 medium, 8 low; all fixed), and two finds outside the review: SystemRoot's /dev guard made the decode layer's live device checks always fail (fixed forward) and the provenance headers cited a commit AudioCaps no longer has (now 24ef6cd). The lab guest's disk filled (old subagent target dirs) and its cloud kernel lacks vivid (standard kernel installed in the guest).
 
 - 2026-11-30 — Phase 8 approved and merged (PR 3). Phase 9 in the main thread: content queries in the C ABI, examples in four languages with an identical-output gate, the consumer guide (mpv and SDL3 names checked against their docs by a fetch subagent), packaging templates, the portable build and the sandbox gate across three guests (desktop for Flatpak; a new Ubuntu guest for the snap). Two library fixes came from the gate. One unanchored gate review.
+- 2026-12-03 — adopted v1.3 (effort column, Max-plan pacing, child-task usage block; `effortLevel: medium`; agent frontmatter effort).
 
 ## Handoff
 Phase 9 at its gate on `feat/phase-9-abi-docs-packaging`: the Linux 1.0 roadmap is complete (41/41). `dc_snapshot_can_show` and `dc_snapshot_best_mode`; `docs/consumers.md` with C, C++, Python and .NET examples (`scripts/gate-examples.sh`) and mpv and SDL3 mappings; `packaging/` templates; `scripts/build-portable.sh` and `scripts/gate-sandbox.sh` (Flatpak on GNOME, Plasma and Sway; strict snap on Ubuntu); a Rust CI workflow. Waits for the maintainer. Releasing 1.0 (tag, release notes, artifacts) is the maintainer's call; Windows and macOS follow on the same core.
