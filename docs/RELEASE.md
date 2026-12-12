@@ -1,0 +1,54 @@
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<!-- Adapted from AudioCaps v1.0.0 (commit 24ef6cd) docs/RELEASE.md. -->
+# Release 1.0.0 (Linux)
+
+Status: **approved** by the maintainer on 2026-12-12; ready to tag `v1.0.0` on `main` once this
+release-prep change is merged and CI is green. Nothing is tagged or published yet.
+
+## What ships
+
+`displaycaps-1.0.0-linux-x86_64.tar.gz` (built by `scripts/build-portable.sh` and
+`scripts/package-release.sh`), with a `.sha256` file:
+
+| Path | Contents |
+| --- | --- |
+| `lib/libdisplaycaps.so.1` | The library (soname `libdisplaycaps.so.1`, C ABI 1, only `dc_*` exported); `libdisplaycaps.so` links to it |
+| `include/displaycaps.h` | Generated C header |
+| `bin/displaycaps` | The command-line tool: probe, watch, capture, replay, link, sink, schema and the lab fact tools |
+| `share/displaycaps/schema/` | Snapshot JSON schema v1 (1.0.0) |
+| `share/displaycaps/packs/` | The bundled rule and quirk packs (compiled in; shipped as references for override packs) |
+| `share/doc/displaycaps/` | License, notice, README, changelog, architecture, consumer guide, rules reference, examples, Flatpak and Snap templates |
+
+The binaries are built in an Ubuntu 24.04 container. They need glibc 2.39 or later and run on the
+freedesktop 24.08 Flatpak runtime and in core24 snaps. They link libxcb dynamically; libva and the
+Vulkan loader are opened at run time, only for the decode opt-in.
+
+## Release gate
+
+| Check | Status |
+| --- | --- |
+| Phases 1–9 met their gates (`docs/PLAN.md`, 41/41), each approved by the maintainer | done |
+| `scripts/gate.sh`: fmt, clippy `-D warnings`, tests, cargo-deny (also for fuzz), fuzz targets build, SPDX and provenance headers | pass |
+| `scripts/gate-examples.sh`: C, C++, Python and C# give identical output on five fixtures; header current; soname; exports; valgrind | pass |
+| `scripts/gate-sandbox.sh check`: Flatpak on GNOME, Plasma and Sway; strict snap on Ubuntu 24.04 (results in `packaging/README.md`) | pass |
+| `scripts/package-release.sh`: the tarball builds; the C example built against the shipped files matches the in-tree build | pass |
+| CI (`.github/workflows/ci.yml`): fmt, clippy, tests, header check on ubuntu-latest | pass |
+| PII scan of the tree and the redaction check of the fixtures | clean |
+
+## Steps to cut the release
+
+1. Merge `chore/release-1.0.0` into `main` (the coordinating session reviews and merges).
+2. The coordinating session tags `v1.0.0` on that `main` commit and pushes the tag.
+3. A GitHub release from the `[1.0.0]` section of `docs/CHANGELOG.md`, with the tarball and its
+   `.sha256` attached (built in the lab:
+   `scripts/lab.sh run 'bash scripts/build-portable.sh && bash scripts/gate-examples.sh && bash scripts/package-release.sh'`).
+   Publishing it is outward-facing and waits for the maintainer's go-ahead.
+
+## After 1.0
+
+- ABI: additions only, under soname `.so.1`. `DC_ABI_VERSION` and the soname change only on a
+  break.
+- Schema: additive within v1 (`schema_version` minor bumps).
+- Rule and quirk packs update with each release; system and app directories override them. They
+  are never fetched from the network.
+- Windows and macOS backends on the same OS-neutral core, planned after 1.0.
