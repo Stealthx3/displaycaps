@@ -19,7 +19,7 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: System libraries
         run: sudo apt-get update -q && sudo apt-get install -y -q pkg-config libxcb1-dev libxcb-randr0-dev
       - name: Toolchain (from rust-toolchain.toml)
