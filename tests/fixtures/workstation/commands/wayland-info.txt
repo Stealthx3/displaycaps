@@ -45,13 +45,13 @@ interface: 'zxdg_output_manager_v1',                     version:  3, name: 31
 	xdg_output_v1
 		output: 66
 		name: 'DP-3'
-		description: 'LG Electronics LG FHD'
+		description: 'LG Electronics MONITOR B'
 		logical_x: 0, logical_y: 72
 		logical_width: 1920, logical_height: 1080
 	xdg_output_v1
 		output: 65
 		name: 'DP-2'
-		description: 'Samsung Electric Company LC34G55T'
+		description: 'Samsung Electric Company MONITOR A'
 		logical_x: 1920, logical_y: 0
 		logical_width: 2752, logical_height: 1152
 interface: 'wl_subcompositor',                           version:  1, name: 32
@@ -724,20 +724,20 @@ interface: 'kde_output_device_v2',                       version: 20, name: 63
 interface: 'kde_output_device_v2',                       version: 20, name: 64
 interface: 'wl_output',                                  version:  4, name: 65
 	name: DP-2
-	description: Samsung Electric Company LC34G55T
+	description: Samsung Electric Company MONITOR A
 	x: 1920, y: 0, scale: 2,
 	physical_width: 798 mm, physical_height: 334 mm,
-	make: 'Samsung Electric Company', model: 'LC34G55T',
+	make: 'Samsung Electric Company', model: 'MONITOR A',
 	subpixel_orientation: unknown, output_transform: normal,
 	mode:
 		width: 3440 px, height: 1440 px, refresh: 120.000 Hz,
 		flags: current
 interface: 'wl_output',                                  version:  4, name: 66
 	name: DP-3
-	description: LG Electronics LG FHD
+	description: LG Electronics MONITOR B
 	x: 0, y: 72, scale: 1,
 	physical_width: 480 mm, physical_height: 270 mm,
-	make: 'LG Electronics', model: 'LG FHD',
+	make: 'LG Electronics', model: 'MONITOR B',
 	subpixel_orientation: unknown, output_transform: normal,
 	mode:
 		width: 1920 px, height: 1080 px, refresh: 74.973 Hz,

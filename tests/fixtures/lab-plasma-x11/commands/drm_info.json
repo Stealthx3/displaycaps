@@ -45,8 +45,8 @@
       "device_data": {
         "vendor": 6900,
         "device": 4176,
-        "subsystem_vendor": 6900,
-        "subsystem_device": 4352
+        "subsystem_vendor": 0,
+        "subsystem_device": 0
       },
       "bus_data": {
         "domain": 0,

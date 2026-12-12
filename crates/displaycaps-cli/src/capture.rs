@@ -285,15 +285,10 @@ const PRIMARY_NODE: &[&str] = &["drm_info", "vulkaninfo"];
 fn copy_gpu(st: &mut Staging, card: &Path) {
     let dev = card.join("device");
     for f in [
-        "vendor",
-        "device",
-        "subsystem_vendor",
-        "subsystem_device",
-        "class",
-        "revision",
-        "uevent",
-        "driver",
-        "boot_vga",
+        "vendor", "device",
+        // Not subsystem_vendor or subsystem_device: the board ids identify the machine and the
+        // library doesn't use them (uevent's copy is zeroed by the redactor).
+        "class", "revision", "uevent", "driver", "boot_vga",
     ] {
         st.copy(&dev.join(f));
     }
