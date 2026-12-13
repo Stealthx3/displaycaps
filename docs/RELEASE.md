@@ -37,9 +37,10 @@ Vulkan loader are opened at run time, only for the decode opt-in.
 
 ## Steps to cut the release
 
-1. Merge `chore/release-1.0.0` into `main` (the coordinating session reviews and merges).
+1. Merge the release-prep branch into `main` (the coordinating session reviews and merges).
 2. The coordinating session tags `v1.0.0` on that `main` commit and pushes the tag.
-3. A GitHub release from the `[1.0.0]` section of `docs/CHANGELOG.md`, with the tarball and its
+3. A GitHub release with the notes in `docs/release-notes/v1.0.0.md` (the full list is the
+   `[1.0.0]` section of `docs/CHANGELOG.md`), with the tarball and its
    `.sha256` attached (built in the lab:
    `scripts/lab.sh run 'bash scripts/build-portable.sh && bash scripts/gate-examples.sh && bash scripts/package-release.sh'`).
    Publishing it is outward-facing and waits for the maintainer's go-ahead.
