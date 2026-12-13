@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// postmortem.mjs — Post-Mortem Standard v1. Node >=18, no dependencies. Run from the repo root.
+// postmortem.mjs — Post-Mortem Standard v1.1. Node >=18, no dependencies. Run from the repo root.
 //   node scripts/postmortem.mjs mine   [--transcripts DIR]... [--since YYYY-MM-DD] [--no-transcripts]
 //   node scripts/postmortem.mjs check  [docs/postmortem/findings.json]
 //   node scripts/postmortem.mjs report [docs/postmortem/findings.json] [--html-only]
@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
-const VERSION = 'v1';
+const VERSION = 'v1.1';
 const ROOT = process.cwd();
 const PM_DIR = path.join(ROOT, 'docs/postmortem');
 const METRICS = path.join(PM_DIR, 'metrics.json');
@@ -109,16 +109,21 @@ function mineTranscript(file, since) {
   return s;
 }
 function parsePlan(file) {
+  // Same parsing rules as PROGRESS-BAR-STANDARD §2/§4: a phase ends at the next heading of the same or a
+  // higher level; only top-level - [ ] / * [ ] lines count; phases with no tasks are skipped.
   if (!fs.existsSync(file)) return null;
   let phase = null; const phases = [];
-  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-    const h = line.match(/^#{2,3}\s+Phase\s+(\d+)\s*[—–:-]\s*(.+)$/i);
-    if (h) { phase = { n: +h[1], title: h[2].trim(), total: 0, done: 0 }; phases.push(phase); continue; }
-    const t = line.match(/^- \[( |x|X)\]\s+/);
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const h = line.match(/^(#{2,3})\s+Phase\s+([\w.]+)\s*(?:[:—–-]+\s*)?(.*)$/i);
+    if (h) { phase = { lvl: h[1].length, n: h[2], title: h[3].trim(), total: 0, done: 0 }; phases.push(phase); continue; }
+    const hd = line.match(/^(#{1,6})\s/);
+    if (hd && phase && hd[1].length <= phase.lvl) { phase = null; continue; }
+    const t = line.match(/^[-*]\s+\[([ xX])\]\s+/);
     if (t && phase) { phase.total++; if (t[1] !== ' ') phase.done++; }
   }
-  const total = phases.reduce((a, p) => a + p.total, 0), done = phases.reduce((a, p) => a + p.done, 0);
-  return { file: path.relative(ROOT, file), phases: phases.length, total, done, open: total - done };
+  const live = phases.filter((p) => p.total);
+  const total = live.reduce((a, p) => a + p.total, 0), done = live.reduce((a, p) => a + p.done, 0);
+  return { file: path.relative(ROOT, file), phases: live.length, total, done, open: total - done };
 }
 function parseJournal(file) {
   if (!fs.existsSync(file)) return null;
