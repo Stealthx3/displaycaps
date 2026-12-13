@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// repo-check.mjs — Repo Structure Standard v1. Node >=18, no dependencies. Run from the repo root.
+// repo-check.mjs — Repo Structure Standard v1.1. Node >=18, no dependencies. Run from the repo root.
 //   node scripts/repo-check.mjs check       pre-work audit: git, branches, names, layout, docs, README (exit 1 on FAIL)
 //   node scripts/repo-check.mjs scaffold    create what's missing, never overwriting: git repo, docs/, DECISIONS.md, CHANGELOG, README sections
 //   node scripts/repo-check.mjs progress    refresh the README progress block and docs/progress/progress.svg from docs/PLAN.md
@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const VERSION = 'v1';
+const VERSION = 'v1.1';
 const ROOT = process.cwd();
 const CFG = { defaultBranch: 'main', branchPatterns: [], fork: null, rootFilesAllowed: [], ignore: [], timezone: 'America/Los_Angeles',
   ...readJSON(path.join(ROOT, '.repo-standard.json')) };
@@ -38,18 +38,21 @@ function standards() {
 const hasProgressStandard = () => !!standards()['PROGRESS-BAR-STANDARD.md'] || !!PROG;
 
 // ---------- plan parsing: identical rules to PROGRESS-BAR-STANDARD §4 ----------
-const PHASE_RE = /^#{2,3}\s+Phase\s+([\w.]+)\s*(?:[:—–-]+\s*)?(.*)$/i;
+const PHASE_RE = /^(#{2,3})\s+Phase\s+([\w.]+)\s*(?:[:—–-]+\s*)?(.*)$/i;
+const HEAD_RE = /^(#{1,6})\s/;
 const TASK_RE = /^[-*]\s+\[([ xX])\]\s+(.*)$/;
 const ID_RE = /^(?:\*\*)?([A-Za-z]?\d+(?:\.\d+)+)\.?(?:\*\*)?[\s:.)—–-]*\s*/;
 function planStats() {
   const planPath = (PROG && PROG.plan) || 'docs/PLAN.md';
   if (!exists(planPath)) return null;
-  const phases = [];
+  const phases = []; let cur = null;
   for (const raw of read(planPath).split(/\r?\n/)) {
     const ph = raw.match(PHASE_RE);
-    if (ph) { phases.push({ n: ph[1], title: ph[2].trim().replace(/\*\*/g, ''), tasks: [] }); continue; }
+    if (ph) { cur = { lvl: ph[1].length, n: ph[2], title: ph[3].trim().replace(/\*\*/g, ''), tasks: [] }; phases.push(cur); continue; }
+    const hd = raw.match(HEAD_RE);
+    if (hd && cur && hd[1].length <= cur.lvl) { cur = null; continue; }
     const t = raw.match(TASK_RE);
-    if (t && phases.length) { const p = phases.at(-1); let text = t[2].trim(); const m = text.match(ID_RE); if (m) text = text.slice(m[0].length); p.tasks.push({ text, done: t[1].toLowerCase() === 'x' }); }
+    if (t && cur) { const p = cur; let text = t[2].trim(); const m = text.match(ID_RE); if (m) text = text.slice(m[0].length); p.tasks.push({ text, done: t[1].toLowerCase() === 'x' }); }
   }
   const live = phases.filter((p) => p.tasks.length);
   if (!live.length) return null;

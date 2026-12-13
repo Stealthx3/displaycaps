@@ -125,9 +125,9 @@ a few MB.
 
 - **Pool: `VMDisks`.** On the user's workstation every lab guest's disks and base volumes live in the
   `VMDisks` pool (a data drive), never in libvirt's `default` pool on the system drive (the user,
-  2026-11-21). Set `LAB_POOL=VMDisks` in this machine's `~/.config/vm-lab/machine.env` (§5), not in each
-  `lab.env`. A project sets `LAB_POOL` itself only when it truly needs a different pool, and records why in
-  `docs/LAB.md` → *Host exceptions*.
+  2026-11-21). Set `LAB_POOL=VMDisks` in this machine's `~/.config/vm-lab/machine.env` (§5). A `lab.env`
+  may also repeat `LAB_POOL=VMDisks` as a safety net, since it's the same value. Only a project that needs a
+  **different** pool sets another value, and records why in `docs/LAB.md` → *Host exceptions*.
 - Base volumes live in the configured pool and are named `lab-base-<distro><ver>.qcow2`
   (e.g. `lab-base-debian12.qcow2`). They are **never booted directly and never modified.**
 - Use the distro's official **generic cloud image** (Debian `genericcloud`, Ubuntu `cloudimg`,
@@ -165,6 +165,7 @@ LAB_HOST_RESERVE_MB=4096       # RAM always left free on the host
 ```bash
 LAB_PROJECT=myproject          # [a-z0-9-]; guest names become lab-<project>-<role>
 LAB_KIND=vm                    # vm | lxc
+LAB_POOL=VMDisks               # optional safety net: the same pool as machine.env (§4)
 # LAB_BASE=debian12            # optional: a base named in machine.env's LAB_BASES
 LAB_VCPUS=2
 LAB_RAM_MB=4096
@@ -178,8 +179,9 @@ LAB_LXC_ROOTFS=
 ```
 
 **Precedence**, lowest first: the script's defaults, then `machine.env`, then the environment, then
-`lab.env`. An existing `lab.env` that still sets machine values (such as `LAB_POOL`) keeps working
-unchanged; drop those lines once the machine file exists. `LAB_MACHINE_ENV=<path>` points the script at
+`lab.env`. An existing `lab.env` that still sets machine values keeps working unchanged; drop those lines
+once the machine file exists, except `LAB_POOL=VMDisks`, which a `lab.env` may keep as a safety net (the same
+value as the machine's). A different pool needs a *Host exceptions* entry (§4). `LAB_MACHINE_ENV=<path>` points the script at
 another machine file.
 
 Projects on icesuite-devkit get the same values from `~/.config/icesuite/machine.json` → `lab` through

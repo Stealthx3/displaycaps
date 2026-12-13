@@ -4,7 +4,7 @@ _Standard: VM-LAB-STANDARD v1.4 · Created 2026-11-21_
 ## Host (from lab.sh doctor)
 - `lab.sh doctor`: OK (virt-install with cloud-init, virt-manager, KVM, LXC driver all present)
 - Network: default (NAT) · Pool: VMDisks (a data drive; never libvirt's default pool, VM-LAB-STANDARD §4)
-- Machine file: ~/.config/vm-lab/machine.env (pool, base volumes, network, SSH key); `lab.env` keeps only project values plus `LAB_POOL=VMDisks`
+- Machine file: ~/.config/vm-lab/machine.env (pool, base volumes, network, SSH key); `lab.env` keeps only project values plus `LAB_POOL=VMDisks` (the standard's safety net)
 - Host meets the requirements; other projects' guests may be running, so keep one DisplayCaps guest up at a time.
 - Real host details, if ever needed, go in git-ignored `docs/LAB.local.md` (PII-REDACTION-STANDARD §6).
 
