@@ -9,7 +9,11 @@
 # Usage: scripts/lab-sync-back.sh Cargo.lock schema tests/fixtures
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Machine values first (VM-LAB-STANDARD v1.4 §5), then the project's, then lab.sh's SSH key default.
+MACHF="${LAB_MACHINE_ENV:-${XDG_CONFIG_HOME:-$HOME/.config}/vm-lab/machine.env}"
+[ -f "$MACHF" ] && source "$MACHF"
 source "$ROOT/lab.env"
+: "${LAB_SSH_KEY:=$HOME/.ssh/id_ed25519.pub}"
 for p in "$@"; do
   case "$p" in
     Cargo.lock|schema|schema/*|tests/fixtures|tests/fixtures/*|crates|include/displaycaps.h) ;;
