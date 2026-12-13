@@ -1,4 +1,4 @@
-# VM Lab Standard (v1.2)
+# VM Lab Standard (v1.4)
 
 > **Instruction to Claude:** If this file is in a project, **all building, running and testing of project
 > code happens inside a lab guest (KVM VM or LXC container) managed by the host's libvirt**, never
@@ -22,6 +22,7 @@ it happen.
 |---|---|---|
 | Lab script | `scripts/lab.sh` | Copied **verbatim** from §10. The only way Claude touches guests. |
 | Lab config | `lab.env` (repo root) | Per-project settings (§5). Sourced by the script. |
+| Machine config | `~/.config/vm-lab/machine.env` (never in a repository) | This machine's lab values: pool, base volumes, network (§5). Sourced by the script before `lab.env`. |
 | Lab record | `docs/LAB.md` | What exists: guests, base image, snapshots, quirks found. |
 
 **On the host, Claude may:** read/edit files, use git, run linters/formatters that don't execute project
@@ -107,7 +108,8 @@ Run `scripts/lab.sh doctor` (copy the script first). It checks and prints, witho
 - Whether the LXC driver works: `virsh -c lxc:/// version`.
 - Host free RAM and CPU count, for sizing.
 
-Then write `docs/LAB.md` (§9) with the results. If `doctor` reports a hard failure, **stop and tell the
+The first time on a machine, write what discovery found (pool, base volume, OS variant, network) to
+`~/.config/vm-lab/machine.env` (§5), so each project doesn't rediscover it. Then write `docs/LAB.md` (§9) with the results. If `doctor` reports a hard failure, **stop and tell the
 user** what's missing and the one-line fix (e.g. `sudo usermod -aG libvirt $USER` then log out/in;
 `sudo virsh net-start default`). Claude never runs `sudo` on the host itself, never installs host packages,
 and never edits libvirt's global config, networks or pools without the user's explicit OK.
@@ -123,7 +125,9 @@ a few MB.
 
 - **Pool: `VMDisks`.** On the user's workstation every lab guest's disks and base volumes live in the
   `VMDisks` pool (a data drive), never in libvirt's `default` pool on the system drive (the user,
-  2026-11-21). Set `LAB_POOL=VMDisks` in every `lab.env`.
+  2026-11-21). Set `LAB_POOL=VMDisks` in this machine's `~/.config/vm-lab/machine.env` (§5), not in each
+  `lab.env`. A project sets `LAB_POOL` itself only when it truly needs a different pool, and records why in
+  `docs/LAB.md` → *Host exceptions*.
 - Base volumes live in the configured pool and are named `lab-base-<distro><ver>.qcow2`
   (e.g. `lab-base-debian12.qcow2`). They are **never booted directly and never modified.**
 - Use the distro's official **generic cloud image** (Debian `genericcloud`, Ubuntu `cloudimg`,
@@ -139,28 +143,47 @@ a few MB.
   Debian 12). Otherwise default to the newest Debian stable.
 - One base can back many projects. Don't create a new base per project.
 
-## 5. `lab.env` (per project, repo root)
+## 5. `lab.env` (per project) and `machine.env` (per machine)
+
+Settings are split in two: what belongs to **this machine** and what belongs to **the project**.
+
+**`~/.config/vm-lab/machine.env`** (per machine, never committed, never copied into a repository):
+
+```bash
+LAB_URI=qemu:///system
+LAB_NET=default                # libvirt network (NAT). Never a host bridge unless the user asks.
+LAB_POOL=VMDisks               # the workstation's lab pool (§4), not libvirt's default
+LAB_BASE_VOL=lab-base-debian12.qcow2
+LAB_OS_VARIANT=debian12        # osinfo-query os  → short id
+LAB_BASES="debian12=lab-base-debian12.qcow2:debian12"   # named bases a project can pick with LAB_BASE
+LAB_SSH_KEY="$HOME/.ssh/id_ed25519.pub"   # public key; private key = same path without .pub
+LAB_HOST_RESERVE_MB=4096       # RAM always left free on the host
+```
+
+**`lab.env`** (per project, repo root, committed):
 
 ```bash
 LAB_PROJECT=myproject          # [a-z0-9-]; guest names become lab-<project>-<role>
-LAB_URI=qemu:///system
 LAB_KIND=vm                    # vm | lxc
-LAB_NET=default                # libvirt network (NAT). Never a host bridge unless the user asks.
-LAB_POOL=VMDisks              # the workstation's lab pool (§4), not libvirt's default
-LAB_BASE_VOL=lab-base-debian12.qcow2
-LAB_OS_VARIANT=debian12        # osinfo-query os  → short id
+# LAB_BASE=debian12            # optional: a base named in machine.env's LAB_BASES
 LAB_VCPUS=2
 LAB_RAM_MB=4096
 LAB_DISK_GB=20
 LAB_USER=lab
-LAB_SSH_KEY="$HOME/.ssh/id_ed25519.pub"   # public key; private key = same path without .pub
 LAB_DEST=/home/lab/src         # where the repo is synced inside the guest
-LAB_HOST_RESERVE_MB=4096       # RAM always left free on the host
 LAB_GRAPHICS=spice,listen=none # display virt-manager shows; local socket only. Use vnc,listen=none if SPICE is unavailable
 LAB_AUTO_VIEW=1                # 1 = open the guest's console in virt-manager whenever lab.sh up runs
 # LXC only (libvirt LXC driver): template rootfs dir copied per container
 LAB_LXC_ROOTFS=
 ```
+
+**Precedence**, lowest first: the script's defaults, then `machine.env`, then the environment, then
+`lab.env`. An existing `lab.env` that still sets machine values (such as `LAB_POOL`) keeps working
+unchanged; drop those lines once the machine file exists. `LAB_MACHINE_ENV=<path>` points the script at
+another machine file.
+
+Projects on icesuite-devkit get the same values from `~/.config/icesuite/machine.json` → `lab` through
+`icesuite lab`, with the same precedence; a project uses one file or the other, never both.
 
 Commit `lab.env`. It contains no secrets.
 
@@ -256,6 +279,8 @@ The user must be able to open virt-manager at any time and see what Claude is do
 - **No secrets in guests** beyond what the test strictly needs. Never copy `~/.ssh` private keys,
   cloud credentials or browser profiles in, and remember the console log is visible: use throwaway test
   credentials and never echo secrets into commands.
+- **Machine values stay out of repositories.** Never commit `machine.env` and never copy its values into
+  a repository; a project that needs a different value records it in `docs/LAB.md` → *Host exceptions*.
 - **Destructive actions ask first:** `destroy`, importing or replacing a base volume, changing
   networks/pools, anything needing `sudo` on the host.
 - Snapshot names are `[a-z0-9-]`. Keep ≤ 5 per guest; delete stale ones
@@ -265,12 +290,13 @@ The user must be able to open virt-manager at any time and see what Claude is do
 
 ```markdown
 # Lab — <project>
-_Standard: VM-LAB-STANDARD v1.2 · Created <YYYY-MM-DD>_
+_Standard: VM-LAB-STANDARD v1.4 · Created <YYYY-MM-DD>_
 
 ## Host (from lab.sh doctor)
 - libvirt <ver>, virt-install <ver>, virt-manager: yes/no, KVM: yes, LXC driver: yes/no
 - Network: default (NAT, 192.168.122.0/24) · Pool: default (/var/lib/libvirt/images)
 - Host: <N> CPUs, <N> GB RAM
+- Machine file: ~/.config/vm-lab/machine.env (pool, base volumes, network)
 
 ## Guest decision (§2)
 | Role | Kind | Rule | "Yes" answers | Note |
@@ -301,7 +327,7 @@ _Standard: VM-LAB-STANDARD v1.2 · Created <YYYY-MM-DD>_
 
 ```bash
 #!/usr/bin/env bash
-# lab.sh — VM Lab Standard v1.2. Manage libvirt lab guests for this project.
+# lab.sh — VM Lab Standard v1.4. Manage libvirt lab guests for this project.
 # Usage: scripts/lab.sh <doctor|up|view|ip|ssh|exec|push|run|pull|snap|revert|snaps|down|destroy|list> [args]
 #   up [role]            create/start lab-<project>-<role> (default role: main)
 #   view [role]          open the guest's console in Virtual Machine Manager
@@ -313,10 +339,25 @@ _Standard: VM-LAB-STANDARD v1.2 · Created <YYYY-MM-DD>_
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# This machine's values (§5), below the environment: keep any LAB_* already set, then source the file.
+MACHF="${LAB_MACHINE_ENV:-${XDG_CONFIG_HOME:-$HOME/.config}/vm-lab/machine.env}"
+if [ -f "$MACHF" ]; then
+  _keep="$(for v in $(compgen -v LAB_); do declare -p "$v"; done)"
+  # shellcheck disable=SC1090
+  source "$MACHF"
+  eval "$_keep"; unset _keep
+fi
 ENVF="${LAB_ENV:-lab.env}"; [[ "$ENVF" == /* ]] || ENVF="$ROOT/$ENVF"   # LAB_ENV=lab.lxc.env selects another config
 [ -f "$ENVF" ] || { echo "lab: missing $ENVF (see VM-LAB-STANDARD §5)" >&2; exit 2; }
 # shellcheck disable=SC1090
 source "$ENVF"
+# LAB_BASE=<name> picks a base named in LAB_BASES ("name=volume:osvariant ...", from machine.env).
+if [ -n "${LAB_BASE:-}" ]; then
+  [[ " ${LAB_BASES:-} " == *" $LAB_BASE="* ]] || { echo "lab: LAB_BASE=$LAB_BASE is not named in LAB_BASES (machine.env)" >&2; exit 2; }
+  for b in ${LAB_BASES:-}; do
+    if [ "${b%%=*}" = "$LAB_BASE" ]; then v="${b#*=}"; LAB_BASE_VOL="${v%%:*}"; [ -n "${v#*:}" ] && LAB_OS_VARIANT="${v#*:}"; fi
+  done
+fi
 
 : "${LAB_PROJECT:?}" "${LAB_URI:=qemu:///system}" "${LAB_KIND:=vm}" "${LAB_NET:=default}"
 : "${LAB_POOL:=VMDisks}" "${LAB_BASE_VOL:=}" "${LAB_OS_VARIANT:=debian12}" "${LAB_VCPUS:=2}"

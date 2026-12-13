@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lab.sh — VM Lab Standard v1.2. Manage libvirt lab guests for this project.
+# lab.sh — VM Lab Standard v1.4. Manage libvirt lab guests for this project.
 # Usage: scripts/lab.sh <doctor|up|view|ip|ssh|exec|push|run|pull|snap|revert|snaps|down|destroy|list> [args]
 #   up [role]            create/start lab-<project>-<role> (default role: main)
 #   view [role]          open the guest's console in Virtual Machine Manager
@@ -11,10 +11,25 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# This machine's values (§5), below the environment: keep any LAB_* already set, then source the file.
+MACHF="${LAB_MACHINE_ENV:-${XDG_CONFIG_HOME:-$HOME/.config}/vm-lab/machine.env}"
+if [ -f "$MACHF" ]; then
+  _keep="$(for v in $(compgen -v LAB_); do declare -p "$v"; done)"
+  # shellcheck disable=SC1090
+  source "$MACHF"
+  eval "$_keep"; unset _keep
+fi
 ENVF="${LAB_ENV:-lab.env}"; [[ "$ENVF" == /* ]] || ENVF="$ROOT/$ENVF"   # LAB_ENV=lab.lxc.env selects another config
 [ -f "$ENVF" ] || { echo "lab: missing $ENVF (see VM-LAB-STANDARD §5)" >&2; exit 2; }
 # shellcheck disable=SC1090
 source "$ENVF"
+# LAB_BASE=<name> picks a base named in LAB_BASES ("name=volume:osvariant ...", from machine.env).
+if [ -n "${LAB_BASE:-}" ]; then
+  [[ " ${LAB_BASES:-} " == *" $LAB_BASE="* ]] || { echo "lab: LAB_BASE=$LAB_BASE is not named in LAB_BASES (machine.env)" >&2; exit 2; }
+  for b in ${LAB_BASES:-}; do
+    if [ "${b%%=*}" = "$LAB_BASE" ]; then v="${b#*=}"; LAB_BASE_VOL="${v%%:*}"; [ -n "${v#*:}" ] && LAB_OS_VARIANT="${v#*:}"; fi
+  done
+fi
 
 : "${LAB_PROJECT:?}" "${LAB_URI:=qemu:///system}" "${LAB_KIND:=vm}" "${LAB_NET:=default}"
 : "${LAB_POOL:=VMDisks}" "${LAB_BASE_VOL:=}" "${LAB_OS_VARIANT:=debian12}" "${LAB_VCPUS:=2}"
