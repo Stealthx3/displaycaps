@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-12
+
+First release, Linux only. The C ABI (`libdisplaycaps.so.1`, ABI 1) and the snapshot schema v1
+are stable from here: additions only until a major version.
+
 ### Added
 
 - Repository scaffold: README, license and notice, documentation index,
@@ -114,3 +119,12 @@ All notable changes to this project are documented here. The format follows
 - Flatpak apps outside GNOME were told to add Mutter's D-Bus permission.
 - The decode check's live device tests (can the render node be opened, does
   `/dev/nvidiactl` exist) always failed, so every GPU read as not granted.
+- Captures copied the GPU's PCI subsystem (board) ids, and the redactor took
+  version strings such as vulkaninfo's `conformanceVersion` for IPv4
+  addresses.
+
+### Security
+
+- serde_json 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650: stack overflow
+  parsing untrusted JSON, RUSTSEC-2026-0659); yanked serde, serde_core and
+  pin-project-lite versions replaced.
