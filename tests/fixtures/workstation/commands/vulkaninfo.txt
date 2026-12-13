@@ -63,7 +63,7 @@ GPU0:
 	driverID           = DRIVER_ID_NVIDIA_PROPRIETARY
 	driverName         = NVIDIA
 	driverInfo         = 595.99.02
-	conformanceVersion = redacted-ipv4
+	conformanceVersion = unknown (lost to an earlier redaction rule that took it for an address)
 	deviceUUID         = 00000000-0000-0000-0000-000000000000
 	driverUUID         = 00000000-0000-0000-0000-000000000000
 GPU1:
@@ -76,6 +76,6 @@ GPU1:
 	driverID           = DRIVER_ID_MESA_LLVMPIPE
 	driverName         = llvmpipe
 	driverInfo         = Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)
-	conformanceVersion = redacted-ipv4
+	conformanceVersion = unknown (lost to an earlier redaction rule that took it for an address)
 	deviceUUID         = 00000000-0000-0000-0000-000000000000
 	driverUUID         = 00000000-0000-0000-0000-000000000000

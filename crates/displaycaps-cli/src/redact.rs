@@ -5,7 +5,10 @@
 //!
 //! Rules (also recorded in each capture's manifest):
 //! - MAC addresses (`:`, `_` or `-` separated) → stable pseudo address `02:..` from a hash
-//! - IPv4 addresses other than loopback and 0.0.0.0 → `redacted-ipv4`; IPv6 with `::` → `redacted-ipv6`
+//! - IPv4 addresses other than loopback and 0.0.0.0 → `redacted-ipv4`; IPv6 with `::` → `redacted-ipv6`.
+//!   A dotted number after a `…version` key on the same line (vulkaninfo's
+//!   `conformanceVersion`) is a version, not an address, and is kept
+//! - PCI subsystem (board) ids in `uevent` (`PCI_SUBSYS_ID`, the `sv`/`sd` part of `MODALIAS`) → zeros
 //! - The host name and user name of the capturing machine → `redacted-host`, `redacted-user`
 //! - JSON keys containing `serial` → `redacted-serial-<hash>`; machine/session ids → `redacted`
 //! - EDID serial number fields (see `displaycaps_parse::edid::redact_serials`)
@@ -31,6 +34,19 @@ static IPV4: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b")
         .expect("regex")
 });
+static SUBSYS_ID: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"PCI_SUBSYS_ID=[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}").expect("regex"));
+static MODALIAS_SUBSYS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"sv[0-9A-Fa-f]{8}sd[0-9A-Fa-f]{8}").expect("regex"));
+
+/// Whether the dotted number at `start` follows a `…version` key on its line.
+fn is_version(s: &str, start: usize) -> bool {
+    let line_start = s[..start].rfind('\n').map_or(0, |i| i + 1);
+    s[line_start..start]
+        .to_ascii_lowercase()
+        .contains("version")
+}
+
 static IPV6: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(?:[0-9a-f]{1,4}:){1,7}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?\b|(?i)\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b")
         .expect("regex")
@@ -78,6 +94,7 @@ pub const RULES: &[&str] = &[
     "UUIDs (device, board, filesystem) replaced by a zero UUID",
     "EDID numeric serial, serial descriptor and DisplayID product serial cleared, checksums fixed",
     "DMI serials, product UUID and USB serial attributes are never collected",
+    "PCI subsystem (board) ids are not collected; in uevent they are zeroed",
 ];
 
 impl Redactor {
@@ -126,11 +143,24 @@ impl Redactor {
         out = UUID
             .replace_all(&out, "00000000-0000-0000-0000-000000000000")
             .into_owned();
-        out = IPV4
-            .replace_all(&out, |c: &regex::Captures<'_>| match &c[0] {
-                "127.0.0.1" | "0.0.0.0" => c[0].to_string(),
-                _ => "redacted-ipv4".to_string(),
-            })
+        let mut ip = String::with_capacity(out.len());
+        let mut last = 0;
+        for m in IPV4.find_iter(&out) {
+            ip.push_str(&out[last..m.start()]);
+            match m.as_str() {
+                "127.0.0.1" | "0.0.0.0" => ip.push_str(m.as_str()),
+                _ if is_version(&out, m.start()) => ip.push_str(m.as_str()),
+                _ => ip.push_str("redacted-ipv4"),
+            }
+            last = m.end();
+        }
+        ip.push_str(&out[last..]);
+        out = ip;
+        out = SUBSYS_ID
+            .replace_all(&out, "PCI_SUBSYS_ID=0000:0000")
+            .into_owned();
+        out = MODALIAS_SUBSYS
+            .replace_all(&out, "sv00000000sd00000000")
             .into_owned();
         out = IPV6
             .replace_all(&out, |c: &regex::Captures<'_>| match &c[0] {
@@ -172,6 +202,11 @@ impl Redactor {
             *s = format!("redacted-serial-{}", short_hash(s));
             return;
         }
+        // PCI subsystem (board) ids, as drm_info -j reports them.
+        if kl == "subsystem_vendor" || kl == "subsystem_device" {
+            *val = Json::from(0);
+            return;
+        }
         if kl.contains("machine-id")
             || kl.contains("session-id")
             || kl == "host_name"
@@ -194,9 +229,17 @@ pub fn leaks(text: &str) -> Vec<String> {
         .collect();
     out.extend(
         IPV4.find_iter(text)
+            .filter(|m| !is_version(text, m.start()))
             .map(|m| m.as_str())
             .filter(|m| *m != "127.0.0.1" && *m != "0.0.0.0")
             .map(|m| format!("ipv4 {m}")),
+    );
+    out.extend(
+        SUBSYS_ID
+            .find_iter(text)
+            .map(|m| m.as_str())
+            .filter(|m| *m != "PCI_SUBSYS_ID=0000:0000")
+            .map(|m| format!("pci-subsystem {m}")),
     );
     out
 }
@@ -271,6 +314,27 @@ mod tests {
         assert!(s.contains("redacted-serial-"));
         assert!(s.contains("card1-HDMI-A-1"));
         assert!(leaks(&s).is_empty());
+    }
+
+    #[test]
+    fn versions_are_not_addresses_and_board_ids_go() {
+        let r = Redactor::default();
+        assert_eq!(
+            r.text("\tconformanceVersion = 1.3.8.3\n\tgateway 192.0.2.7"), // pii-scan: allow (synthetic address in a redaction test)
+            "\tconformanceVersion = 1.3.8.3\n\tgateway redacted-ipv4" // pii-scan: allow (a version string in a redaction test)
+        );
+        let ev = "DRIVER=nvidia\nPCI_SUBSYS_ID=1A2B:3C4D\nMODALIAS=pci:v000010DEd00000000sv00001A2Bsd00003C4Dbc03sc00i00\n";
+        let t = r.text(ev);
+        assert!(t.contains("PCI_SUBSYS_ID=0000:0000"), "{t}");
+        assert!(t.contains("sv00000000sd00000000bc03"), "{t}");
+        assert!(leaks(&t).is_empty());
+        assert_eq!(leaks(ev).len(), 1);
+        assert!(leaks("conformanceVersion = 1.3.8.3").is_empty()); // pii-scan: allow (a version string in a redaction test)
+        let mut v: Json = serde_json::json!({"device": {"subsystem_vendor": 6900, "subsystem_device": 4352, "vendor": 6900}});
+        r.json(&mut v);
+        assert_eq!(v["device"]["subsystem_vendor"], 0);
+        assert_eq!(v["device"]["subsystem_device"], 0);
+        assert_eq!(v["device"]["vendor"], 6900);
     }
 
     #[test]

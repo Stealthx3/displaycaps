@@ -50,6 +50,6 @@ GPU0:
 	driverID           = DRIVER_ID_MESA_LLVMPIPE
 	driverName         = llvmpipe
 	driverInfo         = Mesa 25.0.7-2+deb13u1 (LLVM 19.1.7)
-	conformanceVersion = redacted-ipv4
+	conformanceVersion = unknown (lost to an earlier redaction rule that took it for an address)
 	deviceUUID         = 00000000-0000-0000-0000-000000000000
 	driverUUID         = 00000000-0000-0000-0000-000000000000

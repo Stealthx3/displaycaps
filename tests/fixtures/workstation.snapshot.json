@@ -389,7 +389,7 @@
           },
           "model_name": {
             "state": "known",
-            "value": "LC34G55T",
+            "value": "MONITOR A",
             "confidence": "measured",
             "provenance": {
               "layer": "sink_chain",
@@ -4459,7 +4459,7 @@
             },
             {
               "kind": "sink",
-              "label": "LC34G55T",
+              "label": "MONITOR A",
               "format": {
                 "state": "unknown",
                 "reason": "not_exposed",
@@ -4509,7 +4509,7 @@
             },
             {
               "kind": "sink",
-              "label": "LC34G55T",
+              "label": "MONITOR A",
               "format": {
                 "state": "unknown",
                 "reason": "not_exposed",
@@ -4559,7 +4559,7 @@
             },
             {
               "kind": "sink",
-              "label": "LC34G55T",
+              "label": "MONITOR A",
               "format": {
                 "state": "unknown",
                 "reason": "not_exposed",
@@ -4600,7 +4600,7 @@
             },
             {
               "kind": "sink",
-              "label": "LC34G55T",
+              "label": "MONITOR A",
               "format": {
                 "state": "unknown",
                 "reason": "not_exposed",
@@ -4707,7 +4707,7 @@
           },
           "model_name": {
             "state": "known",
-            "value": "LG FHD",
+            "value": "MONITOR B",
             "confidence": "measured",
             "provenance": {
               "layer": "sink_chain",
@@ -7381,7 +7381,7 @@
             },
             {
               "kind": "sink",
-              "label": "LG FHD",
+              "label": "MONITOR B",
               "format": {
                 "state": "unknown",
                 "reason": "not_exposed",
@@ -7431,7 +7431,7 @@
             },
             {
               "kind": "sink",
-              "label": "LG FHD",
+              "label": "MONITOR B",
               "format": {
                 "state": "unknown",
                 "reason": "not_exposed",
@@ -7481,7 +7481,7 @@
             },
             {
               "kind": "sink",
-              "label": "LG FHD",
+              "label": "MONITOR B",
               "format": {
                 "state": "unknown",
                 "reason": "not_exposed",
@@ -7522,7 +7522,7 @@
             },
             {
               "kind": "sink",
-              "label": "LG FHD",
+              "label": "MONITOR B",
               "format": {
                 "state": "unknown",
                 "reason": "not_exposed",
@@ -7713,7 +7713,7 @@
         },
         {
           "label": "e.sink.model",
-          "value": "LC34G55T",
+          "value": "MONITOR A",
           "provenance": {
             "layer": "sink_chain",
             "source": {
