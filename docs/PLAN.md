@@ -11,7 +11,6 @@ Open items (not phase tasks):
 - Plan the combined library: name, repo, API shape, and what it adds beyond the two.
 - Decide whether DisplayCaps' video EDID additions are back-ported to AudioCaps in a later release.
 - Find an HDMI 2.1 FRL test sink, or accept fixture-only FRL coverage.
-- Final library name, after a collision check, before 1.0.
 - Later chore: move the retired `scripts/progress.mjs` and `scripts/phone-alerts.mjs` copies to the icesuite CLI (`icesuite progress`, `icesuite alert`), as `icesuite audit` suggests.
 
 ## Phase 1 — Scaffold and copied foundation (about 2 weeks)

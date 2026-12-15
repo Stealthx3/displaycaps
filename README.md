@@ -6,8 +6,6 @@
 **100% complete** · 41 of 41 tasks · All phases complete · [Full progress page →](https://stealthx3.github.io/displaycaps/)
 <!-- progress:end -->
 
-> "DisplayCaps" is a working name; the final name is settled before 1.0.
-
 DisplayCaps is a library that applications bundle to learn exactly what the
 display path can show, and where anything is lost on the way. It covers the
 whole path, from the connected TV, monitor or AV receiver back through the
