@@ -2,8 +2,13 @@
 <!-- Adapted from AudioCaps v1.0.0 (commit 24ef6cd) docs/RELEASE.md. -->
 # Release 1.0.0 (Linux)
 
-Status: **approved** by the maintainer on 2026-12-12; ready to tag `v1.0.0` on `main` once this
-release-prep change is merged and CI is green. Nothing is tagged or published yet.
+Status: **published** 2026-12-15 as [`v1.0.0`](https://github.com/Stealthx3/displaycaps/releases/tag/v1.0.0)
+(tag on `287b953`), with the tarball and its checksum. The maintainer approved the release on
+2026-12-12 and chose "Rebuild and publish" on 2026-12-15; the tarball was rebuilt from a fresh clone
+of the tag.
+
+SHA-256 of `displaycaps-1.0.0-linux-x86_64.tar.gz`:
+`0082993956e1ea70b7b09ebeb1786c8c50d79525a441777554aa120d34b56c67`
 
 ## What ships
 
@@ -35,7 +40,7 @@ Vulkan loader are opened at run time, only for the decode opt-in.
 | CI (`.github/workflows/ci.yml`): fmt, clippy, tests, header check on ubuntu-latest | pass |
 | PII scan of the tree and the redaction check of the fixtures | clean |
 
-## Steps to cut the release
+## Steps to cut the release (all done for 1.0.0)
 
 1. Merge the release-prep branch into `main` (the coordinating session reviews and merges).
 2. The coordinating session tags `v1.0.0` on that `main` commit and pushes the tag.
@@ -43,7 +48,7 @@ Vulkan loader are opened at run time, only for the decode opt-in.
    `[1.0.0]` section of `docs/CHANGELOG.md`), with the tarball and its
    `.sha256` attached (built in the lab:
    `scripts/lab.sh run 'bash scripts/build-portable.sh && bash scripts/gate-examples.sh && bash scripts/package-release.sh'`).
-   Publishing it is outward-facing and waits for the maintainer's go-ahead.
+   Publishing is outward-facing and needs the maintainer's go-ahead (given 2026-12-15).
 
 ## After 1.0
 
