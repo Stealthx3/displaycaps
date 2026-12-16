@@ -8,7 +8,7 @@ diagrams) before changing anything. Once phase 1 creates it, read
 
 ## What this is
 
-DisplayCaps (working name) is a library that applications bundle to learn what
+DisplayCaps is a library that applications bundle to learn what
 the display path can really show, and where anything is lost on the way: from
 the TV, monitor or AV receiver (EDID, DDC/CI, CEC) back through the HDMI/DP
 link, GPU driver and KMS, the compositor (Wayland or X11) and the video decoder,
