@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# lab.sh — VM Lab Standard v1.4. Manage libvirt lab guests for this project.
-# Usage: scripts/lab.sh <doctor|up|view|ip|ssh|exec|push|run|pull|snap|revert|snaps|down|destroy|list> [args]
+# lab.sh — VM Lab Standard v1.4 + v1.6 console-hook fix. Manage libvirt lab guests for this project.
+# Usage: scripts/lab.sh <doctor|up|view|ip|ssh|exec|push|run|pull|snap|revert|snaps|down|destroy|list|hook> [args]
 #   up [role]            create/start lab-<project>-<role> (default role: main)
 #   view [role]          open the guest's console in Virtual Machine Manager
 #   exec [-r role] CMD   run CMD in guest (in $LAB_DEST), mirrored to the live console
@@ -8,6 +8,7 @@
 #   push [role] / pull GUEST_PATH HOST_DIR [role]
 #   snap NAME [role] / revert NAME [role] / snaps [role]
 #   down [role] / destroy role / list
+#   hook [role]          rewrite the guest's live-console hook (guests made before v1.6)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -132,9 +133,11 @@ write_files:
   - path: /etc/profile.d/zz-lab-console.sh
     content: |
       # Live feed of lab commands on the virt-manager console. Ctrl-C for a shell.
-      case "$(tty 2>/dev/null)" in
-        /dev/tty1|/dev/ttyS0)
-          if [ "$(id -un)" = "@USER@" ] && [ -z "${LAB_CONSOLE_SHELL:-}" ]; then
+      # Interactive text logins only: a display manager's session wrapper is a login shell
+      # on tty1 too (XDG_SESSION_TYPE=x11/wayland), and the feed would hold its desktop back.
+      case "$-:$(tty 2>/dev/null)" in
+        *i*:/dev/tty1|*i*:/dev/ttyS0)
+          if [ "${XDG_SESSION_TYPE:-tty}" = tty ] && [ "$(id -un)" = "@USER@" ] && [ -z "${LAB_CONSOLE_SHELL:-}" ]; then
             export LAB_CONSOLE_SHELL=1
             clear
             echo "== @NAME@ : live log of lab commands (Ctrl-C for a shell) =="
@@ -268,8 +271,20 @@ cmd_destroy() {
 
 cmd_list() { V list --all | awk '$2 ~ /^lab-/'; }
 
+cmd_hook() { # rewrite the guest's live-console hook from user_data (guests made before v1.6 hang a desktop login)
+  local n; n="$(name_of "${1:-main}")"; guard "$n"
+  [ "$(state "$n")" = running ] || die "$n is not running (lab.sh up ${1:-main})"
+  local h; h="$(user_data "$n" | awk '$0 == "  - path: /etc/profile.d/zz-lab-console.sh" {f = 1; next}
+    f && /^    content: \|$/ {c = 1; next}
+    c && /^      / {print substr($0, 7); next}
+    c {exit}')"
+  [ -n "$h" ] || die "hook: console hook not found in user_data"
+  gexec "$n" "sudo -n tee /etc/profile.d/zz-lab-console.sh >/dev/null" <<<"$h"
+  echo "hook: $n updated; it applies from the next login (reboot the guest to restart a stuck desktop login)"
+}
+
 c="${1:-}"; shift || true
 case "$c" in
-  doctor|up|view|ip|ssh|exec|push|run|pull|snap|revert|snaps|down|destroy|list) "cmd_$c" "$@" ;;
-  *) sed -n '2,12p' "$0"; exit 2 ;;
+  doctor|up|view|ip|ssh|exec|push|run|pull|snap|revert|snaps|down|destroy|list|hook) "cmd_$c" "$@" ;;
+  *) sed -n '2,11p' "$0"; exit 2 ;;
 esac
