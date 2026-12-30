@@ -145,6 +145,7 @@ pub(crate) fn read(
     requested: bool,
     wanted: Option<&Wanted>,
     deadline: Option<Instant>,
+    sandboxed: bool,
 ) -> CecRead {
     if !requested {
         return CecRead::Unreadable(
@@ -163,7 +164,7 @@ pub(crate) fn read(
                 "the capture has no CEC facts".into(),
             ),
         },
-        SystemRoot::Live => match read_live_for(wanted, deadline) {
+        SystemRoot::Live => match read_live_for(wanted, deadline, sandboxed) {
             Ok(f) => CecRead::Facts(f, true),
             Err((r, d)) => CecRead::Unreadable(r, d),
         },
@@ -175,18 +176,20 @@ static BUSY: Mutex<()> = Mutex::new(());
 
 /// Reads every configured CEC adapter (`displaycaps cec-facts` and the capture tool).
 pub fn read_live() -> Result<CecFacts, (UnknownReason, String)> {
-    read_live_for(None, None)
+    let sandboxed =
+        crate::environment::sandboxed(&SystemRoot::Live, &crate::environment::Env::Process);
+    read_live_for(None, None, sandboxed)
 }
 
 /// Reads the configured adapters in `wanted` (all with `None`), stopping at `deadline`.
+/// `sandboxed` is the environment layer's verdict, which words the answer when there is no node.
 fn read_live_for(
     wanted: Option<&Wanted>,
     deadline: Option<Instant>,
+    sandboxed: bool,
 ) -> Result<CecFacts, (UnknownReason, String)> {
     let nodes = nodes();
     if nodes.is_empty() {
-        let sandboxed =
-            std::path::Path::new("/.flatpak-info").exists() || std::env::var_os("SNAP").is_some();
         return Err(if sandboxed {
             (
                 UnknownReason::NotGranted,

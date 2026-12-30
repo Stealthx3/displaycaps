@@ -201,9 +201,11 @@ pub enum Latency {
 }
 
 impl Latency {
+    /// HDMI 1.4b: 0 is "not given", 1 to 251 are 0 to 500 ms, 252 to 254 are reserved (read as
+    /// "not given", as edid-decode flags them invalid), 255 is "not supported".
     fn from_raw(v: u8) -> Option<Self> {
         match v {
-            0 => None,
+            0 | 252..=254 => None,
             255 => Some(Self::NotSupported),
             n => Some(Self::Ms((u16::from(n) - 1) * 2)),
         }
@@ -555,6 +557,17 @@ mod tests {
         let sum = c[..127].iter().fold(0u8, |a, &b| a.wrapping_add(b));
         c[127] = 0u8.wrapping_sub(sum);
         e
+    }
+
+    #[test]
+    fn latency_reserved_values_are_not_given() {
+        assert_eq!(Latency::from_raw(0), None);
+        assert_eq!(Latency::from_raw(1), Some(Latency::Ms(0)));
+        assert_eq!(Latency::from_raw(251), Some(Latency::Ms(500)));
+        for raw in 252..=254 {
+            assert_eq!(Latency::from_raw(raw), None, "raw {raw} is reserved");
+        }
+        assert_eq!(Latency::from_raw(255), Some(Latency::NotSupported));
     }
 
     #[test]
