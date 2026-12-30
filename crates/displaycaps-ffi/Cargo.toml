@@ -15,6 +15,12 @@ publish.workspace = true
 name = "displaycaps"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
+[features]
+# Sets the soname `libdisplaycaps.so.1` on Linux. A library that links this crate into its own
+# cdylib turns it off (`default-features = false`) so the soname doesn't reach its link line.
+default = ["soname"]
+soname = []
+
 [dependencies]
 displaycaps-model.workspace = true
 displaycaps-backends.workspace = true

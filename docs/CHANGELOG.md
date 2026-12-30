@@ -8,9 +8,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `dc_version()`: the library's own version as a static string, callable without a context.
+- `displaycaps-ffi` has a `soname` feature, on by default. A library that links the crate into
+  its own cdylib turns it off, so `libdisplaycaps.so.1` no longer reaches its link line.
 - Rule and quirk packs also load from `/usr/share/displaycaps/<kind>.d` (for distribution
   packages) and `/etc/displaycaps/<kind>.d`; `/etc/displaycaps/<kind>/` is still read through v1.
 - `displaycaps probe --quirk-dir DIR --rule-dir DIR` add application pack directories.
+
+### Changed
+
+- The soname is set only for Linux targets.
+- The examples gate fails when a tool it needs (valgrind, Mono, readelf, nm) is missing, instead
+  of running without it.
 
 ### Fixed
 
