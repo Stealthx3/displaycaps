@@ -169,7 +169,7 @@ dependencies = [
 
 [[package]]
 name = "displaycaps-backends"
-version = "1.1.0-dev"
+version = "1.2.0-dev"
 dependencies = [
  "ash",
  "cec_linux",
@@ -195,7 +195,7 @@ dependencies = [
 
 [[package]]
 name = "displaycaps-cli"
-version = "1.1.0-dev"
+version = "1.2.0-dev"
 dependencies = [
  "displaycaps-backends",
  "displaycaps-model",
@@ -212,7 +212,7 @@ dependencies = [
 
 [[package]]
 name = "displaycaps-ffi"
-version = "1.1.0-dev"
+version = "1.2.0-dev"
 dependencies = [
  "displaycaps-backends",
  "displaycaps-model",
@@ -225,14 +225,14 @@ dependencies = [
 
 [[package]]
 name = "displaycaps-link"
-version = "1.1.0-dev"
+version = "1.2.0-dev"
 dependencies = [
  "displaycaps-model",
 ]
 
 [[package]]
 name = "displaycaps-model"
-version = "1.1.0-dev"
+version = "1.2.0-dev"
 dependencies = [
  "expect-test",
  "schemars",
@@ -243,7 +243,7 @@ dependencies = [
 
 [[package]]
 name = "displaycaps-parse"
-version = "1.1.0-dev"
+version = "1.2.0-dev"
 dependencies = [
  "displaycaps-model",
  "serde_json",
@@ -252,7 +252,7 @@ dependencies = [
 
 [[package]]
 name = "displaycaps-rules"
-version = "1.1.0-dev"
+version = "1.2.0-dev"
 dependencies = [
  "displaycaps-link",
  "displaycaps-model",

@@ -214,7 +214,7 @@ pub enum SessionKind {
     Wayland,
     /// X11 (also Xwayland when no Wayland socket is reachable).
     X11,
-    /// The Windows desktop (schema 1.1.0).
+    /// The Windows desktop (schema 1.2.0).
     Windows,
     /// No graphical session (a console, a service, or direct KMS).
     None,
@@ -278,7 +278,7 @@ pub enum DistroFamily {
     Arch,
     /// openSUSE and SUSE.
     Suse,
-    /// Windows (schema 1.1.0).
+    /// Windows (schema 1.2.0).
     Windows,
     /// Anything else (generic hints).
     Other,
@@ -308,6 +308,6 @@ pub enum Sandbox {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         missing: Vec<crate::detail::PermissionGap>,
     },
-    /// A Windows AppContainer (MSIX or UWP package; schema 1.1.0). Its capabilities aren't read.
+    /// A Windows AppContainer (MSIX or UWP package; schema 1.2.0). Its capabilities aren't read.
     AppContainer,
 }

@@ -81,9 +81,9 @@ Open items (not phase tasks):
 - [x] **9.3** Flatpak and Snap permission templates
 - [x] **9.4** Gate: doc examples pass; sandbox release gate passes (Flatpak on GNOME, Plasma and Sway; strict snap on Ubuntu)
 
-## Phase 10 — Windows (WS4, release 1.1)
+## Phase 10 — Windows (WS4, release 1.2)
 
-- [x] **10.1** Builds on Windows: Linux readers behind `cfg(target_os = "linux")`, schema 1.1.0 enum values, static runtime, a Windows CI job and package
+- [x] **10.1** Builds on Windows: Linux readers behind `cfg(target_os = "linux")`, schema 1.2.0 enum values, static runtime, a Windows CI job and package
 - [x] **10.2** Passive reader for `displaycaps windows-facts`: DXGI, display paths, Advanced Color, monitor EDIDs
 - [ ] **10.3** Endpoints in snapshots: sink chain, host hardware, driver and link layers; Windows presentation paths
 - [ ] **10.4** Mode lists and VRR from the EDID

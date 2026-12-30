@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Windows (release 1.1, `docs/WINDOWS.md`).
+//! Windows (release 1.2, `docs/WINDOWS.md`).
 //!
 //! - [`facts`]: what Windows reports about its displays, as plain data, on every OS.
 //! - `live`: the passive reader (Windows only).

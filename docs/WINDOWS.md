@@ -1,4 +1,4 @@
-# DisplayCaps for Windows (WS4, release 1.1)
+# DisplayCaps for Windows (WS4, release 1.2)
 
 Status: **started 30 Dec 2026.** The library and the command-line tool build and run on Windows, and
 `displaycaps windows-facts` reads the displays. Snapshots don't hold endpoints on Windows yet: that is the

@@ -16,9 +16,19 @@ the schema version.
   HDR state, luminance) and the sources behind them. Read-only.
 - Windows: snapshots name Windows and its build. The display layers are `unknown` (`not_implemented`) until
   endpoints are assembled there.
-- Snapshot schema 1.1.0, additive. The new values appear only on Windows: `DistroFamily` `windows`,
+- Snapshot schema 1.2.0, additive. The new values appear only on Windows: `DistroFamily` `windows`,
   `SessionKind` `windows` and `Sandbox` `app_container`.
 - `scripts/package-windows.ps1` and a Windows CI job.
+
+## [1.1.0] - 2026-12-30
+
+The refinement release: fixes from the first cross-library review of AudioCaps, DisplayCaps and
+InputCaps. The C ABI stays `libdisplaycaps.so.1` (ABI 1, additions only) and the snapshot schema
+moves to 1.1.0 (additive).
+
+### Added
+
+- Snapshot schema 1.1.0: the unknown reason `permission_denied` (additive within v1).
 - `docs/privacy.md`: DisplayCaps collects what the app asks for and leaves censoring to the app
   or icereport; the existing redaction policies, the stable hash's properties, the sink key, CEC
   names and CEC in a bundle.
