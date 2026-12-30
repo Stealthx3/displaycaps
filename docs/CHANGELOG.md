@@ -6,8 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-30
+
+The refinement release: fixes from the first cross-library review of AudioCaps, DisplayCaps and
+InputCaps. The C ABI stays `libdisplaycaps.so.1` (ABI 1, additions only) and the snapshot schema
+moves to 1.1.0 (additive).
+
 ### Added
 
+- Snapshot schema 1.1.0: the unknown reason `permission_denied` (additive within v1).
 - `docs/privacy.md`: DisplayCaps collects what the app asks for and leaves censoring to the app
   or icereport; the existing redaction policies, the stable hash's properties, the sink key, CEC
   names and CEC in a bundle.

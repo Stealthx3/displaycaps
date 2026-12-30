@@ -94,7 +94,7 @@
     "layers",
     "endpoints"
   ],
-  "x-displaycaps-schema-version": "1.0.0",
+  "x-displaycaps-schema-version": "1.1.0",
   "$defs": {
     "SnapshotSource": {
       "description": "What a snapshot was taken from.",
