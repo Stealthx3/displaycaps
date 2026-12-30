@@ -291,6 +291,8 @@ impl Task<Results> for DdcTask<'_> {
 struct CecTask<'a> {
     root: &'a SystemRoot,
     scope: &'a ProbeScope,
+    /// The environment layer's sandbox verdict.
+    sandboxed: bool,
     deadline: Option<std::time::Instant>,
     started: bool,
     rx: Option<std::sync::mpsc::Receiver<CecRead>>,
@@ -323,7 +325,7 @@ impl Task<Results> for CecTask<'_> {
             return true;
         }
         let SystemRoot::Live = self.root else {
-            self.out = Some(cec::read(self.root, true, None, None));
+            self.out = Some(cec::read(self.root, true, None, None, self.sandboxed));
             return true;
         };
         let wanted = match cec::wanted(self.root, self.scope) {
@@ -335,10 +337,17 @@ impl Task<Results> for CecTask<'_> {
         };
         let (tx, rx) = std::sync::mpsc::channel();
         let deadline = self.deadline;
+        let sandboxed = self.sandboxed;
         match std::thread::Builder::new()
             .name("displaycaps-cec".into())
             .spawn(move || {
-                let _ = tx.send(cec::read(&SystemRoot::Live, true, Some(&wanted), deadline));
+                let _ = tx.send(cec::read(
+                    &SystemRoot::Live,
+                    true,
+                    Some(&wanted),
+                    deadline,
+                    sandboxed,
+                ));
             }) {
             Ok(_) => {
                 self.rx = Some(rx);
@@ -494,6 +503,7 @@ pub(crate) fn probe_after(
         tasks.push(Box::new(CecTask {
             root,
             scope,
+            sandboxed: crate::environment::sandboxed(root, &env),
             deadline: at(Backend::Cec),
             started: false,
             rx: None,

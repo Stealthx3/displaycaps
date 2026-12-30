@@ -505,7 +505,18 @@ pub(crate) fn connector_in_scope(scope: &ProbeScope, c: &SysConnector) -> bool {
     scope.includes_endpoint(class, &EndpointId(c.name.clone()))
 }
 
-/// Pack texts of one kind: `/etc/displaycaps/<kind>/*.json`, then the app's directories, in
+/// The system pack directories of one kind, in the order they are read: the distribution's
+/// (`/usr/share/displaycaps/<kind>.d`), the 1.0 location (`/etc/displaycaps/<kind>`, still read
+/// through v1), then the administrator's (`/etc/displaycaps/<kind>.d`).
+pub(crate) fn system_pack_dirs(kind: &str) -> [String; 3] {
+    [
+        format!("/usr/share/displaycaps/{kind}.d"),
+        format!("/etc/displaycaps/{kind}"),
+        format!("/etc/displaycaps/{kind}.d"),
+    ]
+}
+
+/// Pack texts of one kind: the [`system_pack_dirs`]' `*.json`, then the app's directories, in
 /// order (later ones override earlier ones by id or code).
 fn pack_texts(
     root: &SystemRoot,
@@ -513,8 +524,10 @@ fn pack_texts(
     app_dirs: &[std::path::PathBuf],
 ) -> Vec<(String, String)> {
     let mut texts: Vec<(String, String)> = vec![];
-    let sys = format!("/etc/displaycaps/{kind}");
-    if let Ok(entries) = root.read_dir(&sys) {
+    for sys in system_pack_dirs(kind) {
+        let Ok(entries) = root.read_dir(&sys) else {
+            continue;
+        };
         let mut names: Vec<_> = entries
             .iter()
             .filter(|e| e.name.ends_with(".json"))
@@ -546,7 +559,7 @@ fn pack_texts(
     texts
 }
 
-/// Loads quirk data: the bundled pack, then `/etc/displaycaps/quirks/*.json`, then the app's
+/// Loads quirk data: the bundled pack, then the system's `quirks.d` directories, then the app's
 /// directories, later ones overriding earlier ones.
 pub(crate) fn quirks(root: &SystemRoot, opts: &ProbeOptions) -> QuirkSet {
     let texts = pack_texts(root, "quirks", &opts.quirk_dirs);
@@ -559,7 +572,7 @@ pub(crate) fn quirks(root: &SystemRoot, opts: &ProbeOptions) -> QuirkSet {
     QuirkSet::load(packs)
 }
 
-/// Loads rule packs: the bundled starter pack, then `/etc/displaycaps/rules/*.json`, then the
+/// Loads rule packs: the bundled starter pack, then the system's `rules.d` directories, then the
 /// app's directories; a later rule replaces an earlier one with the same code, and a rule with a
 /// `null` condition turns the code off.
 pub(crate) fn rules(root: &SystemRoot, opts: &ProbeOptions) -> displaycaps_rules::RuleSet {
@@ -1065,6 +1078,34 @@ mod tests {
             "/../../tests/fixtures/lab-gnome"
         ))
         .unwrap()
+    }
+
+    #[test]
+    fn system_packs_load_from_usr_share_then_etc() {
+        let f = TempFixture::new("ID=debian\n");
+        for (dir, name) in [
+            ("usr/share/displaycaps/rules.d", "a.json"),
+            ("etc/displaycaps/rules", "b.json"),
+            ("etc/displaycaps/rules.d", "c.json"),
+            ("etc/displaycaps/rules.d", "notes.txt"),
+        ] {
+            let d = f.path().join("root").join(dir);
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join(name), "{}").unwrap();
+        }
+        let root = SystemRoot::fixture(f.path()).unwrap();
+        let origins: Vec<String> = pack_texts(&root, "rules", &[])
+            .into_iter()
+            .map(|(o, _)| o)
+            .collect();
+        assert_eq!(
+            origins,
+            [
+                "/usr/share/displaycaps/rules.d/a.json",
+                "/etc/displaycaps/rules/b.json",
+                "/etc/displaycaps/rules.d/c.json",
+            ]
+        );
     }
 
     #[test]
