@@ -389,6 +389,7 @@ fn opt_in_is_required_even_for_fixtures() {
     ));
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn va_names_and_formats() {
     assert_eq!(vaapi::profile_name(18), Some("HEVCMain10"));

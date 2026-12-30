@@ -6,8 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+First steps on Windows (WS4, [WINDOWS.md](WINDOWS.md)). No change to what Linux reports, apart from
+the schema version.
+
 ### Added
 
+- The library and the CLI build and run on Windows. `displaycaps.exe` needs nothing installed.
+- Windows: `displaycaps windows-facts` prints the active displays (connector, exact refresh rate, bit depth,
+  HDR state, luminance) and the sources behind them. Read-only.
+- Windows: snapshots name Windows and its build. The display layers are `unknown` (`not_implemented`) until
+  endpoints are assembled there.
+- Snapshot schema 1.1.0, additive. The new values appear only on Windows: `DistroFamily` `windows`,
+  `SessionKind` `windows` and `Sandbox` `app_container`.
+- `scripts/package-windows.ps1` and a Windows CI job.
 - `dc_version()`: the library's own version as a static string, callable without a context.
 - `displaycaps-ffi` has a `soname` feature, on by default. A library that links the crate into
   its own cdylib turns it off, so `libdisplaycaps.so.1` no longer reaches its link line.

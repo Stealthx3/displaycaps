@@ -172,7 +172,8 @@ dc_watch *dc_watch_new(dc_context *ctx,
 // `w` must be NULL or a valid watch.
 void dc_watch_trigger(const dc_watch *w);
 
-// The fd to poll for readability in dispatch mode (-1 in thread mode).
+// The fd to poll for readability in dispatch mode (-1 in thread mode). On Windows it is an
+// auto-reset event handle cast to `int`: wait on `(HANDLE)(intptr_t)fd`.
 //
 // # Safety
 // `w` must be a valid watch.

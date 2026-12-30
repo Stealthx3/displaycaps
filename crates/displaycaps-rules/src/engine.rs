@@ -367,6 +367,7 @@ pub fn apply(
         DistroFamily::Fedora => "fedora",
         DistroFamily::Arch => "arch",
         DistroFamily::Suse => "suse",
+        DistroFamily::Windows => "windows",
         DistroFamily::Other => "generic",
     });
     let compositor_key = compositor.map(compositor_name);

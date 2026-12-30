@@ -14,6 +14,9 @@
 //! compositor and, when the application opts in, the decode layer and the sink chain's DDC/CI
 //! and CEC reads are done here. Nothing outside
 //! the probe scope is read or reported.
+//!
+//! On Windows, [`windows`] reads the environment layer and, for `displaycaps windows-facts`, the
+//! displays; the readers above exist on Linux only and their layers are `unknown`.
 
 pub mod cec;
 pub mod compositor;
@@ -28,6 +31,7 @@ pub mod runtime;
 mod sandbox;
 pub mod sink;
 pub mod watch;
+pub mod windows;
 
 pub use drm::kms_facts;
 #[doc(hidden)]

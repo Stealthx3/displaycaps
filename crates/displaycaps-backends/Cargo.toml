@@ -18,6 +18,10 @@ displaycaps-link.workspace = true
 displaycaps-rules.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+ash.workspace = true
+
+# The Linux readers. The core, the parsers and fixture replay build without them.
+[target.'cfg(target_os = "linux")'.dependencies]
 drm.workspace = true
 drm-ffi.workspace = true
 nix = { workspace = true, features = ["ioctl"] }
@@ -27,9 +31,21 @@ wayland-protocols-wlr.workspace = true
 wayland-protocols-plasma.workspace = true
 zbus.workspace = true
 xcb.workspace = true
-ash.workspace = true
 libloading.workspace = true
 cec_linux.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = [
+  "Win32_Devices_DeviceAndDriverInstallation",
+  "Win32_Devices_Display",
+  "Win32_Foundation",
+  "Win32_Graphics_Dxgi",
+  "Win32_Graphics_Dxgi_Common",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+] }
 
 [lints]
 workspace = true

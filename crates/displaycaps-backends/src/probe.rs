@@ -621,9 +621,11 @@ pub(crate) fn probe_after(
         .filter(|l| scope.layers.includes(l))
         .map(|&layer| SystemLayer {
             layer,
-            availability: drm_avail
-                .remove(&layer)
-                .unwrap_or_else(|| availability(layer, &res)),
+            availability: elsewhere(layer, root).unwrap_or_else(|| {
+                drm_avail
+                    .remove(&layer)
+                    .unwrap_or_else(|| availability(layer, &res))
+            }),
         })
         .collect();
     let mut snap = Snapshot {
@@ -662,6 +664,18 @@ pub(crate) fn probe_after(
     snap
 }
 
+/// The live display layers on a system other than Linux: not read yet, whatever the Linux readers
+/// found missing.
+fn elsewhere(layer: LayerKind, root: &SystemRoot) -> Option<Availability> {
+    let skip = cfg!(target_os = "linux")
+        || !matches!(root, SystemRoot::Live)
+        || layer == LayerKind::Environment;
+    (!skip).then(|| Availability::Unknown {
+        reason: UnknownReason::NotImplemented,
+        detail: Some("not read on this system yet".into()),
+    })
+}
+
 fn availability(layer: LayerKind, res: &Results) -> Availability {
     if layer != LayerKind::Environment {
         return Availability::Unknown {
@@ -697,7 +711,7 @@ mod tests {
     use super::*;
     use crate::runtime::Runtime;
     use crate::testutil::TempFixture;
-    use displaycaps_model::{ContentRequest, SessionKind};
+    use displaycaps_model::ContentRequest;
 
     const OS: &str = "ID=debian\nVERSION_ID=\"13\"\n";
 
@@ -803,6 +817,7 @@ mod tests {
         assert!(s.endpoints.is_empty());
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn environment_layer_with_the_given_environment() {
         let opts = ProbeOptions::unbounded().with_environment([
@@ -812,7 +827,10 @@ mod tests {
         let scope = ProbeScope::nothing().with_layer(LayerKind::Environment);
         let s = probe_with(&SystemRoot::Live, &scope, &opts);
         let env = s.environment.as_ref().expect("environment in scope");
-        assert_eq!(env.session.known().unwrap().kind, SessionKind::Wayland);
+        assert_eq!(
+            env.session.known().unwrap().kind,
+            displaycaps_model::SessionKind::Wayland
+        );
         assert!(env.session.known().unwrap().compositor.is_none());
         assert!(matches!(
             avail(&s, LayerKind::Environment),

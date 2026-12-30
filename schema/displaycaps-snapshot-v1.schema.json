@@ -94,7 +94,7 @@
     "layers",
     "endpoints"
   ],
-  "x-displaycaps-schema-version": "1.0.0",
+  "x-displaycaps-schema-version": "1.1.0",
   "$defs": {
     "SnapshotSource": {
       "description": "What a snapshot was taken from.",
@@ -852,6 +852,11 @@
           "const": "suse"
         },
         {
+          "description": "Windows (schema 1.1.0).",
+          "type": "string",
+          "const": "windows"
+        },
+        {
           "description": "Anything else (generic hints).",
           "type": "string",
           "const": "other"
@@ -1280,6 +1285,19 @@
           "required": [
             "kind"
           ]
+        },
+        {
+          "description": "A Windows AppContainer (MSIX or UWP package; schema 1.1.0). Its capabilities aren't read.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "app_container"
+            }
+          },
+          "required": [
+            "kind"
+          ]
         }
       ]
     },
@@ -1377,7 +1395,7 @@
       "type": "object",
       "properties": {
         "kind": {
-          "description": "Wayland, X11 or none.",
+          "description": "Wayland, X11, Windows or none.",
           "$ref": "#/$defs/SessionKind"
         },
         "compositor": {
@@ -1415,6 +1433,11 @@
           "description": "X11 (also Xwayland when no Wayland socket is reachable).",
           "type": "string",
           "const": "x11"
+        },
+        {
+          "description": "The Windows desktop (schema 1.1.0).",
+          "type": "string",
+          "const": "windows"
         },
         {
           "description": "No graphical session (a console, a service, or direct KMS).",

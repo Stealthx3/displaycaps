@@ -254,6 +254,7 @@ mod sources {
         stop: Arc<AtomicBool>,
     ) -> Vec<thread::JoinHandle<()>> {
         let mut handles = vec![];
+        #[cfg(target_os = "linux")]
         if drm::in_scope(scope)
             && let Ok(listener) = drm::uevent::Listener::open(POLL)
         {

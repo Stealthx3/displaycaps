@@ -12,7 +12,20 @@
 //! - Module parameters are read only for the card's driver and only with the `driver` field group.
 
 pub(crate) mod kms;
+#[cfg(target_os = "linux")]
 mod kms_live;
+/// KMS exists on Linux only.
+#[cfg(not(target_os = "linux"))]
+mod kms_live {
+    use std::io;
+
+    pub(crate) fn read_card(_: &super::CardPlan) -> io::Result<super::kms::KmsCard> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "KMS exists on Linux only",
+        ))
+    }
+}
 pub mod link;
 pub(crate) mod sysfs;
 pub(crate) mod uevent;

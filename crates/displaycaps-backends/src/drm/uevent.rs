@@ -4,18 +4,12 @@
 //! network namespace (Flatpak without `--share=network`, Snap without `hardware-observe`) the
 //! kernel delivers nothing, and watches fall back to their other triggers.
 
-use std::io;
-use std::os::fd::{AsFd, OwnedFd};
-use std::time::Duration;
-
-use nix::sys::socket::{
-    AddressFamily, NetlinkAddr, SockFlag, SockProtocol, SockType, bind, recv, setsockopt, socket,
-    sockopt,
-};
-use nix::sys::time::TimeVal;
+#[cfg(target_os = "linux")]
+pub(crate) use listener::Listener;
 
 /// What a DRM uevent says.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // parsed for tests and fuzzing only
 pub(crate) struct DrmEvent {
     /// `change`, `add` or `remove`.
     pub action: String,
@@ -27,53 +21,68 @@ pub(crate) struct DrmEvent {
     pub connector: Option<u32>,
 }
 
-/// A bound uevent socket with a receive timeout.
-pub(crate) struct Listener(OwnedFd);
+#[cfg(target_os = "linux")]
+mod listener {
+    use std::io;
+    use std::os::fd::{AsFd, OwnedFd};
+    use std::time::Duration;
 
-impl Listener {
-    /// Opens and binds the socket; `poll` is the longest a [`Listener::next`] call blocks.
-    pub fn open(poll: Duration) -> io::Result<Self> {
-        // A zero receive timeout means "block forever" to the kernel.
-        let poll = poll.max(Duration::from_millis(1));
-        let fd = socket(
-            AddressFamily::Netlink,
-            SockType::Datagram,
-            SockFlag::SOCK_CLOEXEC,
-            SockProtocol::NetlinkKObjectUEvent,
-        )?;
-        bind(fd.as_fd().as_raw_fd_compat(), &NetlinkAddr::new(0, 1))?;
-        let tv = TimeVal::new(
-            i64::try_from(poll.as_secs()).unwrap_or(1),
-            i64::from(poll.subsec_micros()),
-        );
-        setsockopt(&fd, sockopt::ReceiveTimeout, &tv)?;
-        Ok(Self(fd))
-    }
+    use nix::sys::socket::{
+        AddressFamily, NetlinkAddr, SockFlag, SockProtocol, SockType, bind, recv, setsockopt,
+        socket, sockopt,
+    };
+    use nix::sys::time::TimeVal;
 
-    /// The next DRM event, or `None` when the timeout passed (or a non-DRM event arrived).
-    pub fn next(&self) -> io::Result<Option<DrmEvent>> {
-        let mut buf = [0u8; 8192];
-        match recv(
-            self.0.as_fd().as_raw_fd_compat(),
-            &mut buf,
-            nix::sys::socket::MsgFlags::empty(),
-        ) {
-            Ok(n) => Ok(parse(&buf[..n])),
-            Err(nix::errno::Errno::EAGAIN | nix::errno::Errno::EINTR) => Ok(None),
-            Err(e) => Err(e.into()),
+    use super::{DrmEvent, parse};
+
+    /// A bound uevent socket with a receive timeout.
+    pub(crate) struct Listener(OwnedFd);
+
+    impl Listener {
+        /// Opens and binds the socket; `poll` is the longest a [`Listener::next`] call blocks.
+        pub fn open(poll: Duration) -> io::Result<Self> {
+            // A zero receive timeout means "block forever" to the kernel.
+            let poll = poll.max(Duration::from_millis(1));
+            let fd = socket(
+                AddressFamily::Netlink,
+                SockType::Datagram,
+                SockFlag::SOCK_CLOEXEC,
+                SockProtocol::NetlinkKObjectUEvent,
+            )?;
+            bind(fd.as_fd().as_raw_fd_compat(), &NetlinkAddr::new(0, 1))?;
+            let tv = TimeVal::new(
+                i64::try_from(poll.as_secs()).unwrap_or(1),
+                i64::from(poll.subsec_micros()),
+            );
+            setsockopt(&fd, sockopt::ReceiveTimeout, &tv)?;
+            Ok(Self(fd))
+        }
+
+        /// The next DRM event, or `None` when the timeout passed (or a non-DRM event arrived).
+        pub fn next(&self) -> io::Result<Option<DrmEvent>> {
+            let mut buf = [0u8; 8192];
+            match recv(
+                self.0.as_fd().as_raw_fd_compat(),
+                &mut buf,
+                nix::sys::socket::MsgFlags::empty(),
+            ) {
+                Ok(n) => Ok(parse(&buf[..n])),
+                Err(nix::errno::Errno::EAGAIN | nix::errno::Errno::EINTR) => Ok(None),
+                Err(e) => Err(e.into()),
+            }
         }
     }
-}
 
-/// Raw fd for the nix calls that still take one.
-trait RawFdCompat {
-    fn as_raw_fd_compat(&self) -> std::os::fd::RawFd;
-}
+    /// Raw fd for the nix calls that still take one.
+    trait RawFdCompat {
+        fn as_raw_fd_compat(&self) -> std::os::fd::RawFd;
+    }
 
-impl RawFdCompat for std::os::fd::BorrowedFd<'_> {
-    fn as_raw_fd_compat(&self) -> std::os::fd::RawFd {
-        use std::os::fd::AsRawFd;
-        self.as_raw_fd()
+    impl RawFdCompat for std::os::fd::BorrowedFd<'_> {
+        fn as_raw_fd_compat(&self) -> std::os::fd::RawFd {
+            use std::os::fd::AsRawFd;
+            self.as_raw_fd()
+        }
     }
 }
 

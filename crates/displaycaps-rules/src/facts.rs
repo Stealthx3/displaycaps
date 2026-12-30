@@ -139,11 +139,12 @@ pub fn global(s: &Snapshot) -> Facts {
             Sandbox::None => "none",
             Sandbox::Flatpak { .. } => "flatpak",
             Sandbox::Snap { .. } => "snap",
+            Sandbox::AppContainer => "app_container",
         })
     });
     let gaps = |sb: &Sandbox| match sb {
         Sandbox::Flatpak { missing, .. } | Sandbox::Snap { missing, .. } => missing.clone(),
-        Sandbox::None => vec![],
+        Sandbox::None | Sandbox::AppContainer => vec![],
     };
     f.set_value("g.sandbox.missing", &env.sandbox, |sb| {
         json!(gaps(sb).iter().map(|g| &g.permission).collect::<Vec<_>>())
@@ -246,6 +247,7 @@ pub fn endpoint(s: &Snapshot, e: &Endpoint, prev: Option<&Endpoint>) -> Facts {
     match paths::session(s, e) {
         paths::Session::Wayland => f.set("e.session", json!("wayland")),
         paths::Session::X11 => f.set("e.session", json!("x11")),
+        paths::Session::Windows => f.set("e.session", json!("windows")),
         paths::Session::None => f.set("e.session", json!("none")),
         paths::Session::Unknown => {}
     }
