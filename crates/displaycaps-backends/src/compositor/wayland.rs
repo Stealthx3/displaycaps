@@ -59,13 +59,20 @@ type Fail = (UnknownReason, String);
 fn connect(socket: &str) -> Result<Connection, Fail> {
     let stream = UnixStream::connect(socket).map_err(|e| {
         let reason = match e.kind() {
-            std::io::ErrorKind::PermissionDenied => UnknownReason::NotGranted,
+            std::io::ErrorKind::PermissionDenied => {
+                crate::access::refused_reason(socket, crate::access::Want::ReadWrite)
+            }
             std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused => {
                 UnknownReason::ServiceNotRunning
             }
             _ => UnknownReason::ReadError,
         };
-        (reason, format!("{socket}: {e}"))
+        let hint = if reason == UnknownReason::PermissionDenied {
+            " (the socket belongs to another account)"
+        } else {
+            ""
+        };
+        (reason, format!("{socket}: {e}{hint}"))
     })?;
     Connection::from_socket(stream).map_err(|e| (UnknownReason::ReadError, e.to_string()))
 }

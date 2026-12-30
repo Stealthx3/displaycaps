@@ -15,6 +15,7 @@
 //! and CEC reads are done here. Nothing outside
 //! the probe scope is read or reported.
 
+mod access;
 pub mod cec;
 pub mod compositor;
 pub mod ddc;

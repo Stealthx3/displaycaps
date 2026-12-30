@@ -121,6 +121,7 @@ Rules compare facts. An absent fact never matches, and a hint shows it as `unkno
 | DECODE_DRIVER_MISSING_IN_SANDBOX | warning | sandbox decode driver gaps (system) |
 | CLIENT_PROTOCOL_SKEW | info | pending: needs the app toolkit's color-management version |
 | SANDBOX_PERMISSION_MISSING | warning | a required sandbox permission is missing (system) |
+| DEVICE_PERMISSION_DENIED | warning | the account's own file permissions refuse a device or socket, outside any sandbox (system) |
 | APP_FORMAT_BELOW_PATH | info | pending: needs the app's render format |
 | CONTENT_EXCEEDS_PATH | warning | the content can't be shown on the preferred path |
 
