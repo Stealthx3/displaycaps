@@ -23,6 +23,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- An idle watch no longer polls. Measured in the lab with the C watch in thread mode, idle
+  wake-ups went from 217 a second (the watch loop 197, the uevent source 10, the C forwarder 10)
+  to 4: the loop and the forwarder block until something happens, and event sources check their
+  stop flag every 250 ms instead of 100 ms. `scripts/gate-examples.sh` checks for fewer than 10.
 - The sink-key parity check runs IceCaps' shared EDID parity set (version 1.1, 21 vectors,
   pinned at IceCaps `3bca774`, the same set AudioCaps runs) in `displaycaps-parse`'s tests. The
   old check against AudioCaps v1.0.0's output, its script and its expected file are retired.
