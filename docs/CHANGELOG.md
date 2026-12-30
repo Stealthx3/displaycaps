@@ -11,16 +11,6 @@ All notable changes to this project are documented here. The format follows
 - The unknown reason `permission_denied`: the account's own file permissions refuse a device or
   socket, outside any sandbox. The `DEVICE_PERMISSION_DENIED` finding names what was refused
   and the group to join.
-
-### Fixed
-
-- A permission error on the KMS card, a render node, an I2C bus or the Wayland socket was
-  always reported as `not_granted` (a sandbox permission). It is `not_granted` only when the file's
-  mode and ACL allow the access (a sandbox or security module refused it); otherwise it is
-  `permission_denied`.
-
-### Added
-
 - `dc_version()`: the library's own version as a static string, callable without a context.
 - `displaycaps-ffi` has a `soname` feature, on by default. A library that links the crate into
   its own cdylib turns it off, so `libdisplaycaps.so.1` no longer reaches its link line.
@@ -30,6 +20,19 @@ All notable changes to this project are documented here. The format follows
 - The soname is set only for Linux targets.
 - The examples gate fails when a tool it needs (valgrind, Mono, readelf, nm) is missing, instead
   of running without it.
+
+### Fixed
+
+- A permission error on the KMS card, a render node, an I2C bus or the Wayland socket was
+  always reported as `not_granted` (a sandbox permission). It is `not_granted` only when the file's
+  mode and ACL allow the access (a sandbox or security module refused it); otherwise it is
+  `permission_denied`.
+
+### Security
+
+- zbus 6.11.1 (at least 6.10): RUSTSEC-2026-0740, where one D-Bus message could end the
+  connection, panic or use up memory. DisplayCaps now calls `zbus::block_on` and no longer
+  depends on zruntime itself.
 
 ## [1.0.0] - 2026-12-12
 
