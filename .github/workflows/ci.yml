@@ -65,7 +65,7 @@ jobs:
       - name: Rules tests
         run: cargo test --locked -p displaycaps-rules --test rules
       - name: Parity tests
-        run: cargo test --locked -p displaycaps-parse --test parity
+        run: cargo test --locked -p displaycaps-parse --test icecaps_parity
       - name: Release build
         run: cargo build --release --locked -p displaycaps-cli -p displaycaps-ffi
       # The zip, checked: no Visual C++ runtime needed, the CLI alone from Command Prompt and
