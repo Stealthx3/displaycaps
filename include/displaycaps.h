@@ -40,6 +40,11 @@ uint32_t dc_abi_version(void);
 // The JSON schema version snapshots follow, e.g. `"1.7.0"` (static string).
 const char *dc_schema_version(void);
 
+// The library's own version, e.g. `"1.1.0"` (static string; don't free it; never NULL; needs no
+// context). Added in 1.1: look it up optionally (`dlsym`) to tell releases apart that share an
+// ABI and schema version.
+const char *dc_version(void);
+
 // The last error on this thread (empty if none). Valid until the next failing call on the thread.
 const char *dc_last_error(void);
 
