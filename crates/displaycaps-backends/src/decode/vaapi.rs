@@ -159,11 +159,18 @@ pub(crate) fn read(path: &str) -> Read<VaInfo> {
         Ok(f) => f,
         Err(e) => {
             let reason = match e.kind() {
-                std::io::ErrorKind::PermissionDenied => UnknownReason::NotGranted,
+                std::io::ErrorKind::PermissionDenied => {
+                    crate::access::refused_reason(path, crate::access::Want::ReadWrite)
+                }
                 std::io::ErrorKind::NotFound => UnknownReason::NotExposed,
                 _ => UnknownReason::ReadError,
             };
-            return Read::err(reason, format!("{path}: {e}"));
+            let hint = if reason == UnknownReason::PermissionDenied {
+                " (the account isn't in the render group)"
+            } else {
+                ""
+            };
+            return Read::err(reason, format!("{path}: {e}{hint}"));
         }
     };
     // SAFETY: the fd stays open until after vaTerminate (`file` lives to the end of this

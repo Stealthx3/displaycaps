@@ -77,13 +77,20 @@ pub(crate) enum CecRead {
     Unreadable(UnknownReason, String),
 }
 
-/// Lists CEC device nodes (`/dev/cec*`) without opening them.
-fn nodes() -> Vec<String> {
-    let mut v: Vec<String> = std::fs::read_dir("/dev")
+/// The CEC adapters the kernel lists (`/sys/bus/cec/devices`, through `root`), without opening
+/// them, the way InputCaps finds them (refinement C-22). Sysfs stays visible in a sandbox that
+/// hides `/dev/cec*`, so a hidden node can be told apart from a missing adapter, and a fixture can
+/// list adapters too.
+pub(crate) fn nodes(root: &SystemRoot) -> Vec<String> {
+    let mut v: Vec<String> = root
+        .read_dir("/sys/bus/cec/devices")
         .map(|rd| {
-            rd.flatten()
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .filter(|n| n.starts_with("cec") && n[3..].bytes().all(|b| b.is_ascii_digit()))
+            rd.into_iter()
+                .map(|e| e.name)
+                .filter(|n| {
+                    n.strip_prefix("cec")
+                        .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -188,17 +195,30 @@ fn read_live_for(
     deadline: Option<Instant>,
     sandboxed: bool,
 ) -> Result<CecFacts, (UnknownReason, String)> {
-    let nodes = nodes();
+    let nodes = nodes(&SystemRoot::Live);
     if nodes.is_empty() {
+        return Err((
+            UnknownReason::NotExposed,
+            "no CEC adapter (/sys/bus/cec/devices); most desktop GPUs have none".into(),
+        ));
+    }
+    // The opt-ins open device nodes directly; SystemRoot refuses /dev by design.
+    if !nodes
+        .iter()
+        .any(|n| std::path::Path::new(&format!("/dev/{n}")).exists())
+    {
+        let list = nodes.join(", ");
         return Err(if sandboxed {
             (
                 UnknownReason::NotGranted,
-                "no /dev/cec* in the sandbox (Flatpak needs --device=all)".into(),
+                format!(
+                    "the kernel lists {list} but the sandbox has no /dev/cec* (Flatpak needs --device=all)"
+                ),
             )
         } else {
             (
                 UnknownReason::NotExposed,
-                "no CEC adapter (/dev/cec*); most desktop GPUs have none".into(),
+                format!("the kernel lists {list} but /dev has no node for it"),
             )
         });
     }

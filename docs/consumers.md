@@ -63,6 +63,11 @@ dc_snapshot_free(snap); dc_context_free(ctx);
   hardware.
 - **Recommend, never act.** Nothing in the library sets a mode, a KMS property or a compositor
   setting. `dc_snapshot_best_mode` returns what to ask for; your app or the compositor applies it.
+- **Bug reports.** `dc_snapshot_report_json(snap, max_bytes)` (added in 1.1) gives a redacted
+  report to attach: the `displaycaps-report-v1` envelope shared with InputCaps, with the library
+  and schema versions, a summary of endpoints and findings, and the snapshot. Redaction is applied
+  whatever the probe's options were. Over `max_bytes` (0: no cap) the snapshot is dropped and
+  `truncated` is `true`.
 
 ## Content queries
 
@@ -134,7 +139,7 @@ Every field is optional, and unknown fields are rejected (inside `content` too).
 | `environment` | The variables the probe reads (`XDG_SESSION_TYPE`, `WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR`, `XDG_CURRENT_DESKTOP`, `SNAP_INSTANCE_NAME`, `SNAP_NAME`); default: the process environment. |
 | `watch_interval_ms` | A watch also re-probes on this timer. |
 | `quirk_dirs`, `rule_dirs` | Your app's own quirk and rule packs (see [rules.md](rules.md)). |
-| `redact` | `false` turns redaction off: serial numbers and device names are returned in the clear. Leave it on for anything you log or upload. |
+| `redact` | `false` turns redaction off: serial numbers and device names are returned in the clear. Leave it on for anything you log or upload; see [privacy.md](privacy.md) for what the hash and the sink key reveal. |
 | `redaction` | A custom redaction policy object (schema `RedactionPolicy`). |
 
 ## Watching for changes
@@ -246,3 +251,9 @@ depends on the permissions your package grants; see [packaging/](../packaging/) 
 Snap templates and what each permission unlocks. A layer the sandbox hides is reported as `unknown`
 with the reason `not_granted`, never as "unsupported", and a finding names the missing permission
 (`SANDBOX_PERMISSION_MISSING`, `DECODE_DRIVER_MISSING_IN_SANDBOX`).
+
+Outside a sandbox, a device the account itself may not open (it isn't in the `video`, `render` or
+`i2c` group, and the seat gave it no access) is `unknown` with the reason `permission_denied`
+(added in 1.1), and `DEVICE_PERMISSION_DENIED` names the device. DisplayCaps tells the two apart by
+checking the file's mode and ACL: when they allow the access, a sandbox refused it (`not_granted`).
+Tell the user about a group in the first case and about your package's permissions in the second.

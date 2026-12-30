@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `docs/privacy.md`: DisplayCaps collects what the app asks for and leaves censoring to the app
+  or icereport; the existing redaction policies, the stable hash's properties, the sink key, CEC
+  names and CEC in a bundle.
+- `dc_snapshot_report_json(snap, max_bytes)`: a redacted report for bug reports (icereport), in
+  the envelope InputCaps uses (`displaycaps-report-v1`: library and schema version, generation,
+  redaction, a summary of endpoints and findings, and the snapshot, left out over `max_bytes`).
+- The unknown reason `permission_denied`: the account's own file permissions refuse a device or
+  socket, outside any sandbox. The `DEVICE_PERMISSION_DENIED` finding names what was refused
+  and the group to join.
 - `dc_version()`: the library's own version as a static string, callable without a context.
 - `displaycaps-ffi` has a `soname` feature, on by default. A library that links the crate into
   its own cdylib turns it off, so `libdisplaycaps.so.1` no longer reaches its link line.
@@ -17,6 +26,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- An idle watch no longer polls. Measured in the lab with the C watch in thread mode, idle
+  wake-ups went from 217 a second (the watch loop 197, the uevent source 10, the C forwarder 10)
+  to 4: the loop and the forwarder block until something happens, and event sources check their
+  stop flag every 250 ms instead of 100 ms. `scripts/gate-examples.sh` checks for fewer than 10.
 - The sink-key parity check runs IceCaps' shared EDID parity set (version 1.1, 21 vectors,
   pinned at IceCaps `3bca774`, the same set AudioCaps runs) in `displaycaps-parse`'s tests. The
   old check against AudioCaps v1.0.0's output, its script and its expected file are retired.
@@ -26,12 +39,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- CEC adapters are found in `/sys/bus/cec/devices` through the system root, not by listing
+  `/dev`. A sandbox that hides `/dev/cec*` is told apart from a machine without an adapter, and
+  "no adapter" is no longer reported as a sandbox gap.
 - HDMI latency raw values 252 to 254 are reserved and now read as "not given", instead of 502 to
   506 ms.
 - A parallel-installed snap is named by `SNAP_INSTANCE_NAME`, so `snap connect` fix lines name
   the right instance.
 - The CEC backend takes its sandbox verdict from the environment layer (the probe's root and
   environment), not from the real filesystem behind a fixture.
+- A permission error on the KMS card, a render node, an I2C bus or the Wayland socket was
+  always reported as `not_granted` (a sandbox permission). It is `not_granted` only when the file's
+  mode and ACL allow the access (a sandbox or security module refused it); otherwise it is
+  `permission_denied`.
 
 ### Security
 
