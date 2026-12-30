@@ -63,6 +63,11 @@ dc_snapshot_free(snap); dc_context_free(ctx);
   hardware.
 - **Recommend, never act.** Nothing in the library sets a mode, a KMS property or a compositor
   setting. `dc_snapshot_best_mode` returns what to ask for; your app or the compositor applies it.
+- **Bug reports.** `dc_snapshot_report_json(snap, max_bytes)` (added in 1.1) gives a redacted
+  report to attach: the `displaycaps-report-v1` envelope shared with InputCaps, with the library
+  and schema versions, a summary of endpoints and findings, and the snapshot. Redaction is applied
+  whatever the probe's options were. Over `max_bytes` (0: no cap) the snapshot is dropped and
+  `truncated` is `true`.
 
 ## Content queries
 

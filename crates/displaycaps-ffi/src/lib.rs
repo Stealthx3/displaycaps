@@ -38,7 +38,7 @@ use displaycaps_backends::watch::Trigger;
 use displaycaps_backends::{ProbeOptions, Runtime, SystemRoot};
 use displaycaps_model::{
     ContentRequest, EndpointClass, EndpointId, FieldGroup, LayerKind, PresentationPath, ProbeScope,
-    RedactionPolicy, Selection, Snapshot,
+    RedactionMode, RedactionPolicy, Selection, Snapshot,
 };
 use serde::Deserialize;
 
@@ -53,6 +53,10 @@ pub const DC_WATCH_DISPATCH: u32 = 0;
 
 /// Dispatch mode keeps at most this many undelivered updates.
 const MAX_PENDING: usize = 32;
+
+/// The envelope of [`dc_snapshot_report_json`], the same shape as InputCaps'
+/// `inputcaps-report-v1` (refinement C-24).
+const REPORT_FORMAT: &str = "displaycaps-report-v1";
 
 thread_local! {
     static LAST_ERROR: RefCell<CString> = RefCell::new(CString::default());
@@ -458,6 +462,94 @@ pub unsafe extern "C" fn dc_snapshot_json(snap: *const DcSnapshot) -> *mut c_cha
             set_error("snapshot is NULL");
             std::ptr::null_mut()
         }
+    }
+}
+
+/// A redacted report for an icereport bug report, as JSON (owned; free with
+/// [`dc_string_free`]): `{"format": "displaycaps-report-v1", "library_version",
+/// "schema_version", "generation", "redaction", "summary": {"endpoints": [...], "findings":
+/// [...]}, "snapshot": {...}, "truncated": false}`, the envelope InputCaps uses. Redaction is
+/// always applied: anything the snapshot kept in the clear gets the default policy (serials
+/// hashed, names masked). When `max_bytes` isn't 0 and the report is larger, the full snapshot is
+/// left out (`"snapshot": null, "truncated": true`); the summary stays. NULL when even the summary
+/// doesn't fit. Added in 1.1.
+///
+/// # Safety
+/// `snap` must be a valid snapshot.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dc_snapshot_report_json(
+    snap: *const DcSnapshot,
+    max_bytes: usize,
+) -> *mut c_char {
+    // SAFETY: caller passes a valid snapshot or NULL.
+    let Some(s) = (unsafe { snap.as_ref() }) else {
+        set_error("snapshot is NULL");
+        return std::ptr::null_mut();
+    };
+    match report(&s.snap, max_bytes) {
+        Ok(r) => owned(r),
+        Err(e) => {
+            set_error(e);
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// The redaction a report uses: anything the snapshot kept in the clear gets the default mode.
+fn report_policy(had: &RedactionPolicy) -> RedactionPolicy {
+    let d = RedactionPolicy::default();
+    let pick = |had: RedactionMode, d: RedactionMode| {
+        if had == RedactionMode::Keep { d } else { had }
+    };
+    RedactionPolicy {
+        serials: pick(had.serials, d.serials),
+        device_names: pick(had.device_names, d.device_names),
+    }
+}
+
+fn report(snap: &Snapshot, max_bytes: usize) -> Result<String, String> {
+    let mut s = snap.clone();
+    // Redaction only touches values still in the clear, so a redacted snapshot is unchanged.
+    let policy = report_policy(&s.redaction);
+    s.redact(&policy);
+    let endpoints: Vec<_> = s
+        .endpoints
+        .iter()
+        .map(|e| {
+            serde_json::json!({
+                "id": e.id,
+                "class": e.class,
+                "connector": e.connector,
+                "status": e.status,
+                "model": e.sink.as_ref().map(|k| &k.identity.model_name),
+            })
+        })
+        .collect();
+    let mut out = serde_json::json!({
+        "format": REPORT_FORMAT,
+        "library_version": env!("CARGO_PKG_VERSION"),
+        "schema_version": displaycaps_model::SCHEMA_VERSION,
+        "generation": s.generation,
+        "redaction": policy,
+        "summary": {"endpoints": endpoints, "findings": s.findings},
+        "snapshot": serde_json::Value::Null,
+        "truncated": false,
+    });
+    out["snapshot"] = serde_json::to_value(&s).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string(&out).map_err(|e| e.to_string())?;
+    if max_bytes == 0 || text.len() <= max_bytes {
+        return Ok(text);
+    }
+    out["snapshot"] = serde_json::Value::Null;
+    out["truncated"] = serde_json::Value::Bool(true);
+    let text = serde_json::to_string(&out).map_err(|e| e.to_string())?;
+    if text.len() <= max_bytes {
+        Ok(text)
+    } else {
+        Err(format!(
+            "the report summary alone is {} bytes, over max_bytes {max_bytes}",
+            text.len()
+        ))
     }
 }
 
@@ -897,6 +989,49 @@ mod tests {
         let s = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
         unsafe { dc_string_free(p) };
         s
+    }
+
+    #[test]
+    fn the_report_is_redacted_and_shrinks_to_its_summary() {
+        let ws = c(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/workstation"
+        ));
+        // SAFETY: valid strings and pointers from this library, freed once.
+        unsafe {
+            let ctx = dc_context_new_fixture(ws.as_ptr());
+            // The app asked for everything in the clear; the report redacts anyway.
+            let snap = dc_probe(ctx, std::ptr::null(), c(r#"{"redact":false}"#).as_ptr());
+            assert!(!snap.is_null());
+            let full: serde_json::Value =
+                serde_json::from_str(&take(dc_snapshot_report_json(snap, 0))).unwrap();
+            assert_eq!(full["format"], "displaycaps-report-v1");
+            assert_eq!(full["library_version"], env!("CARGO_PKG_VERSION"));
+            assert_eq!(full["schema_version"], displaycaps_model::SCHEMA_VERSION);
+            assert_eq!(full["redaction"]["serials"], "hash");
+            assert_eq!(full["truncated"], false);
+            assert!(!full["summary"]["endpoints"].as_array().unwrap().is_empty());
+            assert!(
+                !full.to_string().contains(r#""clear""#),
+                "nothing in the clear"
+            );
+            let size = full.to_string().len();
+            let small: serde_json::Value =
+                serde_json::from_str(&take(dc_snapshot_report_json(snap, size - 1))).unwrap();
+            assert_eq!(small["truncated"], true);
+            assert!(small["snapshot"].is_null());
+            assert_eq!(small["summary"], full["summary"]);
+            assert!(dc_snapshot_report_json(snap, 10).is_null());
+            assert!(
+                CStr::from_ptr(dc_last_error())
+                    .to_str()
+                    .unwrap()
+                    .contains("max_bytes")
+            );
+            assert!(dc_snapshot_report_json(std::ptr::null(), 0).is_null());
+            dc_snapshot_free(snap);
+            dc_context_free(ctx);
+        }
     }
 
     #[test]

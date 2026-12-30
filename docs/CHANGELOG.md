@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `dc_snapshot_report_json(snap, max_bytes)`: a redacted report for bug reports (icereport), in
+  the envelope InputCaps uses (`displaycaps-report-v1`: library and schema version, generation,
+  redaction, a summary of endpoints and findings, and the snapshot, left out over `max_bytes`).
 - The unknown reason `permission_denied`: the account's own file permissions refuse a device or
   socket, outside any sandbox. The `DEVICE_PERMISSION_DENIED` finding names what was refused
   and the group to join.
