@@ -92,6 +92,9 @@ pub enum Confidence {
 pub enum UnknownReason {
     /// A sandbox permission or Snap plug is missing.
     NotGranted,
+    /// The account's own file permissions refuse the access (not in the device's group, no seat
+    /// ACL), outside any sandbox. Added in 1.1.
+    PermissionDenied,
     /// A required client library is not installed.
     LibraryMissing,
     /// The service the value comes from (compositor, D-Bus service) is not running.

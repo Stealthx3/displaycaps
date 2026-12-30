@@ -101,6 +101,19 @@ uint64_t dc_snapshot_generation(const dc_snapshot *snap);
 // `snap` must be a valid snapshot.
 char *dc_snapshot_json(const dc_snapshot *snap);
 
+// A redacted report for an icereport bug report, as JSON (owned; free with
+// [`dc_string_free`]): `{"format": "displaycaps-report-v1", "library_version",
+// "schema_version", "generation", "redaction", "summary": {"endpoints": [...], "findings":
+// [...]}, "snapshot": {...}, "truncated": false}`, the envelope InputCaps uses. Redaction is
+// always applied: anything the snapshot kept in the clear gets the default policy (serials
+// hashed, names masked). When `max_bytes` isn't 0 and the report is larger, the full snapshot is
+// left out (`"snapshot": null, "truncated": true`); the summary stays. NULL when even the summary
+// doesn't fit. Added in 1.1.
+//
+// # Safety
+// `snap` must be a valid snapshot.
+char *dc_snapshot_report_json(const dc_snapshot *snap, size_t max_bytes);
+
 // Number of endpoints in the snapshot.
 //
 // # Safety

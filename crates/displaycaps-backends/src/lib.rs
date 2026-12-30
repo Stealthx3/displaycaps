@@ -18,6 +18,23 @@
 //! On Windows, [`windows`] reads the environment layer and, for `displaycaps windows-facts`, the
 //! displays; the readers above exist on Linux only and their layers are `unknown`.
 
+#[cfg(target_os = "linux")]
+mod access;
+/// Permission bits and ACLs of device nodes are Linux'; elsewhere no reader opens one.
+#[cfg(not(target_os = "linux"))]
+mod access {
+    use displaycaps_model::UnknownReason;
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum Want {
+        Read,
+        ReadWrite,
+    }
+
+    pub(crate) fn refused_reason(_: &str, _: Want) -> UnknownReason {
+        UnknownReason::PermissionDenied
+    }
+}
 pub mod cec;
 pub mod compositor;
 pub mod ddc;

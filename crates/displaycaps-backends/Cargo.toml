@@ -24,7 +24,7 @@ ash.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 drm.workspace = true
 drm-ffi.workspace = true
-nix = { workspace = true, features = ["ioctl"] }
+nix = { workspace = true, features = ["ioctl", "fs", "user"] }
 wayland-client.workspace = true
 wayland-protocols.workspace = true
 wayland-protocols-wlr.workspace = true

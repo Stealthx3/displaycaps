@@ -138,13 +138,26 @@ fn family_of(id: &str, like: &str) -> DistroFamily {
     }
 }
 
-/// Whether the app runs in a snap: `SNAP_NAME` in the environment, or the capture's note for a
+/// The snap's name as `snap connect` wants it: `SNAP_INSTANCE_NAME` first, so a parallel install
+/// (`player_beta`) is named correctly, then `SNAP_NAME`.
+pub(crate) fn snap_name(env: &Env) -> Option<String> {
+    env.get("SNAP_INSTANCE_NAME")
+        .or_else(|| env.get("SNAP_NAME"))
+}
+
+/// Whether the app runs in a snap: [`snap_name`] in the environment, or the capture's note for a
 /// fixture without an environment.
 pub(crate) fn in_snap(root: &SystemRoot, env: &Env) -> bool {
     match root {
         SystemRoot::Fixture(f) if env.is_absent() => f.manifest().sandbox.snap,
-        _ => env.get("SNAP_NAME").is_some(),
+        _ => snap_name(env).is_some(),
     }
+}
+
+/// Whether the app runs in a Flatpak or a snap, by the same reading the environment layer uses
+/// (through `root` and the probe's environment, never the real system behind a fixture).
+pub(crate) fn sandboxed(root: &SystemRoot, env: &Env) -> bool {
+    root.exists("/.flatpak-info") || in_snap(root, env)
 }
 
 fn sandbox(root: &SystemRoot, env: &Env, now: u64) -> Value<Sandbox> {
@@ -171,7 +184,9 @@ fn sandbox(root: &SystemRoot, env: &Env, now: u64) -> Value<Sandbox> {
             Sandbox::Snap { connected, missing },
             prov(
                 LayerKind::Environment,
-                Source::derived("SNAP_NAME and the sockets and files the snap can reach"),
+                Source::derived(
+                    "SNAP_INSTANCE_NAME or SNAP_NAME, and the sockets and files the snap can reach",
+                ),
                 now,
             ),
         );

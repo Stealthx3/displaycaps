@@ -130,6 +130,7 @@ pub fn enum_name<T: Serialize>(v: &T) -> J {
 /// System-wide facts.
 pub fn global(s: &Snapshot) -> Facts {
     let mut f = Facts::default();
+    permission_facts(&mut f, s);
     let Some(env) = &s.environment else {
         return f;
     };
@@ -177,6 +178,38 @@ pub fn global(s: &Snapshot) -> Facts {
             .map_or(J::Null, |c| enum_name(&c.kind))
     });
     f
+}
+
+/// `g.permission.denied`: the detail of every value or layer that is unknown because the account's
+/// own file permissions refused it (`permission_denied`), in order and without repeats. Absent
+/// when there is none.
+fn permission_facts(f: &mut Facts, s: &Snapshot) {
+    fn walk(j: &J, out: &mut Vec<String>) {
+        match j {
+            J::Object(o) => {
+                if o.get("reason") == Some(&json!("permission_denied")) {
+                    let d = o
+                        .get("detail")
+                        .and_then(J::as_str)
+                        .unwrap_or("a device node")
+                        .to_string();
+                    if !out.contains(&d) {
+                        out.push(d);
+                    }
+                }
+                o.values().for_each(|v| walk(v, out));
+            }
+            J::Array(a) => a.iter().for_each(|v| walk(v, out)),
+            _ => {}
+        }
+    }
+    let mut out = vec![];
+    if let Ok(j) = serde_json::to_value(s) {
+        walk(&j, &mut out);
+    }
+    if !out.is_empty() {
+        f.set("g.permission.denied", json!(out));
+    }
 }
 
 /// System-wide facts that don't come from the environment layer: what the application said it

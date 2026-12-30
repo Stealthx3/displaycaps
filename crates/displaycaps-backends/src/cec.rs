@@ -81,13 +81,20 @@ pub(crate) enum CecRead {
     Unreadable(UnknownReason, String),
 }
 
-/// Lists CEC device nodes (`/dev/cec*`) without opening them.
-fn nodes() -> Vec<String> {
-    let mut v: Vec<String> = std::fs::read_dir("/dev")
+/// The CEC adapters the kernel lists (`/sys/bus/cec/devices`, through `root`), without opening
+/// them, the way InputCaps finds them (refinement C-22). Sysfs stays visible in a sandbox that
+/// hides `/dev/cec*`, so a hidden node can be told apart from a missing adapter, and a fixture can
+/// list adapters too.
+pub(crate) fn nodes(root: &SystemRoot) -> Vec<String> {
+    let mut v: Vec<String> = root
+        .read_dir("/sys/bus/cec/devices")
         .map(|rd| {
-            rd.flatten()
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .filter(|n| n.starts_with("cec") && n[3..].bytes().all(|b| b.is_ascii_digit()))
+            rd.into_iter()
+                .map(|e| e.name)
+                .filter(|n| {
+                    n.strip_prefix("cec")
+                        .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -149,6 +156,7 @@ pub(crate) fn read(
     requested: bool,
     wanted: Option<&Wanted>,
     deadline: Option<Instant>,
+    sandboxed: bool,
 ) -> CecRead {
     if !requested {
         return CecRead::Unreadable(
@@ -167,7 +175,7 @@ pub(crate) fn read(
                 "the capture has no CEC facts".into(),
             ),
         },
-        SystemRoot::Live => match read_live_for(wanted, deadline) {
+        SystemRoot::Live => match read_live_for(wanted, deadline, sandboxed) {
             Ok(f) => CecRead::Facts(f, true),
             Err((r, d)) => CecRead::Unreadable(r, d),
         },
@@ -179,27 +187,42 @@ static BUSY: Mutex<()> = Mutex::new(());
 
 /// Reads every configured CEC adapter (`displaycaps cec-facts` and the capture tool).
 pub fn read_live() -> Result<CecFacts, (UnknownReason, String)> {
-    read_live_for(None, None)
+    let sandboxed =
+        crate::environment::sandboxed(&SystemRoot::Live, &crate::environment::Env::Process);
+    read_live_for(None, None, sandboxed)
 }
 
 /// Reads the configured adapters in `wanted` (all with `None`), stopping at `deadline`.
+/// `sandboxed` is the environment layer's verdict, which words the answer when there is no node.
 fn read_live_for(
     wanted: Option<&Wanted>,
     deadline: Option<Instant>,
+    sandboxed: bool,
 ) -> Result<CecFacts, (UnknownReason, String)> {
-    let nodes = nodes();
+    let nodes = nodes(&SystemRoot::Live);
     if nodes.is_empty() {
-        let sandboxed =
-            std::path::Path::new("/.flatpak-info").exists() || std::env::var_os("SNAP").is_some();
+        return Err((
+            UnknownReason::NotExposed,
+            "no CEC adapter (/sys/bus/cec/devices); most desktop GPUs have none".into(),
+        ));
+    }
+    // The opt-ins open device nodes directly; SystemRoot refuses /dev by design.
+    if !nodes
+        .iter()
+        .any(|n| std::path::Path::new(&format!("/dev/{n}")).exists())
+    {
+        let list = nodes.join(", ");
         return Err(if sandboxed {
             (
                 UnknownReason::NotGranted,
-                "no /dev/cec* in the sandbox (Flatpak needs --device=all)".into(),
+                format!(
+                    "the kernel lists {list} but the sandbox has no /dev/cec* (Flatpak needs --device=all)"
+                ),
             )
         } else {
             (
                 UnknownReason::NotExposed,
-                "no CEC adapter (/dev/cec*); most desktop GPUs have none".into(),
+                format!("the kernel lists {list} but /dev has no node for it"),
             )
         });
     }

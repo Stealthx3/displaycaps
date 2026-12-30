@@ -829,6 +829,22 @@
       }
     },
     {
+      "code": "DEVICE_PERMISSION_DENIED",
+      "severity": "warning",
+      "hop": "environment",
+      "scope": "system",
+      "description": "The account's own file permissions refuse a device or socket a layer needs (not in its group, no seat ACL); no sandbox is involved.",
+      "when": {
+        "nonempty": "g.permission.denied"
+      },
+      "evidence": [
+        "g.permission.denied"
+      ],
+      "hint": {
+        "generic": "Your account can't open what these reads need: {g.permission.denied}. For a device node, add the account to its group (usually video, render or i2c) and log in again, or run the app from the logged-in seat; a session socket must belong to the account that runs the app."
+      }
+    },
+    {
       "code": "APP_FORMAT_BELOW_PATH",
       "severity": "info",
       "hop": "application",

@@ -247,6 +247,7 @@ version = "1.1.0-dev"
 dependencies = [
  "displaycaps-model",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

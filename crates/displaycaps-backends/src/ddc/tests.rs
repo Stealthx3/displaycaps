@@ -668,3 +668,17 @@ fn opt_ins_run_only_when_the_application_asks() {
     assert!(s.endpoints.iter().all(|e| e.id.0 == "card1-HDMI-A-1"));
     assert!(chain(&s, "card1-HDMI-A-1").is_some_and(|d| d.cec.is_some()));
 }
+
+#[test]
+fn cec_adapters_are_listed_from_sysfs_through_the_root() {
+    let f = crate::testutil::TempFixture::new("ID=debian\n");
+    let bus = f.path().join("root/sys/bus/cec/devices");
+    std::fs::create_dir_all(&bus).unwrap();
+    for n in ["cec1", "cec0", "cecx", "cec"] {
+        std::fs::create_dir_all(bus.join(n)).unwrap();
+    }
+    let root = SystemRoot::fixture(f.path()).unwrap();
+    assert_eq!(crate::cec::nodes(&root), ["cec0", "cec1"]);
+    let none = crate::testutil::TempFixture::new("ID=debian\n");
+    assert!(crate::cec::nodes(&SystemRoot::fixture(none.path()).unwrap()).is_empty());
+}

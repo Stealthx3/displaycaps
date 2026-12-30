@@ -1,0 +1,29 @@
+{
+  "schema": "icecaps-parity-edid-facts-v1",
+  "vector": "lab-deck-panel-800p",
+  "result": "ok",
+  "identity": {
+    "edid_version": "1.4",
+    "manufacturer_id": "0x31d8",
+    "manufacturer_pnp": "LNX",
+    "product_code": 4098,
+    "week": 0,
+    "year": 2026,
+    "name": "IceSuite Pane",
+    "sink_key": "LNX-1002"
+  },
+  "structure": {
+    "length": 128,
+    "extension_count": 0,
+    "missing_extensions": 0,
+    "base_checksum_ok": true,
+    "extension_tags": [],
+    "cta_blocks": []
+  },
+  "audio": {
+    "sads": [],
+    "speaker_allocation": null
+  },
+  "hdmi": null,
+  "hdmi_forum": null
+}

@@ -62,13 +62,25 @@ pub struct WatchEvent {
 /// A handle that triggers a watch from any thread (for the C ABI, which keeps the watch itself on
 /// its event thread). Triggering a finished watch does nothing.
 #[derive(Debug, Clone)]
-pub struct Trigger(mpsc::Sender<Cause>);
+pub struct Trigger(mpsc::Sender<Cause>, Arc<AtomicBool>);
 
 impl Trigger {
     /// Asks the watch to re-probe now.
     pub fn fire(&self) {
         let _ = self.0.send(Cause::Manual);
     }
+
+    /// Stops the watch loop: [`Watch::recv`] then returns `None` once the updates already sent
+    /// are taken. Dropping the [`Watch`] still joins its threads.
+    pub fn stop(&self) {
+        stop(&self.1, &self.0);
+    }
+}
+
+/// Sets the stop flag and wakes the loop, which blocks on its channel while idle.
+fn stop(flag: &AtomicBool, wake: &mpsc::Sender<Cause>) {
+    flag.store(true, Ordering::SeqCst);
+    let _ = wake.send(Cause::Manual);
 }
 
 /// A running watch. Dropping it stops the watch thread.
@@ -115,7 +127,7 @@ impl Watch {
 
     /// A handle that triggers this watch from another thread.
     pub fn trigger_handle(&self) -> Trigger {
-        Trigger(self.trigger.clone())
+        Trigger(self.trigger.clone(), self.stop.clone())
     }
 
     /// Waits for the next update.
@@ -136,19 +148,16 @@ impl Watch {
 
 impl Drop for Watch {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::SeqCst);
+        stop(&self.stop, &self.trigger);
         if let Some(h) = self.handle.take() {
             let _ = h.join();
         }
-        // Each source looks at the stop flag at least every 100 ms (or after one KMS read).
+        // Each source looks at the stop flag at least every 250 ms (or after one KMS read).
         for h in self.sources.drain(..) {
             let _ = h.join();
         }
     }
 }
-
-/// How often the loop looks at the stop flag and the timer.
-const TICK: Duration = Duration::from_millis(5);
 
 fn run(
     root: SystemRoot,
@@ -184,14 +193,29 @@ fn run(
     let mut next_timer = opts.watch_interval.map(|d| Instant::now() + d);
     while !stop.load(Ordering::SeqCst) {
         let mut causes = vec![];
-        if let Ok(c) = triggers.recv_timeout(TICK) {
-            // Coalesce a burst of triggers into one re-probe.
-            causes.push(c);
-            while let Ok(c) = triggers.try_recv() {
-                if !causes.contains(&c) {
-                    causes.push(c);
+        // Idle, the loop sleeps in the channel until a trigger, the timer or a stop (which also
+        // sends a wake-up): no polling (refinement C-23).
+        let got = match next_timer {
+            Some(at) => triggers.recv_timeout(at.saturating_duration_since(Instant::now())),
+            None => triggers
+                .recv()
+                .map_err(|_| mpsc::RecvTimeoutError::Disconnected),
+        };
+        match got {
+            Ok(c) => {
+                // Coalesce a burst of triggers into one re-probe.
+                causes.push(c);
+                while let Ok(c) = triggers.try_recv() {
+                    if !causes.contains(&c) {
+                        causes.push(c);
+                    }
                 }
             }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => return,
+        }
+        if stop.load(Ordering::SeqCst) {
+            return;
         }
         if let (Some(at), Some(every)) = (next_timer, opts.watch_interval)
             && Instant::now() >= at
@@ -244,8 +268,11 @@ mod sources {
     use crate::root::SystemRoot;
     use crate::runtime::ProbeOptions;
 
-    /// How long a source blocks before looking at the stop flag.
-    const POLL: Duration = Duration::from_millis(100);
+    /// How long a source blocks before looking at the stop flag: four idle wake-ups a second per
+    /// source, and a watch stops within this long.
+    const POLL: Duration = Duration::from_millis(250);
+    /// The KMS change poll's step (its interval is at least 100 ms).
+    const KMS_STEP: Duration = Duration::from_millis(100);
 
     pub(super) fn start(
         scope: &ProbeScope,
@@ -287,7 +314,7 @@ mod sources {
             let env = Env::for_probe(&SystemRoot::Live, opts);
             let scope = scope.clone();
             let (tx, stop) = (tx.clone(), stop.clone());
-            let every = every.max(POLL);
+            let every = every.max(KMS_STEP);
             if let Ok(h) = thread::Builder::new()
                 .name("displaycaps-kms-poll".into())
                 .spawn(move || {
@@ -295,8 +322,8 @@ mod sources {
                     let mut last = drm::kms_signature(&scope, &env);
                     let mut waited = Duration::ZERO;
                     while !stop.load(Ordering::SeqCst) {
-                        thread::sleep(POLL);
-                        waited += POLL;
+                        thread::sleep(KMS_STEP);
+                        waited += KMS_STEP;
                         if waited < every {
                             continue;
                         }

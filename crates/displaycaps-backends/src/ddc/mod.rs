@@ -426,7 +426,12 @@ fn resolve(
                     }
                     match blocks.get(b) {
                         Some(Ok(x)) if x.as_slice() == edid.as_slice() => hits.push(b.clone()),
-                        Some(Err(f)) if f.reason == UnknownReason::NotGranted => {
+                        Some(Err(f))
+                            if matches!(
+                                f.reason,
+                                UnknownReason::NotGranted | UnknownReason::PermissionDenied
+                            ) =>
+                        {
                             denied.get_or_insert_with(|| f.clone());
                         }
                         _ => {}
@@ -526,13 +531,18 @@ impl MonitorFacts {
 
 fn open_failure(bus: &str, e: &io::Error, sandboxed: bool) -> Failure {
     let reason = match e.raw_os_error() {
-        Some(1 | 13) => UnknownReason::NotGranted,
+        Some(1 | 13) => {
+            crate::access::refused_reason(&format!("/dev/{bus}"), crate::access::Want::ReadWrite)
+        }
         Some(2) if sandboxed => UnknownReason::NotGranted,
         Some(2 | 6 | 19) => UnknownReason::NotExposed,
         _ => UnknownReason::ReadError,
     };
     let detail = match e.raw_os_error() {
         Some(16) => format!("/dev/{bus}: a kernel driver holds the address"),
+        Some(1 | 13) if reason == UnknownReason::NotGranted => {
+            format!("/dev/{bus}: refused by the sandbox (a snap needs the i2c interface)")
+        }
         Some(1 | 13) => format!("/dev/{bus}: no permission (the i2c group, or a udev rule)"),
         Some(2) if sandboxed => format!(
             "no /dev/{bus} in the sandbox (Flatpak needs --device=all; a snap the i2c interface)"

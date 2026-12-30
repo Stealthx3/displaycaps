@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Differences from the expected answers that are filed as bugs (P0 gate: "both libraries pass every
+# vector, or each difference is a filed bug with its fix planned"). One line per field:
+# vector<TAB>library<TAB>field (JSON path in the facts)<TAB>bug (where it is filed)<TAB>note
+# The runner fails on a difference not listed here, and on a line here that no longer differs.

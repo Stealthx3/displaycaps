@@ -655,6 +655,11 @@
           "const": "not_granted"
         },
         {
+          "description": "The account's own file permissions refuse the access (not in the device's group, no seat\nACL), outside any sandbox. Added in 1.1.",
+          "type": "string",
+          "const": "permission_denied"
+        },
+        {
           "description": "A required client library is not installed.",
           "type": "string",
           "const": "library_missing"

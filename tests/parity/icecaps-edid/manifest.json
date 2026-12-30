@@ -1,0 +1,412 @@
+{
+  "set": "icecaps-parity-edid",
+  "version": "1.1",
+  "schema": "icecaps-parity-edid-facts-v1",
+  "generator": "tools/parity/build.py",
+  "vectors": [
+    {
+      "name": "empty",
+      "edid": "edid/empty.bin",
+      "expected": "expected/empty.json",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "length": 0,
+      "result": "empty",
+      "what": "An empty EDID file: a connector with nothing attached. Both parsers must refuse it as empty",
+      "source": {
+        "repo": "audiocaps",
+        "tag": "v1.1.3",
+        "commit": "e9dfe6d367de2b50885a54f50a55bdca457dc406",
+        "path": "tests/fixtures/htpc/root/sys/devices/pci0000:00/0000:00:03.1/0000:07:00.0/0000:08:00.0/0000:09:00.0/drm/card1/card1-Writeback-1/edid",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "transforms": []
+    },
+    {
+      "name": "qemu-virtual",
+      "edid": "edid/qemu-virtual.bin",
+      "expected": "expected/qemu-virtual.json",
+      "sha256": "e2020bcce3f0c2edfbd7be364150dd7d45e737f75df86433308bcba84f9079c1",
+      "length": 256,
+      "result": "ok",
+      "what": "QEMU's virtual monitor (EDID 1.4, CTA extension without audio). Not a real device",
+      "source": {
+        "repo": "audiocaps",
+        "tag": "v1.1.3",
+        "commit": "e9dfe6d367de2b50885a54f50a55bdca457dc406",
+        "path": "tests/fixtures/lab-pipewire/root/sys/devices/pci0000:00/0000:00:01.0/drm/card0/card0-Virtual-1/edid",
+        "sha256": "e2020bcce3f0c2edfbd7be364150dd7d45e737f75df86433308bcba84f9079c1"
+      },
+      "transforms": []
+    },
+    {
+      "name": "tv-hdmi",
+      "edid": "edid/tv-hdmi.bin",
+      "expected": "expected/tv-hdmi.json",
+      "sha256": "8ea1a83f3692894075d1820bd5f5ea7ab6c6ce27e04cfde55b7bdd5ae07fc4a7",
+      "length": 256,
+      "result": "ok",
+      "what": "A TV on HDMI: CTA extension with audio descriptors, speaker allocation, HDMI and HDMI Forum blocks. Serials already zeroed in the source; the model name becomes a placeholder",
+      "source": {
+        "repo": "audiocaps",
+        "tag": "v1.1.3",
+        "commit": "e9dfe6d367de2b50885a54f50a55bdca457dc406",
+        "path": "tests/fixtures/synthetic-hdmi-earc-cec/root/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/drm/card0/card0-HDMI-A-1/edid",
+        "sha256": "3f7f4b4f5418ea15660fbe2895eccf8e043e77d8f9d196d5e0c6d2baae673d4e"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed"
+      ]
+    },
+    {
+      "name": "monitor-dp-a",
+      "edid": "edid/monitor-dp-a.bin",
+      "expected": "expected/monitor-dp-a.json",
+      "sha256": "7a400823f407e61fa161cfa07aec5cc826461ecc6bb9192f2c35046bea4a7c14",
+      "length": 384,
+      "result": "ok",
+      "what": "A DisplayPort monitor with three blocks. Serials redacted and the model name already a placeholder in the source",
+      "source": {
+        "repo": "displaycaps",
+        "tag": "v1.0.0",
+        "commit": "287b95382fe6f59a9a9dfd2a3921c4b2c2eac928",
+        "path": "tests/fixtures/workstation/root/sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/drm/card1/card1-DP-2/edid",
+        "sha256": "7a400823f407e61fa161cfa07aec5cc826461ecc6bb9192f2c35046bea4a7c14"
+      },
+      "transforms": []
+    },
+    {
+      "name": "monitor-dp-b",
+      "edid": "edid/monitor-dp-b.bin",
+      "expected": "expected/monitor-dp-b.json",
+      "sha256": "95275112dd7be45a400dfa0efe2ea270e54eb4e968da20551160218164b0eb7b",
+      "length": 256,
+      "result": "ok",
+      "what": "A DisplayPort monitor with a CTA extension. Serials redacted and the model name already a placeholder in the source",
+      "source": {
+        "repo": "displaycaps",
+        "tag": "v1.0.0",
+        "commit": "287b95382fe6f59a9a9dfd2a3921c4b2c2eac928",
+        "path": "tests/fixtures/workstation/root/sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/drm/card1/card1-DP-3/edid",
+        "sha256": "95275112dd7be45a400dfa0efe2ea270e54eb4e968da20551160218164b0eb7b"
+      },
+      "transforms": []
+    },
+    {
+      "name": "synthetic-serial-number",
+      "edid": "edid/synthetic-serial-number.bin",
+      "expected": "expected/synthetic-serial-number.json",
+      "sha256": "4e8db8fd0502dc00f80c1037df3501083ac7566ec6b2e77c683224de408a1210",
+      "length": 256,
+      "result": "ok",
+      "what": "tv-hdmi with a made-up numeric serial: the sink key's serial-hash form",
+      "source": {
+        "repo": "displaycaps",
+        "tag": "v1.0.0",
+        "commit": "287b95382fe6f59a9a9dfd2a3921c4b2c2eac928",
+        "path": "tests/fixtures/parity/edid/synthetic-serial-number.bin",
+        "sha256": "a6a3d488549b3dd6de6677838bf660bc4139a49cf8aa21c9621ecb0d5f54d110"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed"
+      ]
+    },
+    {
+      "name": "synthetic-serial-string",
+      "edid": "edid/synthetic-serial-string.bin",
+      "expected": "expected/synthetic-serial-string.json",
+      "sha256": "6c30e872a3f08f2958c42f192c857103b9a349821ef504565cce94b28cf5d472",
+      "length": 256,
+      "result": "ok",
+      "what": "tv-hdmi with a made-up serial-number descriptor",
+      "source": {
+        "repo": "displaycaps",
+        "tag": "v1.0.0",
+        "commit": "287b95382fe6f59a9a9dfd2a3921c4b2c2eac928",
+        "path": "tests/fixtures/parity/edid/synthetic-serial-string.bin",
+        "sha256": "6f930a62fd4581d57fb7059a938c11cce2bf8598de19f8769697dbfbb668091a"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed"
+      ]
+    },
+    {
+      "name": "synthetic-serial-both",
+      "edid": "edid/synthetic-serial-both.bin",
+      "expected": "expected/synthetic-serial-both.json",
+      "sha256": "129a28c9b0636653765ceb0a814d311aeb025347bb7b72efb1265862e749a440",
+      "length": 256,
+      "result": "ok",
+      "what": "tv-hdmi with a made-up numeric serial and serial descriptor (joined by /)",
+      "source": {
+        "repo": "displaycaps",
+        "tag": "v1.0.0",
+        "commit": "287b95382fe6f59a9a9dfd2a3921c4b2c2eac928",
+        "path": "tests/fixtures/parity/edid/synthetic-serial-both.bin",
+        "sha256": "0b91063ef7817c3dd4b03f8cf5fa270defeb9f5c6160a0d9ca94a3a047e48974"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed"
+      ]
+    },
+    {
+      "name": "synthetic-invalid-pnp",
+      "edid": "edid/synthetic-invalid-pnp.bin",
+      "expected": "expected/synthetic-invalid-pnp.json",
+      "sha256": "a213debe3d48c91d1481a62c4027cc1af7753edf550e021450b261c14a463598",
+      "length": 256,
+      "result": "ok",
+      "what": "tv-hdmi with an all-zero manufacturer id and a made-up serial: the raw-hex sink key form",
+      "source": {
+        "repo": "displaycaps",
+        "tag": "v1.0.0",
+        "commit": "287b95382fe6f59a9a9dfd2a3921c4b2c2eac928",
+        "path": "tests/fixtures/parity/edid/synthetic-invalid-pnp.bin",
+        "sha256": "7e82b454676b7c81ad9387e40367bd2280fdd1131b552b946852a5416ab268e7"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed"
+      ]
+    },
+    {
+      "name": "synthetic-no-name",
+      "edid": "edid/synthetic-no-name.bin",
+      "expected": "expected/synthetic-no-name.json",
+      "sha256": "789e2c97d47d269158fc6998a7d61775433e76cc94ed907eee924083e1e6e8b5",
+      "length": 256,
+      "result": "ok",
+      "what": "tv-hdmi with its name descriptor retagged to a dummy descriptor: no model name. The dummy keeps the old text, which becomes the placeholder too",
+      "source": {
+        "repo": "displaycaps",
+        "tag": "v1.0.0",
+        "commit": "287b95382fe6f59a9a9dfd2a3921c4b2c2eac928",
+        "path": "tests/fixtures/parity/edid/synthetic-no-name.bin",
+        "sha256": "2022d31a3f7a3f09b90ef14869a80e920ef2e6a569cc5836dfcf472cd8b22b55"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed"
+      ]
+    },
+    {
+      "name": "lab-sdr-1080p",
+      "edid": "edid/lab-sdr-1080p.bin",
+      "expected": "expected/lab-sdr-1080p.json",
+      "sha256": "6e0afab5fa4cf239de0ff9fef95a122d0503e90486da8a882b1fc8129568cd37",
+      "length": 256,
+      "result": "ok",
+      "what": "icesuite-lab's SDR 1080p display (manufacturer LNX, built by kit/edid.py). Not a real device",
+      "source": {
+        "repo": "icesuite-lab",
+        "tag": null,
+        "commit": "cbf8057cf39050e33d86be32adad42283a198ac6",
+        "path": "profiles/display/sdr-1080p.json (field \"edid\")",
+        "sha256": "6e0afab5fa4cf239de0ff9fef95a122d0503e90486da8a882b1fc8129568cd37"
+      },
+      "transforms": []
+    },
+    {
+      "name": "lab-hdr-pq-1080p",
+      "edid": "edid/lab-hdr-pq-1080p.bin",
+      "expected": "expected/lab-hdr-pq-1080p.json",
+      "sha256": "99fd43de87e8fb52c9f67cdcc4d765ea890ff8d569542bde04c5ccf7781387de",
+      "length": 256,
+      "result": "ok",
+      "what": "icesuite-lab's HDR (PQ, BT.2020) 1080p display. Not a real device",
+      "source": {
+        "repo": "icesuite-lab",
+        "tag": null,
+        "commit": "cbf8057cf39050e33d86be32adad42283a198ac6",
+        "path": "profiles/display/hdr-pq-1080p.json (field \"edid\")",
+        "sha256": "99fd43de87e8fb52c9f67cdcc4d765ea890ff8d569542bde04c5ccf7781387de"
+      },
+      "transforms": []
+    },
+    {
+      "name": "lab-hdr-pq-2160p",
+      "edid": "edid/lab-hdr-pq-2160p.bin",
+      "expected": "expected/lab-hdr-pq-2160p.json",
+      "sha256": "79f2e5812e3cee4d5e439918a35ede7be17a95cd3af64d8d11e123437b33dce1",
+      "length": 256,
+      "result": "ok",
+      "what": "icesuite-lab's 4K HDR TV with an HDMI Forum block. Not a real device",
+      "source": {
+        "repo": "icesuite-lab",
+        "tag": null,
+        "commit": "cbf8057cf39050e33d86be32adad42283a198ac6",
+        "path": "profiles/display/hdr-pq-2160p.json (field \"edid\")",
+        "sha256": "79f2e5812e3cee4d5e439918a35ede7be17a95cd3af64d8d11e123437b33dce1"
+      },
+      "transforms": []
+    },
+    {
+      "name": "lab-deck-panel-800p",
+      "edid": "edid/lab-deck-panel-800p.bin",
+      "expected": "expected/lab-deck-panel-800p.json",
+      "sha256": "092ee250e2e4f68d5db230f5ec8da007515d6054a13146cf380b1724a1a1972a",
+      "length": 128,
+      "result": "ok",
+      "what": "icesuite-lab's handheld 1280x800 panel (EDID 1.4, eDP, one block, no audio). Not a real device",
+      "source": {
+        "repo": "icesuite-lab",
+        "tag": null,
+        "commit": "cbf8057cf39050e33d86be32adad42283a198ac6",
+        "path": "profiles/display/deck-panel-800p.json (field \"edid\")",
+        "sha256": "092ee250e2e4f68d5db230f5ec8da007515d6054a13146cf380b1724a1a1972a"
+      },
+      "transforms": []
+    },
+    {
+      "name": "synthetic-latency",
+      "edid": "edid/synthetic-latency.bin",
+      "expected": "expected/synthetic-latency.json",
+      "sha256": "fff5b75720f9b4bcd30aef112c7e345924f5ab970d1d7aa0fd670ba7557e4c16",
+      "length": 256,
+      "result": "ok",
+      "what": "tv-hdmi with HDMI latency fields: video 80 ms, audio 40 ms (the A/V sync input P3 reads). Made-up values",
+      "synthetic": true,
+      "base": "tv-hdmi",
+      "source": {
+        "repo": "audiocaps",
+        "tag": "v1.1.3",
+        "commit": "e9dfe6d367de2b50885a54f50a55bdca457dc406",
+        "path": "tests/fixtures/synthetic-hdmi-earc-cec/root/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/drm/card0/card0-HDMI-A-1/edid",
+        "sha256": "3f7f4b4f5418ea15660fbe2895eccf8e043e77d8f9d196d5e0c6d2baae673d4e"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed",
+        "from tv-hdmi: HDMI VSDB latency fields set (raw video 41, audio 21); VSDB and DTD offset grown, padding shortened, checksum fixed"
+      ]
+    },
+    {
+      "name": "synthetic-latency-interlaced",
+      "edid": "edid/synthetic-latency-interlaced.bin",
+      "expected": "expected/synthetic-latency-interlaced.json",
+      "sha256": "6d55d7d0ae30173b8ba6088b0067802170d3792939b35d108df47fe561655d21",
+      "length": 256,
+      "result": "ok",
+      "what": "tv-hdmi with progressive (80 / 40 ms) and interlaced (120 / 60 ms) latency fields: parsers must report the progressive pair",
+      "synthetic": true,
+      "base": "tv-hdmi",
+      "source": {
+        "repo": "audiocaps",
+        "tag": "v1.1.3",
+        "commit": "e9dfe6d367de2b50885a54f50a55bdca457dc406",
+        "path": "tests/fixtures/synthetic-hdmi-earc-cec/root/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/drm/card0/card0-HDMI-A-1/edid",
+        "sha256": "3f7f4b4f5418ea15660fbe2895eccf8e043e77d8f9d196d5e0c6d2baae673d4e"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed",
+        "from tv-hdmi: HDMI VSDB latency fields set (raw video 41, audio 21, interlaced video 61, audio 31); VSDB and DTD offset grown, padding shortened, checksum fixed"
+      ]
+    },
+    {
+      "name": "synthetic-latency-unsupported",
+      "edid": "edid/synthetic-latency-unsupported.bin",
+      "expected": "expected/synthetic-latency-unsupported.json",
+      "sha256": "b4f1531502d2ec772edfadc27e04333a4e904dfce23c3e53aa1a6a7069233756",
+      "length": 256,
+      "result": "ok",
+      "what": "tv-hdmi with latency fields present but video 255 (no video on this path) and audio 0 (not given)",
+      "synthetic": true,
+      "base": "tv-hdmi",
+      "source": {
+        "repo": "audiocaps",
+        "tag": "v1.1.3",
+        "commit": "e9dfe6d367de2b50885a54f50a55bdca457dc406",
+        "path": "tests/fixtures/synthetic-hdmi-earc-cec/root/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/drm/card0/card0-HDMI-A-1/edid",
+        "sha256": "3f7f4b4f5418ea15660fbe2895eccf8e043e77d8f9d196d5e0c6d2baae673d4e"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed",
+        "from tv-hdmi: HDMI VSDB latency fields set (raw video 255, audio 0); VSDB and DTD offset grown, padding shortened, checksum fixed"
+      ]
+    },
+    {
+      "name": "synthetic-truncated-cta",
+      "edid": "edid/synthetic-truncated-cta.bin",
+      "expected": "expected/synthetic-truncated-cta.json",
+      "sha256": "3eac9b1757006165007c80e8f4498d6cae3d06b97579ce1556bcc41933ee44a2",
+      "length": 256,
+      "result": "ok",
+      "what": "tv-hdmi with the CTA DTD offset inside the HDMI VSDB: the data block collection is truncated and the VSDB and later blocks are lost",
+      "synthetic": true,
+      "base": "tv-hdmi",
+      "source": {
+        "repo": "audiocaps",
+        "tag": "v1.1.3",
+        "commit": "e9dfe6d367de2b50885a54f50a55bdca457dc406",
+        "path": "tests/fixtures/synthetic-hdmi-earc-cec/root/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/drm/card0/card0-HDMI-A-1/edid",
+        "sha256": "3f7f4b4f5418ea15660fbe2895eccf8e043e77d8f9d196d5e0c6d2baae673d4e"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed",
+        "from tv-hdmi: CTA DTD offset moved from 115 to 60, inside a data block; checksum fixed"
+      ]
+    },
+    {
+      "name": "synthetic-missing-extension",
+      "edid": "edid/synthetic-missing-extension.bin",
+      "expected": "expected/synthetic-missing-extension.json",
+      "sha256": "f32bad66c74b876a30ab6f70c4f0904a6ca2bc3661c9659bacf7a7ae62c5564a",
+      "length": 128,
+      "result": "ok",
+      "what": "tv-hdmi's base block alone: it announces one extension block that is missing",
+      "synthetic": true,
+      "base": "tv-hdmi",
+      "source": {
+        "repo": "audiocaps",
+        "tag": "v1.1.3",
+        "commit": "e9dfe6d367de2b50885a54f50a55bdca457dc406",
+        "path": "tests/fixtures/synthetic-hdmi-earc-cec/root/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/drm/card0/card0-HDMI-A-1/edid",
+        "sha256": "3f7f4b4f5418ea15660fbe2895eccf8e043e77d8f9d196d5e0c6d2baae673d4e"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed",
+        "from tv-hdmi: only the first 128 of 256 bytes kept"
+      ]
+    },
+    {
+      "name": "synthetic-too-short",
+      "edid": "edid/synthetic-too-short.bin",
+      "expected": "expected/synthetic-too-short.json",
+      "sha256": "3d596725064fa2d006b5b18beb198c8b51a5f5fd3104ce80fc5180c882408e3a",
+      "length": 100,
+      "result": "too_short",
+      "what": "tv-hdmi cut to 100 bytes: shorter than one block, both parsers must refuse it as too short",
+      "synthetic": true,
+      "base": "tv-hdmi",
+      "source": {
+        "repo": "audiocaps",
+        "tag": "v1.1.3",
+        "commit": "e9dfe6d367de2b50885a54f50a55bdca457dc406",
+        "path": "tests/fixtures/synthetic-hdmi-earc-cec/root/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/drm/card0/card0-HDMI-A-1/edid",
+        "sha256": "3f7f4b4f5418ea15660fbe2895eccf8e043e77d8f9d196d5e0c6d2baae673d4e"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed",
+        "from tv-hdmi: only the first 100 of 256 bytes kept"
+      ]
+    },
+    {
+      "name": "synthetic-bad-header",
+      "edid": "edid/synthetic-bad-header.bin",
+      "expected": "expected/synthetic-bad-header.json",
+      "sha256": "5e5e479a24949677c91c7c4ef25d43c11eaffe6f176f69322f81167914b66096",
+      "length": 256,
+      "result": "bad_header",
+      "what": "tv-hdmi with the header's last byte 0xff instead of 0x00: both parsers must refuse it as a bad header",
+      "synthetic": true,
+      "base": "tv-hdmi",
+      "source": {
+        "repo": "audiocaps",
+        "tag": "v1.1.3",
+        "commit": "e9dfe6d367de2b50885a54f50a55bdca457dc406",
+        "path": "tests/fixtures/synthetic-hdmi-earc-cec/root/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/drm/card0/card0-HDMI-A-1/edid",
+        "sha256": "3f7f4b4f5418ea15660fbe2895eccf8e043e77d8f9d196d5e0c6d2baae673d4e"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed",
+        "from tv-hdmi: header byte 7 changed from 0x00 to 0xff; checksum fixed"
+      ]
+    }
+  ]
+}

@@ -944,6 +944,39 @@
       ]
     },
     {
+      "name": "the account can't open the KMS card",
+      "facts": {
+        "g.sandbox.kind": "none",
+        "g.permission.denied": [
+          "/dev/dri/card1: Permission denied (os error 13) (the account isn't in the video group and the seat gave no access)"
+        ]
+      },
+      "fires": [
+        "DEVICE_PERMISSION_DENIED"
+      ],
+      "silent": [
+        "SANDBOX_PERMISSION_MISSING"
+      ]
+    },
+    {
+      "name": "a sandbox refusal is not a permission problem",
+      "facts": {
+        "g.sandbox.kind": "snap",
+        "g.sandbox.required_missing": [
+          "opengl"
+        ],
+        "g.sandbox.required_fixes": [
+          "snap connect player:opengl"
+        ]
+      },
+      "fires": [
+        "SANDBOX_PERMISSION_MISSING"
+      ],
+      "silent": [
+        "DEVICE_PERMISSION_DENIED"
+      ]
+    },
+    {
       "name": "SDR render of HDR content on an HDR path",
       "facts": {
         "app.render_hdr": false,

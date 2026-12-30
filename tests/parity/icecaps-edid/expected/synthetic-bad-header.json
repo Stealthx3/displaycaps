@@ -1,0 +1,5 @@
+{
+  "schema": "icecaps-parity-edid-facts-v1",
+  "vector": "synthetic-bad-header",
+  "result": "bad_header"
+}
