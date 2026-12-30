@@ -285,22 +285,28 @@ pub(crate) fn read_planned(root: &SystemRoot, access: &KmsAccess, plan: &CardPla
             match kms_live::read_card(plan) {
                 Ok(c) => CardResult::Read(c),
                 Err(e) => {
-                    let reason = match io_reason(&e) {
-                        UnknownReason::NotExposed | UnknownReason::NotGranted => {
-                            UnknownReason::NotGranted
+                    let node = format!("/dev/dri/{}", plan.card);
+                    let reason = match e.kind() {
+                        std::io::ErrorKind::PermissionDenied => {
+                            crate::access::refused_reason(&node, crate::access::Want::Read)
                         }
-                        r => r,
+                        _ => match io_reason(&e) {
+                            UnknownReason::NotExposed | UnknownReason::NotGranted => {
+                                UnknownReason::NotGranted
+                            }
+                            r => r,
+                        },
                     };
-                    let hint = if reason == UnknownReason::NotGranted {
-                        " (Flatpak: --device=dri; Snap: the opengl interface)"
-                    } else {
-                        ""
+                    let hint = match reason {
+                        UnknownReason::NotGranted => {
+                            " (Flatpak: --device=dri; Snap: the opengl interface)"
+                        }
+                        UnknownReason::PermissionDenied => {
+                            " (the account isn't in the video group and the seat gave no access)"
+                        }
+                        _ => "",
                     };
-                    CardResult::Failed(
-                        plan.card.clone(),
-                        reason,
-                        format!("/dev/dri/{}: {e}{hint}", plan.card),
-                    )
+                    CardResult::Failed(plan.card.clone(), reason, format!("{node}: {e}{hint}"))
                 }
             }
         }

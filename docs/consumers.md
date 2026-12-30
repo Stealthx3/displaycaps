@@ -246,3 +246,9 @@ depends on the permissions your package grants; see [packaging/](../packaging/) 
 Snap templates and what each permission unlocks. A layer the sandbox hides is reported as `unknown`
 with the reason `not_granted`, never as "unsupported", and a finding names the missing permission
 (`SANDBOX_PERMISSION_MISSING`, `DECODE_DRIVER_MISSING_IN_SANDBOX`).
+
+Outside a sandbox, a device the account itself may not open (it isn't in the `video`, `render` or
+`i2c` group, and the seat gave it no access) is `unknown` with the reason `permission_denied`
+(added in 1.1), and `DEVICE_PERMISSION_DENIED` names the device. DisplayCaps tells the two apart by
+checking the file's mode and ACL: when they allow the access, a sandbox refused it (`not_granted`).
+Tell the user about a group in the first case and about your package's permissions in the second.
