@@ -139,6 +139,9 @@ so it can't fire (`pending_inputs_are_never_produced`).
 
 ## Overriding
 
-Packs load in order: the bundled pack, `/etc/displaycaps/rules/*.json`, then the app's
-directories (`ProbeOptions::rule_dirs`). A later rule replaces an earlier one with the same code;
+Packs load in order: the bundled pack, `/usr/share/displaycaps/rules.d/*.json` (shipped by a
+distribution package), `/etc/displaycaps/rules/*.json` (the 1.0 location, still read through v1),
+`/etc/displaycaps/rules.d/*.json` (the administrator's), then the app's directories
+(`ProbeOptions::rule_dirs`, or `displaycaps probe --rule-dir`). Quirk packs load the same way from
+the `quirks.d` directories. A later rule replaces an earlier one with the same code;
 a rule whose `when` is `null` turns the code off. Packs are never fetched from the network.

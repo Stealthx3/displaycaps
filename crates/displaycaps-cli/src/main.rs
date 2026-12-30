@@ -24,7 +24,7 @@ USAGE:
   displaycaps probe [--endpoint ID]... [--layer NAME]... [--decode] [--ddc] [--vcp CODES]
                     [--ddc-capabilities] [--cec] [--unbounded] [--repeat N]
                     [--quiet] [--content WxH@FPS] [--hdr FORMAT] [--depth BITS] [--codec CODEC]
-                    [--profile NAME] [--chroma FORMAT]
+                    [--profile NAME] [--chroma FORMAT] [--quirk-dir DIR]... [--rule-dir DIR]...
       Probe the live system through the runtime (per-backend deadlines, 150 ms default) and
       print the last snapshot as JSON. --endpoint limits the scope to those endpoints; --layer
       limits it to those layers (sink_chain, host_hardware, kernel_driver, kms, link, compositor,
@@ -36,7 +36,8 @@ USAGE:
       prints each probe's time to stderr; --quiet skips the JSON. --content and the options
       after it describe what the app will show (e.g. --content 3840x2160@23.976 --hdr hdr10
       --depth 10 --codec hevc --profile Main10 --chroma ycbcr420): path reports, content
-      findings and a recommendation per endpoint are computed for it. Nothing is changed.
+      findings and a recommendation per endpoint are computed for it. --quirk-dir and
+      --rule-dir add application pack directories (read after the system's). Nothing is changed.
   displaycaps capture [--out DIR] [--label NAME] [--ddc] [--cec]
       Save a redacted, passive capture of this system as a .tar.gz (default DIR: ./captures).
       --ddc and --cec add this library's DDC/CI and CEC facts (read-only queries).
@@ -213,6 +214,8 @@ fn cmd_probe(args: &[String]) -> Result<(), String> {
     let mut ddc_caps = false;
     let mut cec = false;
     let mut content: Option<displaycaps_model::ContentRequest> = None;
+    let mut quirk_dirs: Vec<String> = vec![];
+    let mut rule_dirs: Vec<String> = vec![];
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -246,6 +249,12 @@ fn cmd_probe(args: &[String]) -> Result<(), String> {
             }
             "--ddc-capabilities" => ddc_caps = true,
             "--cec" => cec = true,
+            "--quirk-dir" => {
+                quirk_dirs.push(it.next().ok_or("--quirk-dir needs a directory")?.clone())
+            }
+            "--rule-dir" => {
+                rule_dirs.push(it.next().ok_or("--rule-dir needs a directory")?.clone())
+            }
             "--content" | "--hdr" | "--depth" | "--codec" | "--profile" | "--chroma" => {
                 let v = it.next().ok_or_else(|| format!("{a} needs a value"))?;
                 content_arg(content.get_or_insert_with(Default::default), a, v)?;
@@ -270,6 +279,12 @@ fn cmd_probe(args: &[String]) -> Result<(), String> {
     }
     if let Some(c) = content {
         opts = opts.with_content(c);
+    }
+    for d in quirk_dirs {
+        opts = opts.with_quirk_dir(d);
+    }
+    for d in rule_dirs {
+        opts = opts.with_rule_dir(d);
     }
     let rt = Runtime::new(SystemRoot::Live).map_err(|e| e.to_string())?;
     let mut last = None;
