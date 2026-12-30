@@ -970,6 +970,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg_attr(windows, ignore = "the capture's paths hold ':'")]
     #[test]
     fn content_queries_through_the_c_api() {
         let dir = format!(

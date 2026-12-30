@@ -59,7 +59,7 @@ jobs:
       # Unit tests everywhere, plus the integration tests that need no capture with ':' paths.
       # One command per step: PowerShell goes on after a failing one and reports only the last.
       - name: Unit tests
-        run: cargo test --workspace --lib --bins --locked
+        run: cargo test --workspace --lib --bins --locked --no-fail-fast
       - name: CLI tests
         run: cargo test --locked -p displaycaps-cli --test cli
       - name: Rules tests
