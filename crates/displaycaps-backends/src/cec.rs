@@ -26,7 +26,9 @@
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+#[cfg(target_os = "linux")]
+use std::time::Duration;
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
@@ -34,7 +36,9 @@ use displaycaps_model::{
     CecBus, CecDevice, ChainDevice, ChainDeviceKind, Confidence, ConnectorType, Endpoint,
     LayerKind, Provenance, Source, UnknownReason, Value,
 };
-use displaycaps_parse::{cec as pcec, ids};
+use displaycaps_parse::cec as pcec;
+#[cfg(target_os = "linux")]
+use displaycaps_parse::ids;
 
 use crate::root::SystemRoot;
 
@@ -213,6 +217,7 @@ fn read_live_for(
     Ok(f)
 }
 
+#[cfg(target_os = "linux")]
 fn read_adapter(
     node: &str,
     wanted: Option<&Wanted>,
@@ -315,6 +320,16 @@ fn read_adapter(
         });
     }
     a
+}
+
+/// The kernel's CEC devices exist on Linux only, so there is no node to read elsewhere.
+#[cfg(not(target_os = "linux"))]
+fn read_adapter(node: &str, _: Option<&Wanted>, _: bool, _: Option<Instant>) -> CecAdapter {
+    CecAdapter {
+        node: node.to_string(),
+        skipped: Some("CEC devices exist on Linux only".into()),
+        ..CecAdapter::default()
+    }
 }
 
 /// The CEC physical address an EDID gives the PC (its HDMI VSDB).

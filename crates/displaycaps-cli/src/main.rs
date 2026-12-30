@@ -79,6 +79,10 @@ USAGE:
       as JSON. Get VCP Feature and Capabilities Request only. Lab tooling for the DDC/CI gate.
   displaycaps cec-facts
       Print what the configured CEC adapters' buses answer to query messages, as JSON.
+  displaycaps windows-facts
+      Windows only: print what Windows reports about the active displays (connector, exact refresh
+      rate, bit depth, HDR state, luminance) and the sources behind it, as JSON. Read-only; EDID
+      serials cleared.
   displaycaps sink <edid-file> [--keep-serial]
       Decode an EDID file into the sink record (JSON) with the bundled quirk data. The serial is
       redacted unless --keep-serial is given.
@@ -105,6 +109,7 @@ fn main() -> ExitCode {
             .map_err(|(_, d)| d)
             .and_then(|f| serde_json::to_string_pretty(&f).map_err(|e| e.to_string()))
             .map(|s| println!("{s}")),
+        Some("windows-facts") if args.len() == 1 => cmd_windows_facts(),
         Some("watch") => cmd_watch(&args[1..]),
         Some("link") => cmd_link(&args[1..]),
         Some("replay") if args.len() == 2 => SystemRoot::fixture(&args[1])
@@ -395,6 +400,29 @@ fn cmd_compositor_facts() -> Result<(), String> {
         serde_json::to_string_pretty(&f).map_err(|e| e.to_string())?
     );
     Ok(())
+}
+
+#[cfg(windows)]
+fn cmd_windows_facts() -> Result<(), String> {
+    #[derive(serde::Serialize)]
+    struct Out {
+        displays: Vec<displaycaps_backends::windows::facts::DisplaySummary>,
+        #[serde(flatten)]
+        facts: displaycaps_backends::windows::facts::WindowsFacts,
+    }
+    let facts = displaycaps_backends::windows::live::read();
+    let out = Out {
+        displays: facts.displays(),
+        facts,
+    };
+    serde_json::to_string_pretty(&out)
+        .map_err(|e| e.to_string())
+        .map(|s| println!("{s}"))
+}
+
+#[cfg(not(windows))]
+fn cmd_windows_facts() -> Result<(), String> {
+    Err("windows-facts runs on Windows only".into())
 }
 
 fn cmd_watch(args: &[String]) -> Result<(), String> {

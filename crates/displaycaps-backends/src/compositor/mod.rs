@@ -16,9 +16,64 @@
 //! the facts a capture saved (`commands/displaycaps-compositor.json`).
 
 pub mod facts;
+#[cfg(target_os = "linux")]
 mod mutter;
+#[cfg(target_os = "linux")]
 mod randr;
+#[cfg(target_os = "linux")]
 mod wayland;
+
+#[cfg(not(target_os = "linux"))]
+use elsewhere::{mutter, randr, wayland};
+
+/// Wayland, X11 and Mutter exist on Linux only; elsewhere their readers say so.
+#[cfg(not(target_os = "linux"))]
+mod elsewhere {
+    use std::sync::{atomic::AtomicBool, mpsc::Sender};
+    use std::time::Duration;
+
+    use displaycaps_model::UnknownReason;
+
+    use super::facts::Read;
+    use crate::watch::Cause;
+
+    fn none<T>(what: &str) -> Read<T> {
+        Read::err(
+            UnknownReason::NotExposed,
+            format!("{what} exists on Linux only"),
+        )
+    }
+
+    pub(crate) mod mutter {
+        use super::*;
+        use crate::compositor::facts::MutterFacts;
+        pub(crate) const SERVICE: &str = "org.gnome.Mutter.DisplayConfig";
+        pub(crate) fn read(_: Option<&str>, _: Duration, _: bool) -> Read<MutterFacts> {
+            none("Mutter")
+        }
+        pub(crate) fn present(_: Option<&str>, _: Duration, _: bool) -> Read<MutterFacts> {
+            none("Mutter")
+        }
+    }
+
+    pub(crate) mod randr {
+        use super::*;
+        use crate::compositor::facts::RandrFacts;
+        pub(crate) fn read(_: &str, _: bool, _: bool) -> Read<RandrFacts> {
+            none("X11 RandR")
+        }
+        pub(crate) fn watch(_: &str, _: &Sender<Cause>, _: &AtomicBool, _: Duration) {}
+    }
+
+    pub(crate) mod wayland {
+        use super::*;
+        use crate::compositor::facts::WaylandFacts;
+        pub(crate) fn read(_: &str, _: bool, _: bool, _: Duration) -> Read<WaylandFacts> {
+            none("Wayland")
+        }
+        pub(crate) fn watch(_: &str, _: &Sender<Cause>, _: &AtomicBool, _: Duration) {}
+    }
+}
 
 use std::collections::BTreeMap;
 use std::sync::mpsc;
@@ -137,7 +192,7 @@ pub(crate) fn access(root: &SystemRoot, env: &Env, want: Want) -> Access {
                         .get("XDG_CURRENT_DESKTOP")
                         .is_some_and(|d| d.split(':').any(|s| s.eq_ignore_ascii_case("gnome")));
                 }
-                SessionKind::None => {}
+                SessionKind::Windows | SessionKind::None => {}
             }
             if p.wayland.is_none() && p.x11.is_none() {
                 return Access::Fixture(CompRead::Unreadable(

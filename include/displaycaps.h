@@ -40,6 +40,10 @@ uint32_t dc_abi_version(void);
 // The JSON schema version snapshots follow, e.g. `"1.7.0"` (static string).
 const char *dc_schema_version(void);
 
+// The library's own version, e.g. `"1.1.0"` (static string; don't free it). Added in 1.1: look it
+// up optionally (`dlsym`/`GetProcAddress`).
+const char *dc_version(void);
+
 // The last error on this thread (empty if none). Valid until the next failing call on the thread.
 const char *dc_last_error(void);
 
@@ -167,7 +171,8 @@ dc_watch *dc_watch_new(dc_context *ctx,
 // `w` must be NULL or a valid watch.
 void dc_watch_trigger(const dc_watch *w);
 
-// The fd to poll for readability in dispatch mode (-1 in thread mode).
+// The fd to poll for readability in dispatch mode (-1 in thread mode). On Windows it is an
+// auto-reset event handle cast to `int`: wait on `(HANDLE)(intptr_t)fd`.
 //
 // # Safety
 // `w` must be a valid watch.

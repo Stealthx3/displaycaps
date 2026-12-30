@@ -22,7 +22,45 @@
 //! Nothing is kept between probes: the values (brightness, input) change. A fixture replays the
 //! facts a capture saved (`commands/displaycaps-ddc.json`).
 
+#[cfg(target_os = "linux")]
 mod i2c;
+/// The kernel's I2C devices exist on Linux only.
+#[cfg(not(target_os = "linux"))]
+mod i2c {
+    use std::io;
+    use std::time::Duration;
+
+    use super::Wire;
+
+    fn none<T>() -> io::Result<T> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "I2C devices exist on Linux only",
+        ))
+    }
+
+    pub(super) struct Bus;
+
+    impl Bus {
+        pub(super) fn open(_: &str) -> io::Result<Self> {
+            none()
+        }
+    }
+
+    pub(super) fn read_edid_block0(_: &str) -> io::Result<Vec<u8>> {
+        none()
+    }
+
+    impl Wire for Bus {
+        fn write(&mut self, _: &[u8]) -> io::Result<()> {
+            none()
+        }
+        fn read(&mut self, _: usize) -> io::Result<Vec<u8>> {
+            none()
+        }
+        fn wait(&mut self, _: Duration) {}
+    }
+}
 #[cfg(test)]
 mod tests;
 

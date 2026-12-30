@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Windows: build the Visual C++ runtime into displaycaps.exe and displaycaps.dll, so they run on a PC
+# without Microsoft's redistributable. scripts/package-windows.ps1 checks the result.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

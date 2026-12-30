@@ -4,8 +4,15 @@
  * DisplayCaps from C: probe, ask "can it show this film?" and "which mode?", watch with a
  * pollable fd.
  * Build: cc -Iinclude examples/c/probe.c -Ltarget/release -ldisplaycaps -o probe-c
- * Run:   LD_LIBRARY_PATH=target/release ./probe-c [fixture-dir]   (no argument: the live system) */
+ * Run:   LD_LIBRARY_PATH=target/release ./probe-c [fixture-dir]   (no argument: the live system)
+ * Windows (MSVC): cl /Iinclude examples\c\probe.c /link lib\displaycaps.lib, with displaycaps.dll next
+ * to the program. There the watch fd is an event handle. */
+#ifdef _WIN32
+#include <stdint.h>
+#include <windows.h>
+#else
 #include <poll.h>
+#endif
 #include <stdio.h>
 #include <string.h>
 
@@ -63,9 +70,16 @@ int main(int argc, char **argv) {
         dc_context_free(ctx);
         return 1;
     }
+#ifdef _WIN32
+    /* An auto-reset event handle, cast to int. */
+    HANDLE h = (HANDLE)(intptr_t)dc_watch_fd(w);
+    if (WaitForSingleObject(h, 10000) == WAIT_OBJECT_0)
+        dc_watch_dispatch(w);
+#else
     struct pollfd pfd = {.fd = dc_watch_fd(w), .events = POLLIN};
     if (poll(&pfd, 1, 10000) > 0)
         dc_watch_dispatch(w);
+#endif
     dc_watch_free(w);
     dc_context_free(ctx);
     return 0;

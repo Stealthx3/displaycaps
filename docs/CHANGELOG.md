@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+First steps on Windows (WS4, [WINDOWS.md](WINDOWS.md)). No change to what Linux reports, apart from
+the schema version.
+
+### Added
+
+- The library and the CLI build and run on Windows. `displaycaps.exe` needs nothing installed.
+- Windows: `displaycaps windows-facts` prints the active displays (connector, exact refresh rate, bit depth,
+  HDR state, luminance) and the sources behind them. Read-only.
+- Windows: snapshots name Windows and its build. The display layers are `unknown` (`not_implemented`) until
+  endpoints are assembled there.
+- Snapshot schema 1.1.0, additive. The new values appear only on Windows: `DistroFamily` `windows`,
+  `SessionKind` `windows` and `Sandbox` `app_container`.
+- `const char *dc_version(void)`: the library's own version string.
+- `scripts/package-windows.ps1` and a Windows CI job.
+
 ## [1.0.0] - 2026-12-12
 
 First release, Linux only. The C ABI (`libdisplaycaps.so.1`, ABI 1) and the snapshot schema v1

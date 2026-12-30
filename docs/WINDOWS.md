@@ -1,0 +1,62 @@
+# DisplayCaps for Windows (WS4, release 1.1)
+
+Status: **started 30 Dec 2026.** The library and the command-line tool build and run on Windows, and
+`displaycaps windows-facts` reads the displays. Snapshots don't hold endpoints on Windows yet: that is the
+next step. Nothing is released. Tasks are in [PLAN.md](PLAN.md) (Phase 10).
+
+## What works now
+
+| On Windows | Result |
+| --- | --- |
+| `displaycaps.exe` | Runs by itself from Command Prompt or PowerShell. The Visual C++ runtime is built in; there is nothing to install |
+| `displaycaps windows-facts` | For each active display: name, adapter, connector, resolution, exact refresh rate, bits per channel, signal encoding, whether HDR is on, whether it can be, SDR white level, peak luminance, and whether an EDID was found. Then the sources behind it |
+| `displaycaps probe` | A valid snapshot with the environment (`windows`, the build, AppContainer). Every display layer is `unknown` (`not_implemented`); `endpoints` is empty |
+| `displaycaps sink <edid-file>`, `link`, `replay`, `schema` | As on Linux; they only compute |
+| `displaycaps.dll` | The same C ABI (ABI 1) and header. In dispatch mode `dc_watch_fd` is an auto-reset event handle cast to `int` |
+| Vulkan Video (`--decode`) | The Vulkan reader builds on Windows but isn't attached to anything, because there are no endpoints |
+
+What isn't there: endpoints and every display layer in snapshots, change events (a watch re-probes on its
+timer or when the app triggers it), `displaycaps capture`, mode lists, DDC/CI, and decode through DXVA.
+
+## Sources
+
+Everything is read passively. No Direct3D device is created, no mode, colour or HDR setting is changed, and
+no output is taken over.
+
+| Fact | Source |
+| --- | --- |
+| Adapters | `IDXGIFactory1::EnumAdapters1`, `GetDesc1` |
+| Desktop colour space, bit depth, chromaticities, luminance | `IDXGIOutput6::GetDesc1` |
+| Active paths, source size, connector, exact refresh, timing | `QueryDisplayConfig` (`QDC_ONLY_ACTIVE_PATHS`) |
+| Monitor name and device path, Advanced Color state, SDR white level | `DisplayConfigGetDeviceInfo` |
+| EDID | SetupAPI: the monitor's `Device Parameters\EDID` in the registry. Serial numbers are cleared |
+| Windows build, AppContainer | Registry and `GetTokenInformation` |
+
+A path is joined to its DXGI output by the GDI device name (`\\.\DISPLAY1`), and to its monitor by the
+device path's Plug and Play instance ID.
+
+Three points that are easy to get wrong:
+
+- **Advanced Color on isn't HDR on.** Windows also turns it on for automatic colour management on SDR
+  displays. HDR counts as on only when the desktop's colour space is PQ (`…_G2084_…`).
+- **`allow_tearing` says nothing about the display.** It is DXGI's answer for the system, and a display
+  without variable refresh gets it too. Windows has no passive call that states a display's VRR range; the EDID
+  gives it.
+- **Zero means "not stated"** for bit depth, luminance and chromaticities, so it is reported as unknown.
+
+## Next steps
+
+1. Endpoints from these facts: `sink_chain` (from the EDID, with the parser Linux uses), `host_hardware`,
+   `kernel_driver` and `link`. The desktop compositor's layer (DWM) and Windows' presentation paths need new schema values; the
+   Linux ones don't fit.
+2. Mode lists, and VRR from the EDID.
+3. Change events (`WM_DISPLAYCHANGE` and device arrival) for the watch.
+4. `displaycaps capture`, with redaction, and Windows fixtures that replay on every OS.
+5. Decode through DXVA, opt-in.
+6. A run on real displays: SDR, HDR10, two monitors and a hybrid laptop.
+
+## Tested so far
+
+- Unit tests of the facts and the join on every OS, with a made-up HDR TV and SDR monitor.
+- GitHub's Windows runner (MSVC): lints, tests, the package, and the CLI alone from Command Prompt and PowerShell.
+- **Not tested: a real monitor on Windows**, HDR in particular.

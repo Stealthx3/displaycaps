@@ -6,7 +6,7 @@ members = ["crates/*"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.1.0-dev"
 edition = "2024"
 rust-version = "1.99"
 license = "LGPL-2.1-or-later"
@@ -40,6 +40,8 @@ xcb = { version = "1.7", features = ["randr"] }
 ash = "0.38"
 libloading = "0.8"
 cec_linux = "0.2"
+# Windows only (as in AudioCaps 1.2): Microsoft's windows crates, MIT OR Apache-2.0, taken under MIT.
+windows = { version = "0.62", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

@@ -349,6 +349,7 @@ fn the_bus_is_found_by_edid_when_none_is_linked() {
     assert!(matches!(&r[0], Err(f) if f.reason == UnknownReason::Timeout));
 }
 
+#[cfg(unix)]
 #[test]
 fn gpu_buses_are_only_the_gpus_own() {
     let f = crate::testutil::TempFixture::new("ID=debian\n");

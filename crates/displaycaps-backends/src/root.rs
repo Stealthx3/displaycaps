@@ -7,7 +7,7 @@
 
 use std::fs;
 use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::manifest::{CapturedCommand, Manifest};
@@ -101,26 +101,27 @@ impl FixtureRoot {
     }
 }
 
-/// Validates an absolute path and returns it relative to `/`, refusing `..` and `/dev`.
+/// Validates an absolute path and returns it relative to `/`, refusing `..` and `/dev`. Paths are
+/// logical Unix-style paths (`/proc/sys/kernel/osrelease`) on every OS, so they parse the same on Windows.
 fn relative(path: &str) -> io::Result<PathBuf> {
-    let p = Path::new(path);
-    if !p.is_absolute() {
+    let Some(rest) = path.strip_prefix('/') else {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "path must be absolute",
         ));
-    }
+    };
     let mut rel = PathBuf::new();
-    for c in p.components() {
+    for c in rest.split('/') {
         match c {
-            Component::RootDir => {}
-            Component::Normal(x) => rel.push(x),
-            _ => {
+            // As `Path::components` did: empty segments and `.` fall away.
+            "" | "." => {}
+            ".." => {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidInput,
                     "path must be normalized",
                 ));
             }
+            x => rel.push(x),
         }
     }
     if rel.starts_with("dev") {
@@ -132,6 +133,20 @@ fn relative(path: &str) -> io::Result<PathBuf> {
     Ok(rel)
 }
 
+/// The live file behind a logical path. The paths are Linux', so elsewhere nothing is read: a file
+/// that happens to be at `C:\proc` or `C:\etc` says nothing about the system.
+fn live(path: &str) -> io::Result<PathBuf> {
+    let rel = relative(path)?;
+    if cfg!(target_os = "linux") {
+        Ok(Path::new("/").join(rel))
+    } else {
+        Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "Linux paths don't exist on this system",
+        ))
+    }
+}
+
 impl SystemRoot {
     /// Opens a fixture directory.
     pub fn fixture(dir: impl AsRef<Path>) -> io::Result<Self> {
@@ -141,10 +156,7 @@ impl SystemRoot {
     /// Reads a whole file.
     pub fn read(&self, path: &str) -> io::Result<Vec<u8>> {
         match self {
-            Self::Live => {
-                let rel = relative(path)?;
-                fs::read(Path::new("/").join(rel))
-            }
+            Self::Live => fs::read(live(path)?),
             Self::Fixture(f) => fs::read(f.contained(&f.resolve(path)?)?),
         }
     }
@@ -153,9 +165,7 @@ impl SystemRoot {
     /// their content on read). Fixtures can open whatever they hold.
     pub fn can_open(&self, path: &str) -> bool {
         match self {
-            Self::Live => relative(path)
-                .and_then(|r| fs::File::open(Path::new("/").join(r)))
-                .is_ok(),
+            Self::Live => live(path).and_then(fs::File::open).is_ok(),
             Self::Fixture(_) => self.exists(path),
         }
     }
@@ -169,9 +179,7 @@ impl SystemRoot {
     /// Whether a path exists (following symlinks).
     pub fn exists(&self, path: &str) -> bool {
         match self {
-            Self::Live => relative(path)
-                .map(|r| Path::new("/").join(r).exists())
-                .unwrap_or(false),
+            Self::Live => live(path).map(|p| p.exists()).unwrap_or(false),
             Self::Fixture(f) => f
                 .resolve(path)
                 .map(|p| f.contained(&p).is_ok())
@@ -182,12 +190,16 @@ impl SystemRoot {
     /// Whether `path` is a Unix socket (following symlinks). Fixtures hold no sockets, so there it
     /// means the path exists (captures record socket paths as placeholders).
     pub fn is_socket(&self, path: &str) -> bool {
-        use std::os::unix::fs::FileTypeExt;
         match self {
-            Self::Live => relative(path)
-                .ok()
-                .and_then(|r| fs::metadata(Path::new("/").join(r)).ok())
-                .is_some_and(|m| m.file_type().is_socket()),
+            #[cfg(unix)]
+            Self::Live => {
+                use std::os::unix::fs::FileTypeExt;
+                live(path)
+                    .and_then(fs::metadata)
+                    .is_ok_and(|m| m.file_type().is_socket())
+            }
+            #[cfg(not(unix))]
+            Self::Live => false,
             Self::Fixture(_) => self.exists(path),
         }
     }
@@ -195,7 +207,7 @@ impl SystemRoot {
     /// Lists a directory, sorted by name. Entry kinds are not followed through symlinks.
     pub fn read_dir(&self, path: &str) -> io::Result<Vec<DirEntry>> {
         let dir = match self {
-            Self::Live => Path::new("/").join(relative(path)?),
+            Self::Live => live(path)?,
             Self::Fixture(f) => f.contained(&f.resolve(path)?)?,
         };
         let mut out = Vec::new();
@@ -223,7 +235,7 @@ impl SystemRoot {
     /// Reads a symlink target as stored.
     pub fn read_link(&self, path: &str) -> io::Result<String> {
         let p = match self {
-            Self::Live => Path::new("/").join(relative(path)?),
+            Self::Live => live(path)?,
             Self::Fixture(f) => f.resolve(path)?,
         };
         Ok(fs::read_link(p)?.to_string_lossy().into_owned())
