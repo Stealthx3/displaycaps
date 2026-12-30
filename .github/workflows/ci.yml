@@ -57,12 +57,15 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # Unit tests everywhere, plus the integration tests that need no capture with ':' paths.
-      - name: Tests
-        run: |
-          cargo test --workspace --lib --bins --locked
-          cargo test --locked -p displaycaps-cli --test cli
-          cargo test --locked -p displaycaps-rules --test rules
-          cargo test --locked -p displaycaps-parse --test parity
+      # One command per step: PowerShell goes on after a failing one and reports only the last.
+      - name: Unit tests
+        run: cargo test --workspace --lib --bins --locked
+      - name: CLI tests
+        run: cargo test --locked -p displaycaps-cli --test cli
+      - name: Rules tests
+        run: cargo test --locked -p displaycaps-rules --test rules
+      - name: Parity tests
+        run: cargo test --locked -p displaycaps-parse --test parity
       - name: Release build
         run: cargo build --release --locked -p displaycaps-cli -p displaycaps-ffi
       # The zip, checked: no Visual C++ runtime needed, the CLI alone from Command Prompt and

@@ -899,6 +899,7 @@ mod tests {
         .unwrap()
     }
 
+    #[cfg_attr(windows, ignore = "the capture's paths hold ':'")]
     #[test]
     fn drm_endpoints_from_a_capture() {
         let s = probe(&lab("lab-gnome"), &ProbeScope::everything());

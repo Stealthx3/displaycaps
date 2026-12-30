@@ -585,6 +585,7 @@ fn chain(s: &displaycaps_model::Snapshot, id: &str) -> Option<SinkChainDetail> {
     }
 }
 
+#[cfg_attr(windows, ignore = "the capture's paths hold ':'")]
 #[test]
 fn opt_ins_run_only_when_the_application_asks() {
     let f = chain_fixture();

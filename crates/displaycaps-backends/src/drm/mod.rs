@@ -1103,6 +1103,7 @@ mod tests {
         assert_eq!(seat0_graphical(&root()), Some(false));
     }
 
+    #[cfg_attr(windows, ignore = "the capture's paths hold ':'")]
     #[test]
     fn plan_follows_scope_and_skips_idle_cards() {
         let all = ProbeScope::everything();
