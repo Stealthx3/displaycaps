@@ -35,6 +35,8 @@ pub struct DirEntry {
 }
 
 /// The system being probed.
+// One per probe context; `PathBuf`s are larger on Windows, which is all that makes the variants differ.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone)]
 pub enum SystemRoot {
     /// The running system.
