@@ -149,7 +149,7 @@ pub(crate) fn wayland_socket_at(root: &SystemRoot, env: &Env) -> Option<String> 
     if root.is_socket(&p) {
         return Some(p);
     }
-    if env.get("SNAP_NAME").is_some()
+    if crate::environment::snap_name(env).is_some()
         && let Some(display) = env.get("WAYLAND_DISPLAY").filter(|d| !d.starts_with('/'))
         && let Some(rt) = env.get("XDG_RUNTIME_DIR")
         && let Some((parent, own)) = rt.trim_end_matches('/').rsplit_once('/')
@@ -175,7 +175,7 @@ fn x11_socket(env: &Env) -> Option<String> {
 
 /// Inferred connected plugs and missing plugs of a Snap app.
 pub(crate) fn snap(root: &SystemRoot, env: &Env) -> (Vec<String>, Vec<PermissionGap>) {
-    let name = env.get("SNAP_NAME").unwrap_or_else(|| "<snap>".into());
+    let name = crate::environment::snap_name(env).unwrap_or_else(|| "<snap>".into());
     let mut connected = vec![];
     let mut missing = vec![];
     let mut check = |ok: Option<bool>, plug_name: &str| {
@@ -376,5 +376,22 @@ mod tests {
         // Plugs that would need a device node are never judged.
         assert!(!missing.iter().any(|m| m.permission == "opengl"));
         assert!(!missing.iter().any(|m| m.permission == "gpu-2404"));
+    }
+
+    #[test]
+    fn a_parallel_install_is_named_by_its_instance_name() {
+        let env = Env::Given(
+            [
+                ("SNAP_NAME", "player"),
+                ("SNAP_INSTANCE_NAME", "player_beta"),
+                ("WAYLAND_DISPLAY", "/nonexistent/wayland-test"),
+            ]
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+        );
+        let (_, missing) = snap(&SystemRoot::Live, &env);
+        let w = missing.iter().find(|m| m.permission == "wayland").unwrap();
+        assert_eq!(w.fix, "snap connect player_beta:wayland");
     }
 }

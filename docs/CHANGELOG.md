@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Rule and quirk packs also load from `/usr/share/displaycaps/<kind>.d` (for distribution
+  packages) and `/etc/displaycaps/<kind>.d`; `/etc/displaycaps/<kind>/` is still read through v1.
+- `displaycaps probe --quirk-dir DIR --rule-dir DIR` add application pack directories.
+
+### Fixed
+
+- HDMI latency raw values 252 to 254 are reserved and now read as "not given", instead of 502 to
+  506 ms.
+- A parallel-installed snap is named by `SNAP_INSTANCE_NAME`, so `snap connect` fix lines name
+  the right instance.
+- The CEC backend takes its sandbox verdict from the environment layer (the probe's root and
+  environment), not from the real filesystem behind a fixture.
+
 ## [1.0.0] - 2026-12-12
 
 First release, Linux only. The C ABI (`libdisplaycaps.so.1`, ABI 1) and the snapshot schema v1

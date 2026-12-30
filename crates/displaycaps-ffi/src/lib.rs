@@ -130,7 +130,7 @@ struct OptionsJson {
     /// What the app will show.
     content: Option<ContentRequest>,
     /// The environment variables the probe reads (`XDG_SESSION_TYPE`, `WAYLAND_DISPLAY`,
-    /// `DISPLAY`, `XDG_RUNTIME_DIR`, `XDG_CURRENT_DESKTOP`, `SNAP_NAME`); default: the process environment.
+    /// `DISPLAY`, `XDG_RUNTIME_DIR`, `XDG_CURRENT_DESKTOP`, `SNAP_INSTANCE_NAME`, `SNAP_NAME`); default: the process environment.
     environment: Option<std::collections::BTreeMap<String, String>>,
     /// A watch re-probes by itself every this many milliseconds (default: only when triggered).
     watch_interval_ms: Option<u64>,
