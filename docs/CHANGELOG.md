@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- zbus 6.11.1 (at least 6.10): RUSTSEC-2026-0740, where one D-Bus message could end the
+  connection, panic or use up memory. DisplayCaps now calls `zbus::block_on` and no longer
+  depends on zruntime itself.
+
 ## [1.0.0] - 2026-12-12
 
 First release, Linux only. The C ABI (`libdisplaycaps.so.1`, ABI 1) and the snapshot schema v1
