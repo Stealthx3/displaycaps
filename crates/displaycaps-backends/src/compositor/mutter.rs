@@ -26,7 +26,7 @@ type StateT<'a> = (u32, Vec<MonitorT<'a>>, Vec<LogicalT<'a>>, Props<'a>);
 /// Reads Mutter's current state from the session bus at `address` (or the default one).
 /// `sandboxed`: inside Flatpak, where the bus proxy hides names the app may not talk to.
 pub(crate) fn read(address: Option<&str>, budget: Duration, sandboxed: bool) -> Read<MutterFacts> {
-    match zruntime::block_on(read_async(address, budget, sandboxed, true)) {
+    match zbus::block_on(read_async(address, budget, sandboxed, true)) {
         Ok(f) => Read::Ok(f),
         Err((r, d)) => Read::err(r, d),
     }
@@ -39,7 +39,7 @@ pub(crate) fn present(
     budget: Duration,
     sandboxed: bool,
 ) -> Read<MutterFacts> {
-    match zruntime::block_on(read_async(address, budget, sandboxed, false)) {
+    match zbus::block_on(read_async(address, budget, sandboxed, false)) {
         Ok(f) => Read::Ok(f),
         Err((r, d)) => Read::err(r, d),
     }

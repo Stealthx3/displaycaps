@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format follows
 - `docs/privacy.md`: what snapshots and captures export, the stable hash's properties
   (unsalted, short, the same across machines and apps, reversible by guessing short serials),
   the sink key, CEC names, and the capture rules.
+- `dc_version()`: the library's own version as a static string, callable without a context.
+- `displaycaps-ffi` has a `soname` feature, on by default. A library that links the crate into
+  its own cdylib turns it off, so `libdisplaycaps.so.1` no longer reaches its link line.
 
 ### Changed
 
@@ -20,18 +23,15 @@ All notable changes to this project are documented here. The format follows
   serials as `redacted-serial-<n>`, in order of first appearance, instead of hashing them, so
   nothing links one capture to the next. Email addresses are replaced. The leak check passes only
   the documentation range (it passed any address starting with `02`) and flags email addresses.
-
-### Added
-
-- `dc_version()`: the library's own version as a static string, callable without a context.
-- `displaycaps-ffi` has a `soname` feature, on by default. A library that links the crate into
-  its own cdylib turns it off, so `libdisplaycaps.so.1` no longer reaches its link line.
-
-### Changed
-
 - The soname is set only for Linux targets.
 - The examples gate fails when a tool it needs (valgrind, Mono, readelf, nm) is missing, instead
   of running without it.
+
+### Security
+
+- zbus 6.11.1 (at least 6.10): RUSTSEC-2026-0740, where one D-Bus message could end the
+  connection, panic or use up memory. DisplayCaps now calls `zbus::block_on` and no longer
+  depends on zruntime itself.
 
 ## [1.0.0] - 2026-12-12
 
