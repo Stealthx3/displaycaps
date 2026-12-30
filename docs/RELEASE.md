@@ -1,18 +1,18 @@
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
 <!-- Adapted from AudioCaps v1.0.0 (commit 24ef6cd) docs/RELEASE.md. -->
-# Release 1.0.0 (Linux)
+# Release 1.1.0 (Linux)
 
-Status: **published** 2026-12-15 as [`v1.0.0`](https://github.com/Stealthx3/displaycaps/releases/tag/v1.0.0)
-(tag on `287b953`), with the tarball and its checksum. The maintainer approved the release on
-2026-12-12 and chose "Rebuild and publish" on 2026-12-15; the tarball was rebuilt from a fresh clone
-of the tag.
+Status: **prepared** on `chore/release-1.1.0`. The coordinating session tags `v1.1.0` on `main`
+after the version PR merges. Publishing a GitHub release with the tarball is outward-facing and
+needs the maintainer's go-ahead. Release notes: `docs/release-notes/v1.1.0.md`.
 
-SHA-256 of `displaycaps-1.0.0-linux-x86_64.tar.gz`:
-`0082993956e1ea70b7b09ebeb1786c8c50d79525a441777554aa120d34b56c67`
+Previous release: 1.0.0, published 2026-12-15 as
+[`v1.0.0`](https://github.com/Stealthx3/displaycaps/releases/tag/v1.0.0) (tag on `287b953`;
+SHA-256 of the tarball `0082993956e1ea70b7b09ebeb1786c8c50d79525a441777554aa120d34b56c67`).
 
 ## What ships
 
-`displaycaps-1.0.0-linux-x86_64.tar.gz` (built by `scripts/build-portable.sh` and
+`displaycaps-1.1.0-linux-x86_64.tar.gz` (built by `scripts/build-portable.sh` and
 `scripts/package-release.sh`), with a `.sha256` file:
 
 | Path | Contents |
@@ -20,7 +20,7 @@ SHA-256 of `displaycaps-1.0.0-linux-x86_64.tar.gz`:
 | `lib/libdisplaycaps.so.1` | The library (soname `libdisplaycaps.so.1`, C ABI 1, only `dc_*` exported); `libdisplaycaps.so` links to it |
 | `include/displaycaps.h` | Generated C header |
 | `bin/displaycaps` | The command-line tool: probe, watch, capture, replay, link, sink, schema and the lab fact tools |
-| `share/displaycaps/schema/` | Snapshot JSON schema v1 (1.0.0) |
+| `share/displaycaps/schema/` | Snapshot JSON schema v1 (1.1.0) |
 | `share/displaycaps/packs/` | The bundled rule and quirk packs (compiled in; shipped as references for override packs) |
 | `share/doc/displaycaps/` | License, notice, README, changelog, architecture, consumer guide, rules reference, examples, Flatpak and Snap templates |
 
@@ -40,15 +40,15 @@ Vulkan loader are opened at run time, only for the decode opt-in.
 | CI (`.github/workflows/ci.yml`): fmt, clippy, tests, header check on ubuntu-latest | pass |
 | PII scan of the tree and the redaction check of the fixtures | clean |
 
-## Steps to cut the release (all done for 1.0.0)
+## Steps to cut the release
 
 1. Merge the release-prep branch into `main` (the coordinating session reviews and merges).
-2. The coordinating session tags `v1.0.0` on that `main` commit and pushes the tag.
-3. A GitHub release with the notes in `docs/release-notes/v1.0.0.md` (the full list is the
-   `[1.0.0]` section of `docs/CHANGELOG.md`), with the tarball and its
+2. The coordinating session tags `v1.1.0` on that `main` commit and pushes the tag.
+3. A GitHub release with the notes in `docs/release-notes/v1.1.0.md` (the full list is the
+   `[1.1.0]` section of `docs/CHANGELOG.md`), with the tarball and its
    `.sha256` attached (built in the lab:
    `scripts/lab.sh run 'bash scripts/build-portable.sh && bash scripts/gate-examples.sh && bash scripts/package-release.sh'`).
-   Publishing is outward-facing and needs the maintainer's go-ahead (given 2026-12-15).
+   Publishing is outward-facing and needs the maintainer's go-ahead.
 
 ## After 1.0
 
