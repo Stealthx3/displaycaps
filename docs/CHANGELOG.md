@@ -39,6 +39,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- CEC adapters are found in `/sys/bus/cec/devices` through the system root, not by listing
+  `/dev`. A sandbox that hides `/dev/cec*` is told apart from a machine without an adapter, and
+  "no adapter" is no longer reported as a sandbox gap.
 - HDMI latency raw values 252 to 254 are reserved and now read as "not given", instead of 502 to
   506 ms.
 - A parallel-installed snap is named by `SNAP_INSTANCE_NAME`, so `snap connect` fix lines name
