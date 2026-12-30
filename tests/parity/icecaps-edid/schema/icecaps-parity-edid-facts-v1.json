@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "icecaps-parity-edid-facts-v1",
+  "title": "IceCaps EDID parity facts, version 1",
+  "description": "What an EDID parser must report for one parity vector. The expected answers in parity/expected/ follow it, and so does each library's adapter. Hex strings are lower case.",
+  "type": "object",
+  "required": ["schema", "vector", "result"],
+  "properties": {
+    "schema": { "const": "icecaps-parity-edid-facts-v1" },
+    "vector": { "type": "string" },
+    "result": { "enum": ["ok", "empty", "too_short", "bad_header"], "description": "ok, or why the parser refused the bytes" },
+    "identity": {
+      "type": "object",
+      "required": ["edid_version", "manufacturer_id", "manufacturer_pnp", "product_code", "week", "year", "name", "sink_key"],
+      "properties": {
+        "edid_version": { "type": "string", "description": "bytes 18-19 as major.minor" },
+        "manufacturer_id": { "type": "string", "pattern": "^0x[0-9a-f]{4}$", "description": "bytes 8-9, big-endian as stored" },
+        "manufacturer_pnp": { "type": ["string", "null"], "description": "three-letter PNP code, null when a letter is outside A-Z" },
+        "product_code": { "type": "integer", "description": "bytes 10-11, little-endian" },
+        "week": { "type": "integer" },
+        "year": { "type": "integer", "description": "1990 + byte 17" },
+        "name": { "type": ["string", "null"], "description": "display product name descriptor (0xFC) text, up to the line feed, trailing spaces cut; the last one when there are several" },
+        "sink_key": { "type": ["string", "null"], "description": "AudioCaps' sink key: PNP-product[-serial hash], or rawmfg-product without a valid PNP code" }
+      }
+    },
+    "structure": {
+      "type": "object",
+      "required": ["length", "extension_count", "missing_extensions", "base_checksum_ok", "extension_tags", "cta_blocks"],
+      "properties": {
+        "length": { "type": "integer" },
+        "extension_count": { "type": "integer", "description": "byte 126" },
+        "missing_extensions": { "type": "integer", "description": "announced extension blocks absent from the bytes" },
+        "base_checksum_ok": { "type": "boolean" },
+        "extension_tags": { "type": "array", "items": { "type": "string", "pattern": "^0x[0-9a-f]{2}$" }, "description": "tag byte of every present extension block, sorted" },
+        "cta_blocks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["block", "revision", "checksum_ok", "basic_audio", "truncated", "vendor_ouis", "extended_tags"],
+            "properties": {
+              "block": { "type": "integer", "description": "1 = first extension" },
+              "revision": { "type": "integer" },
+              "checksum_ok": { "type": "boolean" },
+              "basic_audio": { "type": "boolean", "description": "byte 3 bit 6" },
+              "truncated": { "type": "boolean", "description": "the data block collection ran past its bounds" },
+              "vendor_ouis": { "type": "array", "items": { "type": "string", "pattern": "^0x[0-9a-f]{6}$" } },
+              "extended_tags": { "type": "array", "items": { "type": "integer" } }
+            }
+          }
+        }
+      }
+    },
+    "audio": {
+      "type": "object",
+      "required": ["sads", "speaker_allocation"],
+      "properties": {
+        "sads": {
+          "type": "array",
+          "description": "every Short Audio Descriptor of every CTA block, in order",
+          "items": {
+            "type": "object",
+            "required": ["raw", "format_code", "channels", "rates_hz", "lpcm_bit_depths", "max_bitrate_kbps"],
+            "properties": {
+              "raw": { "type": "string", "pattern": "^[0-9a-f]{6}$" },
+              "format_code": { "type": "integer" },
+              "channels": { "type": "integer" },
+              "rates_hz": { "type": "array", "items": { "type": "integer" } },
+              "lpcm_bit_depths": { "type": "array", "items": { "type": "integer" }, "description": "format code 1 only" },
+              "max_bitrate_kbps": { "type": ["integer", "null"], "description": "format codes 2-8 only, byte 3 x 8" }
+            }
+          }
+        },
+        "speaker_allocation": { "type": ["string", "null"], "pattern": "^[0-9a-f]{6}$", "description": "the first speaker allocation data block's 3 bytes" }
+      }
+    },
+    "hdmi": {
+      "type": ["object", "null"],
+      "description": "the first HDMI 1.x VSDB (OUI 00-0C-03)",
+      "properties": {
+        "physical_address": { "type": "string", "pattern": "^0x[0-9a-f]{4}$" },
+        "supports_ai": { "type": "boolean" },
+        "max_tmds_mhz": { "type": ["integer", "null"] },
+        "video_latency": { "$ref": "#/$defs/latency" },
+        "audio_latency": { "$ref": "#/$defs/latency" }
+      }
+    },
+    "hdmi_forum": {
+      "type": ["object", "null"],
+      "description": "the first HDMI Forum VSDB (OUI C4-5D-D8)",
+      "properties": {
+        "version": { "type": "integer" },
+        "max_tmds_mhz": { "type": "integer" },
+        "scdc": { "type": "boolean" },
+        "max_frl_rate": { "type": "integer" }
+      }
+    }
+  },
+  "$defs": {
+    "latency": {
+      "description": "null: not given (raw 0 or the latency fields absent); not_supported: raw 255; else milliseconds",
+      "oneOf": [
+        { "type": "null" },
+        { "const": "not_supported" },
+        { "type": "object", "required": ["ms"], "properties": { "ms": { "type": "integer" } } }
+      ]
+    }
+  }
+}

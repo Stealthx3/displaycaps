@@ -1,0 +1,64 @@
+{
+  "schema": "icecaps-parity-edid-facts-v1",
+  "vector": "monitor-dp-a",
+  "result": "ok",
+  "identity": {
+    "edid_version": "1.4",
+    "manufacturer_id": "0x4c2d",
+    "manufacturer_pnp": "SAM",
+    "product_code": 28954,
+    "week": 255,
+    "year": 2245,
+    "name": "MONITOR A",
+    "sink_key": "SAM-711a"
+  },
+  "structure": {
+    "length": 384,
+    "extension_count": 2,
+    "missing_extensions": 0,
+    "base_checksum_ok": true,
+    "extension_tags": [
+      "0x02",
+      "0x70"
+    ],
+    "cta_blocks": [
+      {
+        "block": 1,
+        "revision": 3,
+        "checksum_ok": true,
+        "basic_audio": true,
+        "truncated": false,
+        "vendor_ouis": [
+          "0x00001a"
+        ],
+        "extended_tags": [
+          5,
+          6
+        ]
+      }
+    ]
+  },
+  "audio": {
+    "sads": [
+      {
+        "raw": "090707",
+        "format_code": 1,
+        "channels": 2,
+        "rates_hz": [
+          32000,
+          44100,
+          48000
+        ],
+        "lpcm_bit_depths": [
+          16,
+          20,
+          24
+        ],
+        "max_bitrate_kbps": null
+      }
+    ],
+    "speaker_allocation": "010000"
+  },
+  "hdmi": null,
+  "hdmi_forum": null
+}
