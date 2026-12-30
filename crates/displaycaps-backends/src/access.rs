@@ -71,20 +71,30 @@ pub(crate) fn dac_allows(path: &str, want: Want) -> bool {
     )
 }
 
-/// `system.posix_acl_access` as (tag, perm, id) entries, when the file has one.
+/// `system.posix_acl_access` as (tag, perm, id) entries, when the file has one. A long ACL
+/// (more than the first buffer holds) is read again at the size the kernel reports.
 fn read_acl(path: &str) -> Option<Vec<(u16, u16, u32)>> {
     let c = std::ffi::CString::new(path).ok()?;
     let name = c"system.posix_acl_access";
-    let mut buf = [0u8; 512];
-    // SAFETY: `c` and `name` are NUL-terminated; `buf` is writable for its full length.
-    let n = unsafe {
-        nix::libc::getxattr(
-            c.as_ptr(),
-            name.as_ptr(),
-            buf.as_mut_ptr().cast(),
-            buf.len(),
-        )
+    let get = |buf: &mut [u8]| {
+        // SAFETY: `c` and `name` are NUL-terminated; `buf` is writable for its full length (a
+        // zero length asks only for the size and writes nothing).
+        unsafe {
+            nix::libc::getxattr(
+                c.as_ptr(),
+                name.as_ptr(),
+                buf.as_mut_ptr().cast(),
+                buf.len(),
+            )
+        }
     };
+    let mut buf = vec![0u8; 512];
+    let mut n = get(&mut buf);
+    if n < 0 && nix::errno::Errno::last() == nix::errno::Errno::ERANGE {
+        let size = usize::try_from(get(&mut [])).ok()?;
+        buf = vec![0u8; size];
+        n = get(&mut buf);
+    }
     let n = usize::try_from(n).ok()?;
     parse_acl(buf.get(..n)?)
 }
@@ -208,6 +218,43 @@ mod tests {
         }
         assert_eq!(parse_acl(&raw).unwrap(), acl);
         assert!(parse_acl(&[1, 0, 0, 0]).is_none());
+    }
+
+    #[test]
+    fn a_long_acl_is_read_in_full() {
+        // 80 named-group entries make the ACL 4 + 85 * 8 = 684 bytes, past the first buffer.
+        let dir = std::env::temp_dir().join(format!("dc-acl-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("node");
+        std::fs::write(&f, "").unwrap();
+        let mut entries = vec![(0x01u16, 6u16, u32::MAX), (0x04, 0, u32::MAX)];
+        entries.extend((0..80).map(|g| (0x08, 4, 50_000 + g)));
+        entries.extend([(0x10, 6, u32::MAX), (0x20, 0, u32::MAX)]);
+        let mut raw = 2u32.to_le_bytes().to_vec();
+        for (t, p, i) in &entries {
+            raw.extend_from_slice(&t.to_le_bytes());
+            raw.extend_from_slice(&p.to_le_bytes());
+            raw.extend_from_slice(&i.to_le_bytes());
+        }
+        let path = std::ffi::CString::new(f.to_str().unwrap()).unwrap();
+        // SAFETY: NUL-terminated strings and a buffer valid for its length.
+        let rc = unsafe {
+            nix::libc::setxattr(
+                path.as_ptr(),
+                c"system.posix_acl_access".as_ptr(),
+                raw.as_ptr().cast(),
+                raw.len(),
+                0,
+            )
+        };
+        if rc != 0 {
+            // A filesystem without POSIX ACLs (tmpfs without the option): nothing to check.
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
+        let got = read_acl(f.to_str().unwrap()).expect("the whole ACL");
+        assert_eq!(got.len(), entries.len());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
