@@ -134,7 +134,7 @@ Every field is optional, and unknown fields are rejected (inside `content` too).
 | `environment` | The variables the probe reads (`XDG_SESSION_TYPE`, `WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR`, `XDG_CURRENT_DESKTOP`, `SNAP_NAME`); default: the process environment. |
 | `watch_interval_ms` | A watch also re-probes on this timer. |
 | `quirk_dirs`, `rule_dirs` | Your app's own quirk and rule packs (see [rules.md](rules.md)). |
-| `redact` | `false` turns redaction off: serial numbers and device names are returned in the clear. Leave it on for anything you log or upload. |
+| `redact` | `false` turns redaction off: serial numbers and device names are returned in the clear. Leave it on for anything you log or upload; see [privacy.md](privacy.md) for what the hash and the sink key reveal. |
 | `redaction` | A custom redaction policy object (schema `RedactionPolicy`). |
 
 ## Watching for changes

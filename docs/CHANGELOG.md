@@ -8,6 +8,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `docs/privacy.md`: what snapshots and captures export, the stable hash's properties
+  (unsalted, short, the same across machines and apps, reversible by guessing short serials),
+  the sink key, CEC names, and the capture rules.
+
+### Changed
+
+- Under the `mask` policy for serials, the sink key leaves out the serial's hash
+  (`<PNP id>-<product hex>`). `hash` and `keep` are unchanged.
+- Captures number hardware addresses as documentation addresses (`00:00:5E:00:53:xx`) and
+  serials as `redacted-serial-<n>`, in order of first appearance, instead of hashing them, so
+  nothing links one capture to the next. Email addresses are replaced. The leak check passes only
+  the documentation range (it passed any address starting with `02`) and flags email addresses.
+
+### Added
+
 - `dc_version()`: the library's own version as a static string, callable without a context.
 - `displaycaps-ffi` has a `soname` feature, on by default. A library that links the crate into
   its own cdylib turns it off, so `libdisplaycaps.so.1` no longer reaches its link line.

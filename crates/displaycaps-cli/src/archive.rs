@@ -229,8 +229,8 @@ mod tests {
         let t = temp("redact");
         fs::write(
             t.join("a.txt"),
-            "host 198.51.100.4 mac 00:00:5e:00:53:13
-",
+            // A real-looking address outside the documentation range.
+            "host 198.51.100.4 mac 02:00:00:ab:cd:13\n", // pii-scan: allow (synthetic addresses in a redaction test)
         )
         .unwrap();
         fs::write(t.join("edid"), "198.51.100.4").unwrap();
