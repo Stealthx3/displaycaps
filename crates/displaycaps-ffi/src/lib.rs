@@ -709,10 +709,11 @@ pub unsafe extern "C" fn dc_watch_new(
     let forwarder = thread::Builder::new()
         .name("displaycaps-events".into())
         .spawn(move || {
-            while !st.load(Ordering::SeqCst) {
-                let Some(ev) = watch.recv_timeout(Duration::from_millis(100)) else {
-                    continue;
-                };
+            // Blocks until an update; dc_watch_free stops the watch loop, which ends `recv`.
+            while let Some(ev) = watch.recv() {
+                if st.load(Ordering::SeqCst) {
+                    break;
+                }
                 let diff = CString::new(serde_json::to_string(&ev.diff).unwrap_or_default())
                     .unwrap_or_default();
                 match &write {
@@ -827,6 +828,7 @@ pub unsafe extern "C" fn dc_watch_free(w: *mut DcWatch) {
     // SAFETY: from Box::into_raw in this library.
     let mut w = unsafe { Box::from_raw(w) };
     w.stop.store(true, Ordering::SeqCst);
+    w.trigger.stop();
     if let Some(h) = w.forwarder.take() {
         let _ = h.join();
     }

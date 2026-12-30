@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- An idle watch no longer polls. Measured in the lab with the C watch in thread mode, idle
+  wake-ups went from 217 a second (the watch loop 197, the uevent source 10, the C forwarder 10)
+  to 4: the loop and the forwarder block until something happens, and event sources check their
+  stop flag every 250 ms instead of 100 ms. `scripts/gate-examples.sh` checks for fewer than 10.
 - The soname is set only for Linux targets.
 - The examples gate fails when a tool it needs (valgrind, Mono, readelf, nm) is missing, instead
   of running without it.

@@ -122,4 +122,9 @@ valgrind -q --error-exitcode=9 --leak-check=full --show-possibly-lost=no --error
   && say "error paths (valgrind)" ok || { say "error paths (valgrind)" FAIL; fail=1; }
 valgrind -q --error-exitcode=9 --leak-check=full --show-possibly-lost=no --errors-for-leak-kinds=definite "$out/probe-c" tests/fixtures/workstation >/dev/null \
   && say "C example (valgrind)" ok || { say "C example (valgrind)" FAIL; fail=1; }
+# An idle watch (live system, DRM and environment layers, C thread mode) stays under 10
+# wake-ups a second across all its threads (refinement C-23).
+cc -std=c11 -Wall -Werror -Iinclude tests/c/watch-idle.c -Ltarget/release -ldisplaycaps -o "$out/watch-idle"
+if "$out/watch-idle" > "$out/watch-idle.txt"; then say "idle watch" "ok ($(tail -1 "$out/watch-idle.txt"))"
+else say "idle watch" "FAIL ($(tail -1 "$out/watch-idle.txt"))"; cat "$out/watch-idle.txt"; fail=1; fi
 [ "$fail" = 0 ] && echo "examples gate: PASS" || { echo "examples gate: FAIL"; exit 1; }
