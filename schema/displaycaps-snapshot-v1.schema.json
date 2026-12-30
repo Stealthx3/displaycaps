@@ -2178,7 +2178,7 @@
           ]
         },
         "sink_key": {
-          "description": "Stable key apps can store settings under; see [`sink_key`]. Under the `mask` policy for\nserials it leaves out the serial's hash (`<PNP id>-<product hex>`).",
+          "description": "Stable key apps can store settings under; see [`sink_key`].",
           "$ref": "#/$defs/Value2"
         }
       },

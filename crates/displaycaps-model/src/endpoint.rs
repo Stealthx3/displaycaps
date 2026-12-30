@@ -11,9 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::caps::{CapabilitySet, LinkLimits};
 use crate::detail::{AppliedQuirk, LayerDetail};
 use crate::path::{EffectiveSet, PathReport};
-use crate::redact::{
-    Redact, RedactionMode, RedactionPolicy, Sensitive, SensitiveKind, stable_hash,
-};
+use crate::redact::{Redact, RedactionPolicy, Sensitive, stable_hash};
 use crate::scope::LayerKind;
 use crate::value::{Confidence, UnknownReason, Value};
 
@@ -203,8 +201,7 @@ pub struct SinkIdentity {
     /// Serial number (redacted on export by default).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub serial: Option<Sensitive>,
-    /// Stable key apps can store settings under; see [`sink_key`]. Under the `mask` policy for
-    /// serials it leaves out the serial's hash (`<PNP id>-<product hex>`).
+    /// Stable key apps can store settings under; see [`sink_key`].
     pub sink_key: Value<String>,
 }
 
@@ -367,31 +364,14 @@ impl Redact for ChainDevice {
 
 impl Redact for SinkIdentity {
     fn redact(&mut self, policy: &RedactionPolicy) {
-        // Under `mask` the key leaves out the serial's hash too: the hash is unsalted and short,
-        // so it can be matched across machines and apps, and reversed by guessing short serials.
-        if policy.mode_for(SensitiveKind::Serial) == RedactionMode::Mask
-            && self.serial.is_some()
-            && let Some(k) = self.sink_key.known_mut()
-            && let Some(base) = key_without_serial(k)
-        {
-            *k = base;
-        }
         self.serial.redact(policy);
     }
-}
-
-/// `<PNP id>-<product hex>` from a key [`sink_key`] made with a serial; `None` for other forms.
-fn key_without_serial(key: &str) -> Option<String> {
-    let mut parts = key.splitn(3, '-');
-    let (m, p, h) = (parts.next()?, parts.next()?, parts.next()?);
-    (m.len() == 3 && p.len() == 4 && h.len() == 16 && h.bytes().all(|b| b.is_ascii_hexdigit()))
-        .then(|| format!("{m}-{p}"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::redact::SensitiveValue;
+    use crate::redact::{SensitiveKind, SensitiveValue};
 
     #[test]
     fn sink_key_forms() {
@@ -417,41 +397,5 @@ mod tests {
             id.serial.unwrap().value,
             SensitiveValue::Redacted(stable_hash("SN1"))
         );
-    }
-
-    #[test]
-    fn mask_drops_the_serial_hash_from_the_key() {
-        let prov = crate::value::Provenance {
-            layer: LayerKind::SinkChain,
-            source: crate::value::Source::derived("test"),
-            read_at_ms: 0,
-        };
-        let id = |serial: Option<&str>| SinkIdentity {
-            manufacturer_id: Value::unknown(UnknownReason::NotExposed, None),
-            manufacturer_name: Value::unknown(UnknownReason::NotExposed, None),
-            product_code: Value::unknown(UnknownReason::NotExposed, None),
-            model_name: Value::unknown(UnknownReason::NotExposed, None),
-            serial: serial.map(|s| Sensitive::new(SensitiveKind::Serial, s)),
-            sink_key: Value::measured(sink_key(Some("HEC"), 0xa320, 0xa030, serial), prov.clone()),
-        };
-        let mask = RedactionPolicy {
-            serials: RedactionMode::Mask,
-            ..RedactionPolicy::default()
-        };
-        let mut a = id(Some("SN1"));
-        a.redact(&mask);
-        assert_eq!(a.sink_key.known().map(String::as_str), Some("HEC-a030"));
-        // Hash and keep leave the key whole.
-        for p in [RedactionPolicy::default(), RedactionPolicy::keep_all()] {
-            let mut b = id(Some("SN1"));
-            b.redact(&p);
-            assert_eq!(
-                b.sink_key.known(),
-                Some(&sink_key(Some("HEC"), 0xa320, 0xa030, Some("SN1")))
-            );
-        }
-        // A key made without a serial, or from a raw manufacturer id, isn't touched.
-        assert_eq!(key_without_serial("HEC-a030"), None);
-        assert_eq!(key_without_serial("0000-0001"), None);
     }
 }

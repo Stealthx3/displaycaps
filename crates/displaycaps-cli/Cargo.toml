@@ -21,6 +21,7 @@ displaycaps-rules.workspace = true
 displaycaps-backends.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 regex.workspace = true
 tar.workspace = true
 flate2.workspace = true

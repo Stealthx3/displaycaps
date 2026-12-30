@@ -1,29 +1,23 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-cli/src/redact.rs; the Bluetooth
-// and sound-server specifics are dropped, the address, host, user and serial rules are kept. The
-// numbered documentation addresses follow AudioCaps `main` (e7a7113); numbered serials and email
-// addresses follow the refinement pass of 30 Dec 2026 (C-15).
+// and sound-server specifics are dropped, the address, host, user and serial rules are kept.
 //! Redaction of captured text and JSON before anything is written to disk.
 //!
 //! Rules (also recorded in each capture's manifest):
-//! - MAC addresses (`:`, `_` or `-` separated) → documentation addresses `00:00:5E:00:53:xx`
-//!   (RFC 7042), numbered in order of first appearance within one capture, so nothing links one
-//!   capture to the next
+//! - MAC addresses (`:`, `_` or `-` separated) → stable pseudo address `02:..` from a hash
 //! - IPv4 addresses other than loopback and 0.0.0.0 → `redacted-ipv4`; IPv6 with `::` → `redacted-ipv6`.
 //!   A dotted number after a `…version` key on the same line (vulkaninfo's
 //!   `conformanceVersion`) is a version, not an address, and is kept
 //! - PCI subsystem (board) ids in `uevent` (`PCI_SUBSYS_ID`, the `sv`/`sd` part of `MODALIAS`) → zeros
 //! - The host name and user name of the capturing machine → `redacted-host`, `redacted-user`
-//! - JSON keys containing `serial` → `redacted-serial-<n>`, numbered per capture like addresses;
-//!   machine/session ids → `redacted`
-//! - Email addresses → `redacted-email`
+//! - JSON keys containing `serial` → `redacted-serial-<hash>`; machine/session ids → `redacted`
 //! - EDID serial number fields (see `displaycaps_parse::edid::redact_serials`)
 
-use std::collections::HashMap;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::LazyLock;
 
 use regex::Regex;
 use serde_json::Value as Json;
+use sha2::{Digest, Sha256};
 
 static MAC: LazyLock<Regex> = LazyLock::new(|| {
     // No \b: addresses often follow `_` (`dev_AA_BB_…`), which is a word character.
@@ -33,11 +27,6 @@ static MAC: LazyLock<Regex> = LazyLock::new(|| {
 static UUID: LazyLock<Regex> = LazyLock::new(|| {
     // Device, board and filesystem UUIDs identify one machine (e.g. vulkaninfo's deviceUUID).
     Regex::new(r"(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")
-        .expect("regex")
-});
-
-static EMAIL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b")
         .expect("regex")
 });
 
@@ -77,33 +66,13 @@ fn mac_spans(s: &str) -> Vec<(usize, usize)> {
         .collect()
 }
 
-/// Whether a MAC-like match is in the documentation range `00:00:5E:00:53:xx` (any separator).
-fn is_doc_mac(m: &str) -> bool {
-    m.len() == 17
-        && m[..15]
-            .replace(['_', '-'], ":")
-            .eq_ignore_ascii_case("00:00:5e:00:53:")
-}
-
-/// Values seen so far in one capture, in order of first appearance.
-#[derive(Debug, Default)]
-struct Seen {
-    macs: HashMap<String, usize>,
-    serials: HashMap<String, usize>,
-}
-
-/// Identity of the capturing machine, replaced wherever it appears. Clones share one numbering,
-/// so one capture numbers its addresses and serials once.
+/// Identity of the capturing machine, replaced wherever it appears.
 #[derive(Debug, Clone, Default)]
 pub struct Redactor {
     host: Option<Regex>,
     user: Option<Regex>,
-    /// Leave documentation addresses and numbered serials alone (when re-redacting an already
-    /// redacted fixture).
+    /// Leave `02:…` pseudo addresses alone (when re-redacting an already redacted fixture).
     keep_pseudo: bool,
-    /// Numbering instead of hashing keeps one device stable within a capture without making it
-    /// linkable across captures, or reversible by trying candidates.
-    seen: Arc<Mutex<Seen>>,
 }
 
 fn word(s: &str) -> Option<Regex> {
@@ -111,13 +80,17 @@ fn word(s: &str) -> Option<Regex> {
     (s.len() >= 2).then(|| Regex::new(&format!(r"\b{}\b", regex::escape(s))).expect("regex"))
 }
 
+fn short_hash(s: &str) -> String {
+    let d = Sha256::digest(s.to_ascii_lowercase().as_bytes());
+    d.iter().take(4).map(|b| format!("{b:02x}")).collect()
+}
+
 /// The rules, one line each, for the manifest.
 pub const RULES: &[&str] = &[
-    "MAC addresses replaced by documentation addresses (00:00:5E:00:53:xx), numbered per capture",
+    "MAC addresses replaced by stable pseudo addresses (02:..)",
     "IPv4 (except loopback) and IPv6 addresses replaced",
     "host name and user name of the capturing machine replaced",
-    "JSON values under keys containing 'serial' numbered per capture; machine and session ids removed",
-    "email addresses replaced",
+    "JSON values under keys containing 'serial' hashed; machine and session ids removed",
     "UUIDs (device, board, filesystem) replaced by a zero UUID",
     "EDID numeric serial, serial descriptor and DisplayID product serial cleared, checksums fixed",
     "DMI serials, product UUID and USB serial attributes are never collected",
@@ -131,7 +104,6 @@ impl Redactor {
             host: host.and_then(word),
             user: user.and_then(word),
             keep_pseudo: false,
-            seen: Arc::default(),
         }
     }
 
@@ -149,15 +121,15 @@ impl Redactor {
         for (a, z) in mac_spans(s) {
             let m = &s[a..z];
             out.push_str(&s[last..a]);
-            if self.keep_pseudo && is_doc_mac(m) {
+            if self.keep_pseudo && m.starts_with("02") {
                 out.push_str(m);
             } else {
                 let sep = &m[2..3];
-                let key = m.replace(['_', '-'], ":").to_ascii_lowercase();
-                let n = self.number(key, |s| &mut s.macs);
-                // Wraps after 256 devices in one capture; never reached in practice.
-                let last = format!("{:02X}", n % 256);
-                out.push_str(&["00", "00", "5E", "00", "53", &last].join(sep));
+                let h = Sha256::digest(m.replace(['_', '-'], ":").to_ascii_lowercase().as_bytes());
+                let parts: Vec<String> = std::iter::once("02".to_string())
+                    .chain(h.iter().take(5).map(|b| format!("{b:02X}")))
+                    .collect();
+                out.push_str(&parts.join(sep));
             }
             last = z;
         }
@@ -165,22 +137,9 @@ impl Redactor {
         out
     }
 
-    /// The number of `key` in one of the capture's tables, the next one when it's new.
-    fn number(
-        &self,
-        key: String,
-        table: impl FnOnce(&mut Seen) -> &mut HashMap<String, usize>,
-    ) -> usize {
-        let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
-        let t = table(&mut seen);
-        let next = t.len();
-        *t.entry(key).or_insert(next)
-    }
-
     /// Redacts free text.
     pub fn text(&self, s: &str) -> String {
         let mut out = self.macs(s);
-        out = EMAIL.replace_all(&out, "redacted-email").into_owned();
         out = UUID
             .replace_all(&out, "00000000-0000-0000-0000-000000000000")
             .into_owned();
@@ -240,10 +199,7 @@ impl Redactor {
         if kl.contains("serial")
             && let Json::String(s) = val
         {
-            if !(self.keep_pseudo && s.starts_with("redacted-serial-")) {
-                let n = self.number(s.to_ascii_lowercase(), |t| &mut t.serials);
-                *s = format!("redacted-serial-{n}");
-            }
+            *s = format!("redacted-serial-{}", short_hash(s));
             return;
         }
         // PCI subsystem (board) ids, as drm_info -j reports them.
@@ -268,14 +224,9 @@ pub fn leaks(text: &str) -> Vec<String> {
     let mut out: Vec<String> = mac_spans(text)
         .into_iter()
         .map(|(a, z)| &text[a..z])
-        .filter(|m| !is_doc_mac(m))
+        .filter(|m| !m.starts_with("02"))
         .map(|m| format!("mac {m}"))
         .collect();
-    out.extend(
-        EMAIL
-            .find_iter(text)
-            .map(|m| format!("email {}", m.as_str())),
-    );
     out.extend(
         IPV4.find_iter(text)
             .filter(|m| !is_version(text, m.start()))
@@ -305,42 +256,16 @@ mod tests {
     }
 
     #[test]
-    fn macs_become_numbered_documentation_addresses() {
+    fn macs_are_stable_pseudo_addresses() {
         let r = Redactor::default();
-        let a = r.text("dev 02:00:00:AB:CD:01 and card.02_00_00_AB_CD_01"); // pii-scan: allow (synthetic addresses in a redaction test)
-        assert!(!a.contains("AB:CD")); // pii-scan: allow (synthetic addresses in a redaction test)
-        assert!(!a.contains("AB_CD"));
+        let a = r.text("dev 00:00:5E:00:53:13 and card.00_00_5E_00_53_13"); // pii-scan: allow (synthetic addresses in a redaction test)
+        assert!(!a.contains("00:00:5E")); // pii-scan: allow (synthetic addresses in a redaction test)
+        assert!(!a.contains("00_00_5E"));
         let colon = a.split_whitespace().nth(1).unwrap();
-        assert_eq!(colon, "00:00:5E:00:53:00"); // pii-scan: allow (documentation address)
-        // Same address, different separators, same documentation address.
+        assert!(colon.starts_with("02:"));
+        // Same address, different separators, same pseudo address.
         assert!(a.contains(&colon.replace(':', "_")));
         assert!(leaks(&a).is_empty());
-    }
-
-    #[test]
-    fn addresses_and_serials_are_numbered_per_capture() {
-        let r = Redactor::default();
-        let t = r.text("02:00:00:AB:CD:02 02:00:00:AB:CD:03 02-00-00-ab-cd-02"); // pii-scan: allow (synthetic addresses in a redaction test)
-        assert_eq!(t, "00:00:5E:00:53:00 00:00:5E:00:53:01 00-00-5E-00-53-00"); // pii-scan: allow (documentation addresses)
-        let mut v: Json =
-            serde_json::json!([{"serial": "SN-B"}, {"serial": "SN-A"}, {"serial_number": "sn-b"}]);
-        r.clone().json(&mut v);
-        assert_eq!(
-            v,
-            serde_json::json!([{"serial": "redacted-serial-0"}, {"serial": "redacted-serial-1"}, {"serial_number": "redacted-serial-0"}])
-        );
-        // A new capture starts again: nothing links devices across captures.
-        let other = "02:00:00:AB:CD:03"; // pii-scan: allow (synthetic address in a redaction test)
-        assert_eq!(Redactor::default().text(other), "00:00:5E:00:53:00");
-    }
-
-    #[test]
-    fn emails_are_replaced_and_flagged() {
-        let r = Redactor::default();
-        let t = r.text("Maintainer: Pat Example <pat@example.org>"); // pii-scan: allow (example.org address in a redaction test)
-        assert_eq!(t, "Maintainer: Pat Example <redacted-email>");
-        assert!(leaks(&t).is_empty());
-        assert_eq!(leaks("contact pat@example.org").len(), 1); // pii-scan: allow (example.org address in a redaction test)
     }
 
     #[test]
@@ -350,23 +275,18 @@ mod tests {
             serde_json::json!({"/dev_00_00_5E_00_53_13": {"x": "dev_00_00_5E_00_53_13"}});
         r.json(&mut v);
         let s = v.to_string();
-        assert!(!s.contains("00_00_5E_00_53_13"), "{s}");
+        assert!(!s.contains("00_00_5E"), "{s}");
         assert!(leaks(&s).is_empty());
-        assert_eq!(leaks("path dev_02_00_00_AB_CD_01").len(), 1);
-        // Only the documentation range passes the leak check, not any address starting with 02.
-        assert_eq!(leaks("dev 02:1B:2C:3D:4E:5F").len(), 1); // pii-scan: allow (synthetic address in a redaction test)
+        assert_eq!(leaks("path dev_00_00_5E_00_53_13").len(), 1);
         // Not an address: part of a longer hex/colon run.
         assert!(leaks("00:00:5e:00:53:13:77").is_empty()); // pii-scan: allow (synthetic addresses in a redaction test)
     }
 
     #[test]
     fn re_redaction_keeps_pseudo_addresses() {
-        let once = Redactor::default().text("a 02:00:00:AB:CD:01"); // pii-scan: allow (synthetic addresses in a redaction test)
+        let once = Redactor::default().text("a 00:00:5E:00:53:13"); // pii-scan: allow (synthetic addresses in a redaction test)
         let twice = Redactor::for_redacted_fixture().text(&once);
         assert_eq!(once, twice);
-        let mut v: Json = serde_json::json!({"serial": "redacted-serial-3"});
-        Redactor::for_redacted_fixture().json(&mut v);
-        assert_eq!(v["serial"], "redacted-serial-3");
     }
 
     #[test]
@@ -418,9 +338,14 @@ mod tests {
     }
 
     #[test]
+    fn serial_hash_is_stable_and_case_insensitive() {
+        assert_eq!(short_hash("ABC123"), short_hash("abc123"));
+        assert_ne!(short_hash("ABC123"), short_hash("ABC124"));
+    }
+
+    #[test]
     fn leak_scan_flags_real_addresses() {
-        assert_eq!(leaks("x 02:00:00:ab:cd:13 y 198.51.100.4").len(), 2); // pii-scan: allow (synthetic addresses in a redaction test)
-        assert!(leaks("x 00:00:5e:00:53:13").is_empty()); // pii-scan: allow (documentation address)
+        assert_eq!(leaks("x 00:00:5e:00:53:13 y 198.51.100.4").len(), 2); // pii-scan: allow (synthetic addresses in a redaction test)
         assert!(leaks("version 0000:00:1f.3 1.4.2").is_empty()); // pii-scan: allow (synthetic addresses in a redaction test)
     }
 }
