@@ -11,11 +11,42 @@ cd "$(dirname "$0")/.."
 out="target/examples-gate"; rm -rf "$out"; mkdir -p "$out"
 fail=0; say() { printf '%-48s %s\n' "$1" "$2"; }
 
+# Every tool the gate needs must be there: a missing one is a failure, never a skipped check
+# (scripts/provision.sh installs them all).
+missing=""
+for t in cc c++ python3 readelf nm mcs mono valgrind; do command -v "$t" >/dev/null || missing="$missing $t"; done
+if [ -n "$missing" ]; then say "tools" "FAIL (not installed:$missing)"; echo "examples gate: FAIL"; exit 1; fi
+say "tools" ok
+
 cargo build --release -q -p displaycaps-ffi
 lib=target/release/libdisplaycaps.so
 soname="$(readelf -d "$lib" | sed -n 's/.*SONAME.*\[\(.*\)\]/\1/p')"
 [ "$soname" = libdisplaycaps.so.1 ] && say "soname" "ok ($soname)" || { say soname "FAIL ($soname)"; fail=1; }
 ln -sf libdisplaycaps.so "target/release/libdisplaycaps.so.1"
+
+# A library that links displaycaps-ffi into its own cdylib with default-features = false must not
+# get our soname (refinement C-01: Cargo passes rustc-cdylib-link-arg on to dependents).
+consumer="$out/soname-consumer"; mkdir -p "$consumer/src"
+cat > "$consumer/Cargo.toml" <<TOML
+[package]
+name = "soname-consumer"
+version = "0.0.0"
+edition = "2024"
+publish = false
+[lib]
+crate-type = ["cdylib"]
+[dependencies]
+displaycaps-ffi = { path = "$PWD/crates/displaycaps-ffi", default-features = false }
+[workspace]
+TOML
+echo 'pub use displaycaps::dc_abi_version;' > "$consumer/src/lib.rs"
+cp Cargo.lock "$consumer/"
+if cargo build -q --offline --release --manifest-path "$consumer/Cargo.toml" --target-dir "$out/soname-target"; then
+  c_soname="$(readelf -d "$out/soname-target/release/libsoname_consumer.so" | sed -n 's/.*SONAME.*\[\(.*\)\]/\1/p')"
+  [ -z "$c_soname" ] && say "soname off without the feature" ok || { say "soname off without the feature" "FAIL ($c_soname)"; fail=1; }
+else
+  say "soname off without the feature" "FAIL (consumer build)"; fail=1
+fi
 if bash scripts/gen-header.sh --check >/dev/null; then say "header current" ok; else say "header current" FAIL; fail=1; fi
 
 # Only dc_* symbols are exported.
@@ -28,10 +59,7 @@ c++ -std=c++17 -Wall -Wextra -Werror -Iinclude examples/cpp/probe.cpp -Ltarget/r
 echo '#include "displaycaps.h"' | cc -std=c99 -pedantic -Werror -Iinclude -x c -c - -o /dev/null
 echo '#include "displaycaps.h"' | c++ -std=c++11 -pedantic -Werror -Iinclude -x c++ -c - -o /dev/null
 say "C and C++ build (-Werror, header c99/c++11)" ok
-have_cs=0
-if command -v mcs >/dev/null && command -v mono >/dev/null; then
-  mcs -nologo -out:"$out/probe-cs.exe" examples/dotnet/Probe.cs && have_cs=1
-fi
+mcs -nologo -out:"$out/probe-cs.exe" examples/dotnet/Probe.cs
 
 export LD_LIBRARY_PATH="$PWD/target/release"
 for fx in workstation lab-gnome lab-plasma lab-plasma-x11 lab-sway; do
@@ -39,8 +67,8 @@ for fx in workstation lab-gnome lab-plasma lab-plasma-x11 lab-sway; do
   "$out/probe-c" "$dir" > "$out/$fx.c.txt"
   "$out/probe-cpp" "$dir" > "$out/$fx.cpp.txt"
   DISPLAYCAPS_LIB="$lib" python3 examples/python/probe.py "$dir" > "$out/$fx.py.txt"
-  langs="c cpp py"
-  if [ "$have_cs" = 1 ]; then mono "$out/probe-cs.exe" "$dir" > "$out/$fx.cs.txt"; langs="$langs cs"; fi
+  mono "$out/probe-cs.exe" "$dir" > "$out/$fx.cs.txt"
+  langs="c cpp py cs"
   lines="$(wc -l < "$out/$fx.c.txt")"
   grep -q '^watch generation 2 ' "$out/$fx.c.txt" || { say "$fx: watch event" FAIL; fail=1; }
   # The workstation has HDR monitors: a 4K HDR10 film gets an answer and a recommendation.
@@ -56,8 +84,6 @@ for fx in workstation lab-gnome lab-plasma lab-plasma-x11 lab-sway; do
   done
   say "$fx ($lines lines)" "identical: $langs"
 done
-# The .NET example is part of the gate: missing Mono is a failure (scripts/provision.sh installs it).
-[ "$have_cs" = 1 ] || { say ".NET example" "FAIL (no mcs/mono)"; fail=1; }
 
 # Errors come back through dc_last_error, not crashes.
 cat > "$out/errors.c" <<'C'
@@ -92,12 +118,8 @@ int main(void) {
 }
 C
 cc -std=c11 -Wall -Werror -Iinclude "$out/errors.c" -Ltarget/release -ldisplaycaps -o "$out/errors"
-if command -v valgrind >/dev/null; then
-  valgrind -q --error-exitcode=9 --leak-check=full --show-possibly-lost=no --errors-for-leak-kinds=definite "$out/errors" >/dev/null \
-    && say "error paths (valgrind)" ok || { say "error paths (valgrind)" FAIL; fail=1; }
-  valgrind -q --error-exitcode=9 --leak-check=full --show-possibly-lost=no --errors-for-leak-kinds=definite "$out/probe-c" tests/fixtures/workstation >/dev/null \
-    && say "C example (valgrind)" ok || { say "C example (valgrind)" FAIL; fail=1; }
-else
-  "$out/errors" >/dev/null && say "error paths" ok || { say "error paths" FAIL; fail=1; }
-fi
+valgrind -q --error-exitcode=9 --leak-check=full --show-possibly-lost=no --errors-for-leak-kinds=definite "$out/errors" >/dev/null \
+  && say "error paths (valgrind)" ok || { say "error paths (valgrind)" FAIL; fail=1; }
+valgrind -q --error-exitcode=9 --leak-check=full --show-possibly-lost=no --errors-for-leak-kinds=definite "$out/probe-c" tests/fixtures/workstation >/dev/null \
+  && say "C example (valgrind)" ok || { say "C example (valgrind)" FAIL; fail=1; }
 [ "$fail" = 0 ] && echo "examples gate: PASS" || { echo "examples gate: FAIL"; exit 1; }

@@ -287,6 +287,16 @@ pub extern "C" fn dc_schema_version() -> *const c_char {
         .as_ptr()
 }
 
+/// The library's own version, e.g. `"1.1.0"` (static string; don't free it; never NULL; needs no
+/// context). Added in 1.1: look it up optionally (`dlsym`) to tell releases apart that share an
+/// ABI and schema version.
+#[unsafe(no_mangle)]
+pub extern "C" fn dc_version() -> *const c_char {
+    static V: std::sync::OnceLock<CString> = std::sync::OnceLock::new();
+    V.get_or_init(|| CString::new(env!("CARGO_PKG_VERSION")).unwrap_or_default())
+        .as_ptr()
+}
+
 /// The last error on this thread (empty if none). Valid until the next failing call on the thread.
 #[unsafe(no_mangle)]
 pub extern "C" fn dc_last_error() -> *const c_char {
@@ -887,6 +897,14 @@ mod tests {
         let s = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
         unsafe { dc_string_free(p) };
         s
+    }
+
+    #[test]
+    fn the_version_is_the_crate_version_and_static() {
+        // SAFETY: a static NUL-terminated string.
+        let v = unsafe { CStr::from_ptr(dc_version()) }.to_str().unwrap();
+        assert_eq!(v, env!("CARGO_PKG_VERSION"));
+        assert_eq!(dc_version(), dc_version(), "the same pointer every call");
     }
 
     #[test]

@@ -25,10 +25,16 @@ cargo build --release -p displaycaps-ffi
 
 This produces `target/release/libdisplaycaps.so` with the soname `libdisplaycaps.so.1`. Install or
 bundle it as `libdisplaycaps.so.1`. The soname changes only when the ABI breaks, and
-`dc_abi_version()` reports the same number as `DC_ABI_VERSION` in the header. The library is
+`dc_abi_version()` reports the same number as `DC_ABI_VERSION` in the header; `dc_version()`
+(added in 1.1) gives the library's own version, such as `"1.1.0"`. The library is
 LGPL-2.1-or-later: linking it dynamically and shipping it unmodified (or with your changes
 published) is fine for closed-source apps. Its symbols are `dc_*` only, so it can sit in one
 process with AudioCaps (`ac_*`).
+
+A library that links `displaycaps-ffi` into its own shared library (as a bundle of several Caps
+libraries does) should depend on it with `default-features = false`. The default `soname` feature
+sets `libdisplaycaps.so.1` as the soname, and Cargo passes that link argument on to every cdylib
+that links the crate.
 
 ## The model in six calls
 
