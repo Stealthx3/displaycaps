@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `docs/privacy.md`: DisplayCaps collects what the app asks for and leaves censoring to the app
+  or icereport; the existing redaction policies, the stable hash's properties, the sink key, CEC
+  names and CEC in a bundle.
 - `dc_snapshot_report_json(snap, max_bytes)`: a redacted report for bug reports (icereport), in
   the envelope InputCaps uses (`displaycaps-report-v1`: library and schema version, generation,
   redaction, a summary of endpoints and findings, and the snapshot, left out over `max_bytes`).
