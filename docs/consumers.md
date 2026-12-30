@@ -131,7 +131,7 @@ Every field is optional, and unknown fields are rejected (inside `content` too).
 | `decode_check` | Opt-in. Ask VA-API and Vulkan Video which decode profiles the GPUs offer. Loads libva and the Vulkan loader at that moment; no decode session is created. |
 | `ddc`, `ddc_codes`, `ddc_capabilities` | Opt-in. Read monitors' VCP features over DDC/CI (Get VCP Feature only; `ddc_codes` picks them, e.g. `[16, 96]` for brightness and input source) and, with `ddc_capabilities`, their capabilities strings (1–3 s per monitor). Nothing on the monitor changes. |
 | `cec` | Opt-in. Query the HDMI-CEC bus of connected HDMI outputs in scope (query messages only; `/dev/cec*`, if your sandbox exposes it). |
-| `environment` | The variables the probe reads (`XDG_SESSION_TYPE`, `WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR`, `XDG_CURRENT_DESKTOP`, `SNAP_NAME`); default: the process environment. |
+| `environment` | The variables the probe reads (`XDG_SESSION_TYPE`, `WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR`, `XDG_CURRENT_DESKTOP`, `SNAP_INSTANCE_NAME`, `SNAP_NAME`); default: the process environment. |
 | `watch_interval_ms` | A watch also re-probes on this timer. |
 | `quirk_dirs`, `rule_dirs` | Your app's own quirk and rule packs (see [rules.md](rules.md)). |
 | `redact` | `false` turns redaction off: serial numbers and device names are returned in the clear. Leave it on for anything you log or upload; see [privacy.md](privacy.md) for what the hash and the sink key reveal. |

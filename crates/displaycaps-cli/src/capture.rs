@@ -476,7 +476,8 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
         tool_version: env!("CARGO_PKG_VERSION").to_string(),
         captured_at_ms: now_ms,
         sandbox: CapturedSandbox {
-            snap: std::env::var_os("SNAP_NAME").is_some(),
+            snap: std::env::var_os("SNAP_INSTANCE_NAME").is_some()
+                || std::env::var_os("SNAP_NAME").is_some(),
             flatpak: Path::new("/.flatpak-info").exists(),
         },
         file_count: st.files,
