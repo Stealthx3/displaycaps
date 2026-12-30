@@ -75,7 +75,8 @@ Crate boundaries as built. The design is in the development plan; this file trac
   session) is `unknown` with a reason.
 - **Kept apart from AudioCaps.** Symbols `dc_*`, schema ids `displaycaps-*`, data paths
   `/usr/share/displaycaps/` and `/etc/displaycaps/`. The sink key is the one shared value;
-  `crates/displaycaps-parse/tests/parity.rs` checks it against AudioCaps v1.0.0's own output.
+  `crates/displaycaps-parse/tests/icecaps_parity.rs` runs IceCaps' shared EDID parity set
+  (`tests/parity/`), which AudioCaps runs too.
 - **The link is inferred.** KMS reports what was requested, so the link layer is worked out by
   `displaycaps-link` from the active mode, `max bpc`, `color format`, the sink's EDID and a table
   of driver limits and feature gates (`drm/link.rs`; moves to data packs in phase 7). The FRL rate

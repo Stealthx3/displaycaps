@@ -41,7 +41,6 @@ Defined in `.claude/agents/`. Small lookups stay in the main thread.
 | scan-history | scripts/scan-history.sh | project (from AudioCaps) | checking git history for IPs, MACs, plan docs, captures, unredacted EDIDs |
 | lab-sync-back | scripts/lab-sync-back.sh | project (from AudioCaps) | copying generated files (lockfile, schema, fmt output, goldens) back from the guest |
 | oracles | scripts/oracles.sh | project | building and running edid-decode / di-edid-decode in the lab |
-| parity | scripts/parity-audiocaps.sh | project | regenerating AudioCaps' sink keys for the shared EDID vectors |
 Candidates to watch: capture diffing, fixture redaction check, oracle-diff summariser (phase 2).
 
 ## Pacing (D)

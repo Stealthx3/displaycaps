@@ -210,7 +210,7 @@ fn unreadable(detail: String, link_in_scope: bool) -> SinkRecord {
     }
 }
 
-/// Sink identity and key, the same way AudioCaps v1.0.0 derives them (the parity test in
+/// Sink identity and key, the same way AudioCaps v1.0.0 derives them (IceCaps' parity set in
 /// displaycaps-parse checks the key).
 fn identity(e: &Edid, raw: &[u8], prov: &Provenance, now: u64) -> SinkIdentity {
     let serial = serial(raw);

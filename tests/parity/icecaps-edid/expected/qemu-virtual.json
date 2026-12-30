@@ -1,0 +1,41 @@
+{
+  "schema": "icecaps-parity-edid-facts-v1",
+  "vector": "qemu-virtual",
+  "result": "ok",
+  "identity": {
+    "edid_version": "1.4",
+    "manufacturer_id": "0x4914",
+    "manufacturer_pnp": "RHT",
+    "product_code": 4660,
+    "week": 42,
+    "year": 2014,
+    "name": "QEMU Monitor",
+    "sink_key": "RHT-1234"
+  },
+  "structure": {
+    "length": 256,
+    "extension_count": 1,
+    "missing_extensions": 0,
+    "base_checksum_ok": true,
+    "extension_tags": [
+      "0x02"
+    ],
+    "cta_blocks": [
+      {
+        "block": 1,
+        "revision": 3,
+        "checksum_ok": true,
+        "basic_audio": false,
+        "truncated": false,
+        "vendor_ouis": [],
+        "extended_tags": []
+      }
+    ]
+  },
+  "audio": {
+    "sads": [],
+    "speaker_allocation": null
+  },
+  "hdmi": null,
+  "hdmi_forum": null
+}

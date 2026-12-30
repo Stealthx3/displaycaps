@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The sink-key parity check runs IceCaps' shared EDID parity set (version 1.1, 21 vectors,
+  pinned at IceCaps `3bca774`, the same set AudioCaps runs) in `displaycaps-parse`'s tests. The
+  old check against AudioCaps v1.0.0's output, its script and its expected file are retired.
+
 ### Added
 
 - `dc_version()`: the library's own version as a static string, callable without a context.

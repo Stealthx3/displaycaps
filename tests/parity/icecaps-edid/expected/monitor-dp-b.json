@@ -1,0 +1,67 @@
+{
+  "schema": "icecaps-parity-edid-facts-v1",
+  "vector": "monitor-dp-b",
+  "result": "ok",
+  "identity": {
+    "edid_version": "1.4",
+    "manufacturer_id": "0x1e6d",
+    "manufacturer_pnp": "GSM",
+    "product_code": 23525,
+    "week": 1,
+    "year": 2021,
+    "name": "MONITOR B",
+    "sink_key": "GSM-5be5"
+  },
+  "structure": {
+    "length": 256,
+    "extension_count": 1,
+    "missing_extensions": 0,
+    "base_checksum_ok": true,
+    "extension_tags": [
+      "0x02"
+    ],
+    "cta_blocks": [
+      {
+        "block": 1,
+        "revision": 3,
+        "checksum_ok": true,
+        "basic_audio": true,
+        "truncated": false,
+        "vendor_ouis": [
+          "0x000c03",
+          "0x00001a"
+        ],
+        "extended_tags": []
+      }
+    ]
+  },
+  "audio": {
+    "sads": [
+      {
+        "raw": "090707",
+        "format_code": 1,
+        "channels": 2,
+        "rates_hz": [
+          32000,
+          44100,
+          48000
+        ],
+        "lpcm_bit_depths": [
+          16,
+          20,
+          24
+        ],
+        "max_bitrate_kbps": null
+      }
+    ],
+    "speaker_allocation": "010000"
+  },
+  "hdmi": {
+    "physical_address": "0x1000",
+    "supports_ai": false,
+    "max_tmds_mhz": null,
+    "video_latency": null,
+    "audio_latency": null
+  },
+  "hdmi_forum": null
+}
