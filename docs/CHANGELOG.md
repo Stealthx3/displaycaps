@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `dc_snapshot_report_json(snap, max_bytes)`: a redacted report for bug reports (icereport), in
+  the envelope InputCaps uses (`displaycaps-report-v1`: library and schema version, generation,
+  redaction, a summary of endpoints and findings, and the snapshot, left out over `max_bytes`).
 - `dc_version()`: the library's own version as a static string, callable without a context.
 - `displaycaps-ffi` has a `soname` feature, on by default. A library that links the crate into
   its own cdylib turns it off, so `libdisplaycaps.so.1` no longer reaches its link line.
