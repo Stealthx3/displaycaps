@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `dc_version()`: the library's own version as a static string, callable without a context.
+- `displaycaps-ffi` has a `soname` feature, on by default. A library that links the crate into
+  its own cdylib turns it off, so `libdisplaycaps.so.1` no longer reaches its link line.
+
+### Changed
+
+- The soname is set only for Linux targets.
+- The examples gate fails when a tool it needs (valgrind, Mono, readelf, nm) is missing, instead
+  of running without it.
+
 ## [1.0.0] - 2026-12-12
 
 First release, Linux only. The C ABI (`libdisplaycaps.so.1`, ABI 1) and the snapshot schema v1
