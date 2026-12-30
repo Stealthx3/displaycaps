@@ -6,12 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Changed
-
-- The sink-key parity check runs IceCaps' shared EDID parity set (version 1.1, 21 vectors,
-  pinned at IceCaps `3bca774`, the same set AudioCaps runs) in `displaycaps-parse`'s tests. The
-  old check against AudioCaps v1.0.0's output, its script and its expected file are retired.
-
 ### Added
 
 - `dc_version()`: the library's own version as a static string, callable without a context.
@@ -20,9 +14,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The sink-key parity check runs IceCaps' shared EDID parity set (version 1.1, 21 vectors,
+  pinned at IceCaps `3bca774`, the same set AudioCaps runs) in `displaycaps-parse`'s tests. The
+  old check against AudioCaps v1.0.0's output, its script and its expected file are retired.
 - The soname is set only for Linux targets.
 - The examples gate fails when a tool it needs (valgrind, Mono, readelf, nm) is missing, instead
   of running without it.
+
+### Security
+
+- zbus 6.11.1 (at least 6.10): RUSTSEC-2026-0740, where one D-Bus message could end the
+  connection, panic or use up memory. DisplayCaps now calls `zbus::block_on` and no longer
+  depends on zruntime itself.
 
 ## [1.0.0] - 2026-12-12
 
