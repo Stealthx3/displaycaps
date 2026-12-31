@@ -22,8 +22,8 @@ use displaycaps_model::{
     ConnectionStatus, ConnectorType, CorrelationId, CorrelationKey, DriverDetail, Endpoint,
     EndpointClass, EndpointId, Eotf, FieldGroup, Gpu, HdrCapabilities, HdrFormat, HostDetail,
     KmsState, LayerCapabilities, LayerDetail, LayerKind, Mode, ModeSource, ProbeScope, Provenance,
-    Selection, Sensitive, SensitiveKind, SensitiveValue, SinkRecord, Source, Timing, UnknownReason, Value,
-    Ycbcr420,
+    Selection, Sensitive, SensitiveKind, SensitiveValue, SinkRecord, Source, Timing, UnknownReason,
+    Value, Ycbcr420,
 };
 use displaycaps_rules::quirks::QuirkSet;
 

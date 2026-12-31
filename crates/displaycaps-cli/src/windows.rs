@@ -77,8 +77,11 @@ pub fn document(mut facts: WindowsFacts, redactor: &Redactor) -> Result<String, 
 
 /// The names to replace: the computer's, and the user's account and profile folder.
 pub fn redactor(var: impl Fn(&str) -> Option<String>) -> Redactor {
-    let profile = var("USERPROFILE")
-        .and_then(|p| p.rsplit(['\\', '/']).find(|x| !x.is_empty()).map(String::from));
+    let profile = var("USERPROFILE").and_then(|p| {
+        p.rsplit(['\\', '/'])
+            .find(|x| !x.is_empty())
+            .map(String::from)
+    });
     let users: Vec<String> = var("USERNAME").into_iter().chain(profile).collect();
     Redactor::for_windows(var("COMPUTERNAME").as_deref(), &users)
 }
@@ -218,8 +221,7 @@ mod tests {
 
     #[test]
     fn a_masked_capture_still_joins_its_displays() {
-        let f: WindowsFacts =
-            serde_json::from_str(&document(facts(), &names()).unwrap()).unwrap();
+        let f: WindowsFacts = serde_json::from_str(&document(facts(), &names()).unwrap()).unwrap();
         let id = |p: &PathFacts| instance_of(p.monitor_path.as_deref().unwrap()).unwrap();
         for (p, m) in f.paths.iter().zip(&f.monitors) {
             assert!(id(p).eq_ignore_ascii_case(&m.instance_id), "{p:?} {m:?}");

@@ -122,8 +122,7 @@ fn windows_capture_is_masked_and_replays() {
     // The import checks the masking too.
     run(&["import".as_ref(), tarball.trim().as_ref(), fixture.as_ref()]);
 
-    let facts: serde_json::Value =
-        serde_json::from_str(&run(&["windows-facts".as_ref()])).unwrap();
+    let facts: serde_json::Value = serde_json::from_str(&run(&["windows-facts".as_ref()])).unwrap();
     let mut originals: Vec<String> = ["COMPUTERNAME", "USERNAME"]
         .iter()
         .filter_map(|k| std::env::var(k).ok())
