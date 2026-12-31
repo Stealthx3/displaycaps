@@ -939,6 +939,7 @@ mod tests {
                 denominator: d,
             },
             interlaced: false,
+            bits: vec![8, 10],
         };
         let mut f = facts();
         f.adapters[0].outputs[0].modes = vec![

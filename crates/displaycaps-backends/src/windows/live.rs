@@ -39,13 +39,13 @@ use windows::Win32::Foundation::{
     CloseHandle, ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, HANDLE, LUID, RECT,
 };
 use windows::Win32::Graphics::Dxgi::Common::{
-    DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_MODE_DESC, DXGI_MODE_SCANLINE_ORDER_LOWER_FIELD_FIRST,
-    DXGI_MODE_SCANLINE_ORDER_UPPER_FIELD_FIRST,
+    DXGI_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_MODE_DESC,
+    DXGI_MODE_SCANLINE_ORDER_LOWER_FIELD_FIRST, DXGI_MODE_SCANLINE_ORDER_UPPER_FIELD_FIRST,
 };
 use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_ENUM_MODES_INTERLACED,
-    DXGI_ERROR_NOT_FOUND, DXGI_FEATURE_PRESENT_ALLOW_TEARING, IDXGIAdapter1, IDXGIFactory1,
-    IDXGIFactory5, IDXGIOutput, IDXGIOutput6,
+    DXGI_ERROR_MORE_DATA, DXGI_ERROR_NOT_FOUND, DXGI_FEATURE_PRESENT_ALLOW_TEARING, IDXGIAdapter1,
+    IDXGIFactory1, IDXGIFactory5, IDXGIOutput, IDXGIOutput6,
 };
 use windows::Win32::Security::{GetTokenInformation, TOKEN_QUERY, TokenIsAppContainer};
 use windows::Win32::System::Registry::{
@@ -218,37 +218,66 @@ fn output(o: &IDXGIOutput) -> Option<OutputFacts> {
 }
 
 /// The modes the output offers (`IDXGIOutput::GetDisplayModeList`), with exact refresh rates:
-/// one per size, rate and scan order. Asking changes nothing; no device is created.
+/// one per size, rate and scan order, each with the bit depths whose formats list it (8:
+/// B8G8R8A8, 10: R10G10B10A2). Asking changes nothing; no device is created.
 fn mode_list(o: &IDXGIOutput) -> Result<Vec<OutputMode>, String> {
-    let (format, flags) = (DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ENUM_MODES_INTERLACED);
-    let mut n = 0u32;
-    // SAFETY: a count query on a valid output.
-    unsafe { o.GetDisplayModeList(format, flags, &mut n, None) }
-        .map_err(|e| failed("IDXGIOutput::GetDisplayModeList", &e))?;
-    let mut list = vec![DXGI_MODE_DESC::default(); n as usize];
-    // SAFETY: `list` holds `n` entries.
-    unsafe { o.GetDisplayModeList(format, flags, &mut n, Some(list.as_mut_ptr())) }
-        .map_err(|e| failed("IDXGIOutput::GetDisplayModeList", &e))?;
-    list.truncate(n as usize);
-    let mut out: Vec<OutputMode> = list
-        .iter()
-        .map(|m| OutputMode {
-            size: (m.Width, m.Height),
-            refresh: Rational {
-                numerator: m.RefreshRate.Numerator,
-                denominator: m.RefreshRate.Denominator,
-            },
-            interlaced: [
-                DXGI_MODE_SCANLINE_ORDER_UPPER_FIELD_FIRST,
-                DXGI_MODE_SCANLINE_ORDER_LOWER_FIELD_FIRST,
-            ]
-            .contains(&m.ScanlineOrdering),
-        })
-        .collect();
-    // The same mode is listed once per scaling (centred, stretched).
+    let mut out: Vec<OutputMode> = vec![];
+    for (format, bits) in [
+        (DXGI_FORMAT_B8G8R8A8_UNORM, 8u8),
+        (DXGI_FORMAT_R10G10B10A2_UNORM, 10),
+    ] {
+        for m in modes_for(o, format)? {
+            let mode = OutputMode {
+                size: (m.Width, m.Height),
+                refresh: Rational {
+                    numerator: m.RefreshRate.Numerator,
+                    denominator: m.RefreshRate.Denominator,
+                },
+                interlaced: [
+                    DXGI_MODE_SCANLINE_ORDER_UPPER_FIELD_FIRST,
+                    DXGI_MODE_SCANLINE_ORDER_LOWER_FIELD_FIRST,
+                ]
+                .contains(&m.ScanlineOrdering),
+                bits: vec![],
+            };
+            // The same mode is listed once per scaling (centred, stretched) and per format.
+            let i = match out.iter().position(|x| x.same_mode(&mode)) {
+                Some(i) => i,
+                None => {
+                    out.push(mode);
+                    out.len() - 1
+                }
+            };
+            if !out[i].bits.contains(&bits) {
+                out[i].bits.push(bits);
+            }
+        }
+    }
     out.sort_by_key(|m| (m.size, m.refresh.millihertz(), m.interlaced));
-    out.dedup();
     Ok(out)
+}
+
+/// One format's list. The list can grow between the count and the read (Windows answers
+/// `DXGI_ERROR_MORE_DATA`), so that is tried again.
+fn modes_for(o: &IDXGIOutput, format: DXGI_FORMAT) -> Result<Vec<DXGI_MODE_DESC>, String> {
+    let flags = DXGI_ENUM_MODES_INTERLACED;
+    for _ in 0..4 {
+        let mut n = 0u32;
+        // SAFETY: a count query on a valid output.
+        unsafe { o.GetDisplayModeList(format, flags, &mut n, None) }
+            .map_err(|e| failed("IDXGIOutput::GetDisplayModeList", &e))?;
+        let mut list = vec![DXGI_MODE_DESC::default(); n as usize];
+        // SAFETY: `list` holds `n` entries.
+        match unsafe { o.GetDisplayModeList(format, flags, &mut n, Some(list.as_mut_ptr())) } {
+            Ok(()) => {
+                list.truncate(n as usize);
+                return Ok(list);
+            }
+            Err(e) if e.code() == DXGI_ERROR_MORE_DATA => continue,
+            Err(e) => return Err(failed("IDXGIOutput::GetDisplayModeList", &e)),
+        }
+    }
+    Err("IDXGIOutput::GetDisplayModeList: the list kept changing".into())
 }
 
 // ----- display paths ---------------------------------------------------------------------------
