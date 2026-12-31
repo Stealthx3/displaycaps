@@ -30,8 +30,9 @@ no output is taken over.
 | Active paths, source size, connector, exact refresh, timing | `QueryDisplayConfig` (`QDC_ONLY_ACTIVE_PATHS`) |
 | Monitor name and device path, Advanced Color state, SDR white level | `DisplayConfigGetDeviceInfo` |
 | EDID | SetupAPI: the monitor's `Device Parameters\EDID` in the registry. Snapshots build the sink key from the raw EDID, as on Linux; `windows-facts` clears the serial numbers before printing |
+| Monitor container | `CM_Get_DevNode_PropertyW` (`DEVPKEY_Device_ContainerId`), when endpoint identity is in scope |
 | Adapter driver: service, version, provider, date | SetupAPI: the display adapter's `SPDRP_SERVICE` and its driver key (`DriverVersion`, `ProviderName`, `DriverDate`); the path's adapter comes from `DisplayConfigGetDeviceInfo` (adapter name) |
-| Modes Windows offers | `IDXGIOutput::GetDisplayModeList`, interlaced modes included, one entry per size, rate and scan order. The list is asked for B8G8R8A8 (8 bits) and R10G10B10A2 (10 bits); `windows-facts` notes which formats list each mode, and the snapshot holds the union. Microsoft doesn't document whether the lists can differ; CI prints both counts for the runner's display. A list that grows between the count and the read (`DXGI_ERROR_MORE_DATA`) is read again. Chosen over `EnumDisplaySettingsEx`, which rounds refresh rates to whole hertz (59.94 Hz reads 59) |
+| Modes Windows offers | `IDXGIOutput::GetDisplayModeList`, interlaced modes included, one entry per size, rate and scan order. The list is asked for B8G8R8A8 (8 bits) and R10G10B10A2 (10 bits); `windows-facts` notes which formats list each mode, and the snapshot holds the union. Microsoft doesn't document whether the lists can differ; CI prints both counts for the runner's display. A list that grows between the count and the read (`DXGI_ERROR_MORE_DATA`) is read again. A format the output refuses doesn't cost the other's modes: `modes_error` names it and the driver layer is partial. Chosen over `EnumDisplaySettingsEx`, which rounds refresh rates to whole hertz (59.94 Hz reads 59) |
 | Windows build, AppContainer | Registry and `GetTokenInformation` |
 
 A path is joined to its DXGI output by the GDI device name (`\\.\DISPLAY1`), and to its monitor by the
@@ -48,6 +49,13 @@ Three points that are easy to get wrong:
 
 Limits:
 
+- **A monitor sharing a container with its HDMI audio or USB hub is unverified.** Each endpoint whose monitor
+  device has a Plug and Play container carries it as the correlation key `pnp_container` (InputCaps uses the same
+  form), so IceCaps can join devices that share it and tell two monitors of one model apart. Whether Windows puts
+  a monitor and its HDMI audio in one container isn't known until real hardware shows it. The computer's own null
+  container is never a key. Microsoft documents that the id is often derived from the serial number, so it is
+  a sensitive value with the serial kind: the app's redaction policy decides whether the snapshot has it in the
+  clear or as a hash, and `windows-facts` always prints the hash.
 - **Built-in laptop panels often get no link.** Many drivers report a laptop's own panel only as "internal"
   (`DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL`), which names no interface (eDP, LVDS or DSI), so the link
   layer is `not_exposed` for it. Only a panel reported as embedded DisplayPort gets the DisplayPort link
@@ -91,7 +99,8 @@ DisplayCaps can't see from outside an app which way it presents, and for OpenGL 
 2. `displaycaps capture`, with redaction, and Windows fixtures that replay on every OS.
 3. Decode through DXVA, opt-in.
 4. A run on real displays: SDR, HDR10, two monitors, a laptop's built-in panel and a hybrid laptop;
-   plugging and unplugging a display and switching HDR during a watch (each should give one event).
+   plugging and unplugging a display and switching HDR during a watch (each should give one event);
+   and whether a monitor, its HDMI audio and its USB hub share a `pnp_container`, and two monitors of one model don't.
 5. Telling a laptop's eDP panel apart when Windows says only "internal", if a passive source does so reliably.
 
 ## Tested so far

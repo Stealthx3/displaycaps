@@ -47,12 +47,17 @@ impl WindowsFacts {
         self.paths_error_code == Some(ACCESS_DENIED)
     }
 
-    /// Zeroes the EDID serial numbers, as `compositor-facts` does, so the facts can be printed or
-    /// saved in a capture. Snapshots are built from the facts before this runs. An EDID whose hex
-    /// doesn't decode can't be cleared, so it is dropped, with the reason in its `error`.
+    /// Zeroes the EDID serial numbers, as `compositor-facts` does, and hashes the monitors'
+    /// container ids, so the facts can be printed or saved in a capture. Snapshots are built from
+    /// the facts before this runs. An EDID whose hex doesn't decode can't be cleared, so it is
+    /// dropped, with the reason in its `error`.
     pub fn redact(&mut self) {
         use crate::compositor::facts::{from_hex, to_hex};
         for m in &mut self.monitors {
+            m.container_id = m
+                .container_id
+                .as_deref()
+                .map(displaycaps_model::redact::stable_hash);
             let Some(h) = m.edid_hex.as_deref() else {
                 continue;
             };
@@ -122,7 +127,7 @@ pub struct OutputFacts {
     /// The modes Windows offers on this output (`GetDisplayModeList`), read with the driver layer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub modes: Vec<OutputMode>,
-    /// Why the mode list couldn't be read.
+    /// Which formats' lists couldn't be read, and why. `modes` holds the others'.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modes_error: Option<String>,
 }
@@ -140,6 +145,38 @@ pub struct OutputMode {
     /// Bits per colour of the formats whose list has this mode: 8 (B8G8R8A8), 10 (R10G10B10A2).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bits: Vec<u8>,
+}
+
+/// Joins the lists of several formats (each with its bits per colour) into one: a mode is listed
+/// once, with the formats that have it. A format whose list failed is left out and named in the
+/// error, so an output that refuses one format keeps the others' modes.
+pub fn join_mode_lists(
+    lists: impl IntoIterator<Item = (u8, Result<Vec<OutputMode>, String>)>,
+) -> (Vec<OutputMode>, Option<String>) {
+    let mut out: Vec<OutputMode> = vec![];
+    let mut errors = vec![];
+    for (bits, list) in lists {
+        let list = match list {
+            Ok(l) => l,
+            Err(e) => {
+                errors.push(format!("{bits}-bit list: {e}"));
+                continue;
+            }
+        };
+        for mut m in list {
+            // The same mode is listed once per scaling (centred, stretched) and per format.
+            match out.iter_mut().find(|x| x.same_mode(&m)) {
+                Some(x) if x.bits.contains(&bits) => {}
+                Some(x) => x.bits.push(bits),
+                None => {
+                    m.bits = vec![bits];
+                    out.push(m);
+                }
+            }
+        }
+    }
+    out.sort_by_key(|m| (m.size, m.refresh.millihertz(), m.interlaced));
+    (out, (!errors.is_empty()).then(|| errors.join("; ")))
 }
 
 impl OutputMode {
@@ -271,6 +308,41 @@ pub struct MonitorFacts {
     /// Why there is no EDID.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// The device's Plug and Play container (`DEVPKEY_Device_ContainerId`), lower case without
+    /// braces, as read: [`MonitorFacts::container`] leaves out the null container, and
+    /// [`WindowsFacts::redact`] hashes it, since it is often derived from the serial number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container_id: Option<String>,
+    /// Why there is no container.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container_error: Option<String>,
+}
+
+/// The container Windows gives devices that are part of the computer itself.
+pub const NULL_CONTAINER: &str = "00000000-0000-0000-ffff-ffffffffffff";
+
+impl MonitorFacts {
+    /// The container that stands for this monitor as one unit: not the computer's own (the null
+    /// container) and not an all-zero GUID, which join nothing.
+    pub fn container(&self) -> Option<&str> {
+        self.container_id
+            .as_deref()
+            .filter(|c| *c != NULL_CONTAINER && c.contains(|x: char| x != '0' && x != '-'))
+    }
+}
+
+/// A GUID as Windows stores it (a little-endian u32, two little-endian u16 and eight bytes), in
+/// lower case without braces.
+pub fn guid_text(b: &[u8]) -> Option<String> {
+    let b: &[u8; 16] = b.try_into().ok()?;
+    let d1 = u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+    let d2 = u16::from_le_bytes([b[4], b[5]]);
+    let d3 = u16::from_le_bytes([b[6], b[7]]);
+    let tail: String = b[10..].iter().map(|x| format!("{x:02x}")).collect();
+    Some(format!(
+        "{d1:08x}-{d2:04x}-{d3:04x}-{:02x}{:02x}-{tail}",
+        b[8], b[9]
+    ))
 }
 
 /// One display, joined from the three sources, in words.
@@ -445,6 +517,7 @@ mod tests {
                 instance_id: r"DISPLAY\TST0001".into(),
                 edid_hex: Some(raw.clone()),
                 error: None,
+                ..MonitorFacts::default()
             }],
             ..WindowsFacts::default()
         };
@@ -459,6 +532,53 @@ mod tests {
         f.redact();
         assert_eq!(f.monitors[0].edid_hex, None);
         assert!(f.monitors[0].error.is_some());
+    }
+
+    #[test]
+    fn containers_are_read_filtered_and_hashed() {
+        let b = [
+            0x2e, 0x3a, 0x5c, 0x6f, 0x4d, 0x1b, 0x8e, 0x4c, 0x9a, 0x7f, 0x2d, 0x3e, 0x4f, 0x5a,
+            0x6b, 0x7c,
+        ];
+        let guid = guid_text(&b).unwrap();
+        assert_eq!(guid, "6f5c3a2e-1b4d-4c8e-9a7f-2d3e4f5a6b7c");
+        assert_eq!(guid_text(&b[..15]), None);
+        let m = |c: &str| MonitorFacts {
+            container_id: Some(c.into()),
+            ..MonitorFacts::default()
+        };
+        assert_eq!(m(&guid).container(), Some(guid.as_str()));
+        assert_eq!(m(NULL_CONTAINER).container(), None);
+        assert_eq!(m("00000000-0000-0000-0000-000000000000").container(), None);
+        let mut f = WindowsFacts {
+            monitors: vec![m(&guid)],
+            ..WindowsFacts::default()
+        };
+        f.redact();
+        let shown = f.monitors[0].container_id.as_deref().unwrap();
+        assert_eq!(shown, displaycaps_model::redact::stable_hash(&guid));
+    }
+
+    #[test]
+    fn a_refused_format_keeps_the_other_formats_modes() {
+        let mode = |w, h| OutputMode {
+            size: (w, h),
+            refresh: Rational {
+                numerator: 60,
+                denominator: 1,
+            },
+            ..OutputMode::default()
+        };
+        let eight = vec![mode(1920, 1080), mode(1280, 720), mode(1920, 1080)];
+        let (modes, error) =
+            join_mode_lists([(8, Ok(eight.clone())), (10, Err("0x887a0004".into()))]);
+        assert_eq!(modes.len(), 2);
+        assert!(modes.iter().all(|m| m.bits == [8]));
+        assert_eq!(error.as_deref(), Some("10-bit list: 0x887a0004"));
+        let (modes, error) = join_mode_lists([(8, Ok(eight)), (10, Ok(vec![mode(1920, 1080)]))]);
+        let bits: Vec<_> = modes.iter().map(|m| m.bits.clone()).collect();
+        assert_eq!(bits, [vec![8], vec![8, 10]]);
+        assert_eq!(error, None);
     }
 
     #[test]

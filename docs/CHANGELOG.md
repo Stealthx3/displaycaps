@@ -27,6 +27,9 @@ the schema version.
 - Windows: a watch re-probes on `WM_DISPLAYCHANGE`, on DXGI's factory going stale (an output
   changed, e.g. HDR switched) and on device arrival or removal (new watch cause `DisplayChange`;
   device changes are `Hotplug`), heard by a hidden window that is never shown.
+- Windows: endpoints carry their monitor's Plug and Play container as the correlation key `pnp_container` (new in
+  schema 1.2.0, the form InputCaps uses), sensitive like a serial number.
+- Windows: a display output that refuses the 10-bit mode list keeps its 8-bit modes.
 - `scripts/package-windows.ps1` and a Windows CI job.
 
 ## [1.1.0] - 2026-12-30
