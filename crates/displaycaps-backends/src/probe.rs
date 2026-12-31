@@ -437,6 +437,8 @@ pub(crate) fn probe_after(
     let now = root.now_ms();
     let env = Env::for_probe(root, opts);
     let mut res = Results::default();
+    // Live on Windows the endpoints come from Windows' own display facts, not the Linux readers.
+    let win = cfg!(windows) && matches!(root, SystemRoot::Live);
     let mut tasks: Vec<Box<dyn Task<Results> + '_>> = Vec::new();
     if scope.layers.includes(&LayerKind::Environment) {
         tasks.push(Box::new(EnvTask {
@@ -446,14 +448,14 @@ pub(crate) fn probe_after(
             out: None,
         }));
     }
-    if drm::in_scope(scope) {
+    if drm::in_scope(scope) && !win {
         tasks.push(Box::new(SysfsTask {
             root,
             scope,
             out: None,
         }));
     }
-    if scope.layers.includes(&LayerKind::Kms) || scope.layers.includes(&LayerKind::Link) {
+    if (scope.layers.includes(&LayerKind::Kms) || scope.layers.includes(&LayerKind::Link)) && !win {
         tasks.push(Box::new(KmsTask {
             root,
             scope,
@@ -542,7 +544,9 @@ pub(crate) fn probe_after(
     }
 
     let mut edids: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    let (mut endpoints, mut drm_avail) = if drm::in_scope(scope) {
+    let (mut endpoints, mut drm_avail) = if win {
+        windows_endpoints(root, scope, opts, now)
+    } else if drm::in_scope(scope) {
         let quirks = if scope.layers.includes(&LayerKind::SinkChain)
             || scope.layers.includes(&LayerKind::Link)
         {
@@ -631,11 +635,16 @@ pub(crate) fn probe_after(
         .filter(|l| scope.layers.includes(l))
         .map(|&layer| SystemLayer {
             layer,
-            availability: elsewhere(layer, root).unwrap_or_else(|| {
-                drm_avail
-                    .remove(&layer)
-                    .unwrap_or_else(|| availability(layer, &res))
-            }),
+            // Windows answers its endpoint layers itself; the rest aren't read there yet.
+            availability: (win && crate::windows::endpoints::LAYERS.contains(&layer))
+                .then(|| drm_avail.remove(&layer))
+                .flatten()
+                .or_else(|| elsewhere(layer, root))
+                .unwrap_or_else(|| {
+                    drm_avail
+                        .remove(&layer)
+                        .unwrap_or_else(|| availability(layer, &res))
+                }),
         })
         .collect();
     let mut snap = Snapshot {
@@ -672,6 +681,38 @@ pub(crate) fn probe_after(
     }
     snap.redact(&opts.redaction.clone().unwrap_or_default());
     snap
+}
+
+/// Live on Windows: the endpoints from Windows' display facts, read for the layers in scope.
+#[cfg(windows)]
+fn windows_endpoints(
+    root: &SystemRoot,
+    scope: &ProbeScope,
+    opts: &ProbeOptions,
+    now: u64,
+) -> (
+    Vec<displaycaps_model::Endpoint>,
+    BTreeMap<LayerKind, Availability>,
+) {
+    if !crate::windows::endpoints::in_scope(scope) {
+        return (vec![], BTreeMap::new());
+    }
+    let facts = crate::windows::live::read_for(scope.layers.includes(&LayerKind::SinkChain));
+    let quirks = drm::quirks(root, opts);
+    crate::windows::endpoints::endpoints(&facts, scope, &quirks, now)
+}
+
+#[cfg(not(windows))]
+fn windows_endpoints(
+    _: &SystemRoot,
+    _: &ProbeScope,
+    _: &ProbeOptions,
+    _: u64,
+) -> (
+    Vec<displaycaps_model::Endpoint>,
+    BTreeMap<LayerKind, Availability>,
+) {
+    (vec![], BTreeMap::new())
 }
 
 /// The live display layers on a system other than Linux: not read yet, whatever the Linux readers

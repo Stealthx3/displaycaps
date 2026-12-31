@@ -1,8 +1,8 @@
 # DisplayCaps for Windows (WS4, release 1.2)
 
 Status: **started 30 Dec 2026.** The library and the command-line tool build and run on Windows, and
-`displaycaps windows-facts` reads the displays. Snapshots don't hold endpoints on Windows yet: that is the
-next step. Nothing is released. Tasks are in [PLAN.md](PLAN.md) (Phase 10).
+`displaycaps windows-facts` reads the displays. Snapshots list one endpoint per active display, with the sink chain
+and host hardware layers; the driver and link layers come next. Nothing is released. Tasks are in [PLAN.md](PLAN.md) (Phase 10).
 
 ## What works now
 
@@ -10,13 +10,13 @@ next step. Nothing is released. Tasks are in [PLAN.md](PLAN.md) (Phase 10).
 | --- | --- |
 | `displaycaps.exe` | Runs by itself from Command Prompt or PowerShell. The Visual C++ runtime is built in; there is nothing to install |
 | `displaycaps windows-facts` | For each active display: name, adapter, connector, resolution, exact refresh rate, bits per channel, signal encoding, whether HDR is on, whether it can be, SDR white level, peak luminance, and whether an EDID was found. Then the sources behind it |
-| `displaycaps probe` | A valid snapshot with the environment (`windows`, the build, AppContainer). Every display layer is `unknown` (`not_implemented`); `endpoints` is empty |
+| `displaycaps probe` | A snapshot with the environment (`windows`, the build, AppContainer) and one endpoint per active display, id `win:` and the monitor's Plug and Play instance. The sink chain comes from the EDID (the same parser and sink key as Linux) and host hardware from the DXGI adapter. The driver and link layers are `unknown` (`not_implemented`), KMS is `not_exposed`, and the compositor and decode layers aren't read yet. Only the layers in scope are read: without the sink chain no EDID is opened |
 | `displaycaps sink <edid-file>`, `link`, `replay`, `schema` | As on Linux; they only compute |
 | `displaycaps.dll` | The same C ABI (ABI 1) and header. In dispatch mode `dc_watch_fd` is an auto-reset event handle cast to `int` |
-| Vulkan Video (`--decode`) | The Vulkan reader builds on Windows but isn't attached to anything, because there are no endpoints |
+| Vulkan Video (`--decode`) | The Vulkan reader builds on Windows; the decode layer isn't attached there yet |
 
-What isn't there: endpoints and every display layer in snapshots, change events (a watch re-probes on its
-timer or when the app triggers it), `displaycaps capture`, mode lists, DDC/CI, and decode through DXVA.
+What isn't there: the driver, link, compositor (DWM) and decode layers and presentation paths in snapshots, change events (a watch re-probes on its
+timer or when the app triggers it), `displaycaps capture`, the modes Windows itself offers (the EDID's modes and VRR range are in the sink chain), DDC/CI, and decode through DXVA.
 
 ## Sources
 
