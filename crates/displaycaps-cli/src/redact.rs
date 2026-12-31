@@ -283,8 +283,10 @@ impl Redactor {
                 // Whole blocks only: a word after the dump can start with a hex digit.
                 let whole = digits.len() / 256 * 256;
                 let mut bytes: Vec<u8> = digits[..whole]
-                    .chunks_exact(2)
-                    .map(|p| (p[0] << 4) | p[1])
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|[hi, lo]| (hi << 4) | lo)
                     .collect();
                 self.learn_edid(&bytes);
                 edid::redact_serials(&mut bytes);
