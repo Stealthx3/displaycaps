@@ -32,7 +32,8 @@ planned. Linux 1.0 first; Windows and macOS later on the same OS-neutral core.
   ABI pattern) into this repo and maintain it here. No shared crate, no git
   dependency on AudioCaps. Each copied file names its AudioCaps source path and
   commit in a header comment. **Never modify the AudioCaps repo**
-  (the sibling checkout `../audiocaps`); read it at tag `v1.0.0`.
+  (the sibling checkout `../audiocaps`); read it at tag `v1.0.0`,
+  or at `main` where the refinement pass takes newer code, naming the commit.
 - **EDID parsing:** copy AudioCaps' Rust EDID parser and extend it with every
   video block. Do not link or fork libdisplay-info. edid-decode and
   libdisplay-info's `di-edid-decode` run only in the lab as test oracles.
