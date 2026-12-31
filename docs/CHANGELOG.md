@@ -53,6 +53,8 @@ the schema version.
   the hash.
 - Linux: a capture no longer holds a monitor's serial in the saved output of Mutter, `xrandr --verbose` (inside the EDID's
   hex), `wayland-info` or `wlr-randr`. Captures made by 1.0 and 1.1 can.
+- The Windows files hold no path of the machine that built them, and CI builds the Linux tarball too and searches both
+  release files with `icesuite pii archive`.
 
 ## [1.1.0] - 2026-12-30
 
