@@ -18,8 +18,8 @@ use std::collections::BTreeMap;
 use displaycaps_model::{
     Availability, CapabilitySet, ColorFormat, Confidence, ConnectionStatus, ConnectorType,
     CorrelationId, CorrelationKey, DriverDetail, Endpoint, EndpointClass, EndpointId, FieldGroup,
-    Gpu, HostDetail, KmsState, LayerCapabilities, LayerDetail, LayerKind, Mode, ModeSource, ProbeScope,
-    Provenance, Selection, SinkRecord, Source, Timing, UnknownReason, Value, Ycbcr420,
+    Gpu, HostDetail, KmsState, LayerCapabilities, LayerDetail, LayerKind, Mode, ModeSource,
+    ProbeScope, Provenance, Selection, SinkRecord, Source, Timing, UnknownReason, Value, Ycbcr420,
 };
 use displaycaps_rules::quirks::QuirkSet;
 
@@ -289,7 +289,8 @@ fn driver_layer(
     if field(FieldGroup::Vrr) {
         caps.vrr = Some(Value::unknown(
             UnknownReason::NotExposed,
-            "Windows states no variable refresh range for a display; the EDID's is in the sink chain"
+            "Windows states no variable refresh range for a display; the EDID's is in the sink \
+             chain"
                 .to_string(),
         ));
     }

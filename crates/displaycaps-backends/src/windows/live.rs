@@ -3,8 +3,8 @@
 // (commit e7a7113) crates/audiocaps-backends/src/wasapi/live.rs.
 //! The live Windows reader. Everything here only asks:
 //!
-//! - DXGI: a factory, its adapters and outputs, their descriptions and the outputs' mode lists. No Direct3D device is
-//!   created and no output is taken over (`FindClosestMatchingMode`, `TakeOwnership` and
+//! - DXGI: a factory, its adapters and outputs, their descriptions and the outputs' mode lists.
+//!   No Direct3D device is created and no output is taken over (`FindClosestMatchingMode`, `TakeOwnership` and
 //!   `SetFullscreenState` are never called).
 //! - `QueryDisplayConfig` for the active paths and `DisplayConfigGetDeviceInfo` with the GET types.
 //!   `SetDisplayConfig` and `DisplayConfigSetDeviceInfo` are never called.
@@ -43,9 +43,9 @@ use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_MODE_SCANLINE_ORDER_UPPER_FIELD_FIRST,
 };
 use windows::Win32::Graphics::Dxgi::{
-    CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_ERROR_NOT_FOUND,
-    DXGI_ENUM_MODES_INTERLACED, DXGI_FEATURE_PRESENT_ALLOW_TEARING, IDXGIAdapter1, IDXGIFactory1, IDXGIFactory5, IDXGIOutput,
-    IDXGIOutput6,
+    CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_ENUM_MODES_INTERLACED,
+    DXGI_ERROR_NOT_FOUND, DXGI_FEATURE_PRESENT_ALLOW_TEARING, IDXGIAdapter1, IDXGIFactory1,
+    IDXGIFactory5, IDXGIOutput, IDXGIOutput6,
 };
 use windows::Win32::Security::{GetTokenInformation, TOKEN_QUERY, TokenIsAppContainer};
 use windows::Win32::System::Registry::{
