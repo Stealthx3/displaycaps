@@ -4,12 +4,13 @@
 //! - [`facts`]: what Windows reports about its displays, as plain data, on every OS.
 //! - `live`: the passive reader (Windows only).
 //!
-//! - `endpoints`: snapshot endpoints from the facts (sink chain, host hardware; the rest say why
-//!   they aren't read).
+//! - `endpoints`: snapshot endpoints from the facts (sink chain, host hardware, driver, link).
+//! - `events`: the watch's change source (`WM_DISPLAYCHANGE`, device changes).
 //!
 //! Snapshots take the environment layer and, live, the endpoints from here.
 
 pub(crate) mod endpoints;
+pub(crate) mod events;
 pub mod facts;
 #[cfg(windows)]
 pub mod live;

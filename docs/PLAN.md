@@ -87,7 +87,7 @@ Open items (not phase tasks):
 - [x] **10.2** Passive reader for `displaycaps windows-facts`: DXGI, display paths, Advanced Color, monitor EDIDs
 - [ ] **10.3** Endpoints in snapshots: sink chain, host hardware, driver and link layers; Windows presentation paths
 - [x] **10.4** Mode lists and VRR from the EDID
-- [ ] **10.5** Watch on display and device changes
+- [x] **10.5** Watch on display and device changes
 - [ ] **10.6** Capture with redaction; Windows fixtures that replay on every OS
 - [ ] **10.7** Decode through DXVA (opt-in)
 - [ ] **10.8** Gate: the Windows guest matches Windows' own display settings; a hardware checklist for HDR and multi-monitor
