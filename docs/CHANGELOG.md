@@ -4,7 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.1] - 2026-12-31
+
+Privacy fixes for `displaycaps capture` on Linux. The library's C ABI and the snapshot schema are
+unchanged.
+
+### Fixed
+
+- A capture no longer holds a monitor's serial in the saved output of Mutter, `xrandr --verbose`
+  (inside the EDID's hex), `wayland-info` or `wlr-randr`. Captures made by 1.0 and 1.1.0 can.
+- Captures number serials and MAC addresses (`redacted-serial-1`) instead of hashing them. A hash is
+  the same in every capture, so it linked two captures of one monitor. Live snapshots keep the hash, and
+  replaying a capture passes its numbers on.
+- A network address after a word that ends in hex digits (`Pad_…`) is masked.
+- Every file is searched once more before it is written. One that still holds something is left out,
+  with the reason in the manifest.
+- Masking leaves ordinary numbers alone: a monitor's serial made of digits can equal a clock or a time
+  stamp. A serial given as a JSON number is masked too.
 
 ## [1.1.0] - 2026-12-30
 

@@ -1,28 +1,40 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-cli/src/redact.rs; the Bluetooth
-// and sound-server specifics are dropped, the address, host, user and serial rules are kept.
+// and sound-server specifics are dropped, the address, host, user and serial rules are kept. Numbering
+// per capture instead of hashing comes back from InputCaps (inputcaps#33), as do `MAC` and `mac_spans`
+// (inputcaps commit 7be8bee).
 //! Redaction of captured text and JSON before anything is written to disk.
 //!
 //! Rules (also recorded in each capture's manifest):
-//! - MAC addresses (`:`, `_` or `-` separated) → stable pseudo address `02:..` from a hash
+//! - MAC addresses (`:`, `_` or `-` separated) → numbered pseudo addresses (`02:..`)
 //! - IPv4 addresses other than loopback and 0.0.0.0 → `redacted-ipv4`; IPv6 with `::` → `redacted-ipv6`.
 //!   A dotted number after a `…version` key on the same line (vulkaninfo's
 //!   `conformanceVersion`) is a version, not an address, and is kept
 //! - PCI subsystem (board) ids in `uevent` (`PCI_SUBSYS_ID`, the `sv`/`sd` part of `MODALIAS`) → zeros
 //! - The host name and user name of the capturing machine → `redacted-host`, `redacted-user`
-//! - JSON keys containing `serial` → `redacted-serial-<hash>`; machine/session ids → `redacted`
-//! - EDID serial number fields (see `displaycaps_parse::edid::redact_serials`)
+//! - Serials → `redacted-serial-1`, …: JSON keys containing `serial`, the last part of Mutter's
+//!   monitor specs, and every serial found there or in an EDID wherever it stands in other text
+//!   (not where the format says it is a number: JSON numbers and [`number_spans`])
+//! - EDID serial number fields, in files and in hex (see `displaycaps_parse::edid::redact_serials`)
+//! - Machine and session ids → `redacted`
+//!
+//! Numbers count from 1 in every capture, in order of appearance: the same thing keeps its number
+//! within a capture, and the numbers link no two captures. A hash would.
 
-use std::sync::LazyLock;
+use std::collections::{BTreeSet, HashMap};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+
+use displaycaps_parse::edid;
 
 use regex::Regex;
 use serde_json::Value as Json;
-use sha2::{Digest, Sha256};
 
 static MAC: LazyLock<Regex> = LazyLock::new(|| {
     // No \b: addresses often follow `_` (`dev_AA_BB_…`), which is a word character.
     // Boundaries are checked by hand in `mac_spans`.
-    Regex::new(r"(?i)[0-9a-f]{2}([:_-])[0-9a-f]{2}(?:[:_-][0-9a-f]{2}){4}").expect("regex")
+    // One kind of separator: in `Pad_00:00:…` the `ad_` isn't part of the address.
+    Regex::new(r"(?i)[0-9a-f]{2}(?:(?::[0-9a-f]{2}){5}|(?:_[0-9a-f]{2}){5}|(?:-[0-9a-f]{2}){5})")
+        .expect("regex")
 });
 static UUID: LazyLock<Regex> = LazyLock::new(|| {
     // Device, board and filesystem UUIDs identify one machine (e.g. vulkaninfo's deviceUUID).
@@ -38,6 +50,71 @@ static SUBSYS_ID: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"PCI_SUBSYS_ID=[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}").expect("regex"));
 static MODALIAS_SUBSYS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"sv[0-9A-Fa-f]{8}sd[0-9A-Fa-f]{8}").expect("regex"));
+
+/// An EDID printed as hex, over one line or several (`xrandr --verbose`).
+static EDID_HEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)00ffffffffffff00(?:[ \t\r\n]*[0-9a-f]){240,}").expect("regex")
+});
+/// Mutter's monitor spec as `gdbus` prints it: `('DP-1', 'DEL', 'MODEL', 'SERIAL')`.
+static MUTTER_SPEC: LazyLock<Regex> = LazyLock::new(|| {
+    let s = r#"(?:'[^'\n]*'|"[^"\n]*")"#;
+    Regex::new(&format!(r"\(({s}, {s}, {s}, )({s})\)")).expect("regex")
+});
+
+/// Numbers by the format of the text around them: decimals (also Mutter's `1920x1080@59.950`), numbers
+/// with a unit, xrandr's time stamp, and version lines. A serial of digits can equal one by chance.
+static NUMBERS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?m)^[ \t]*Timestamp:[ \t]*[0-9]+[ \t]*$|^(?:VERSION_ID|BUILD_ID)="?[0-9.]+"?$|^[ \t]*(?:api|driver)Version[ \t]*=.*$|[0-9]+(?:\.[0-9]+)?[ \t]?(?:[kKMG]?Hz|px|mm)\b|[0-9]+\.[0-9]+"#,
+    )
+    .expect("regex")
+});
+
+/// Byte spans of [`NUMBERS`] that aren't part of a longer word or dotted number.
+fn number_spans(s: &str) -> Vec<(usize, usize)> {
+    let part = |c: char| c.is_alphanumeric() || c == '.' || c == '_';
+    NUMBERS
+        .find_iter(s)
+        .filter(|m| {
+            !s[..m.start()].chars().next_back().is_some_and(part)
+                && !s[m.end()..].chars().next().is_some_and(part)
+        })
+        .map(|m| (m.start(), m.end()))
+        .collect()
+}
+
+/// `s` with the bytes in `spans` replaced by dots.
+fn blank(s: &str, spans: impl IntoIterator<Item = (usize, usize)>) -> String {
+    let mut out = s.to_string();
+    for (a, z) in spans {
+        out.replace_range(a..z, &".".repeat(z - a));
+    }
+    out
+}
+
+/// The keys and the strings in `v`, one a line, with a mark between them that is in no serial.
+fn strings(v: &Json) -> String {
+    fn walk(v: &Json, out: &mut String) {
+        let mut push = |s: &str| {
+            out.push_str(s);
+            out.push_str("\n|\n");
+        };
+        match v {
+            Json::String(s) => push(s),
+            Json::Array(a) => a.iter().for_each(|x| walk(x, out)),
+            Json::Object(m) => {
+                for (k, x) in m {
+                    walk(&Json::String(k.clone()), out);
+                    walk(x, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = String::new();
+    walk(v, &mut out);
+    out
+}
 
 /// Whether the dotted number at `start` follows a `…version` key on its line.
 fn is_version(s: &str, start: usize) -> bool {
@@ -56,14 +133,24 @@ static IPV6: LazyLock<Regex> = LazyLock::new(|| {
 fn mac_spans(s: &str) -> Vec<(usize, usize)> {
     let b = s.as_bytes();
     let edge = |c: u8| c.is_ascii_hexdigit() || c == b':';
-    MAC.find_iter(s)
-        .filter(|m| {
-            let before = m.start().checked_sub(1).map(|i| b[i]);
-            let after = b.get(m.end()).copied();
-            !before.is_some_and(edge) && !after.is_some_and(edge)
-        })
-        .map(|m| (m.start(), m.end()))
-        .collect()
+    let mut spans = vec![];
+    let mut from = 0;
+    while let Some(m) = MAC.find_at(s, from) {
+        let before = m.start().checked_sub(1).map(|i| b[i]);
+        let after = b.get(m.end()).copied();
+        // In `Pad_AA_BB_…` the address starts one pair later than the first match.
+        let later = before.is_some_and(|c| c.is_ascii_alphanumeric())
+            && MAC
+                .find_at(s, m.start() + 3)
+                .is_some_and(|n| n.start() == m.start() + 3);
+        if later || before.is_some_and(edge) || after.is_some_and(edge) {
+            from = m.start() + 1;
+        } else {
+            spans.push((m.start(), m.end()));
+            from = m.end();
+        }
+    }
+    spans
 }
 
 /// Identity of the capturing machine, replaced wherever it appears.
@@ -73,6 +160,8 @@ pub struct Redactor {
     user: Option<Regex>,
     /// Leave `02:…` pseudo addresses alone (when re-redacting an already redacted fixture).
     keep_pseudo: bool,
+    /// The numbers given so far; clones share them.
+    numbers: Arc<Mutex<HashMap<(&'static str, String), usize>>>,
 }
 
 fn word(s: &str) -> Option<Regex> {
@@ -80,17 +169,58 @@ fn word(s: &str) -> Option<Regex> {
     (s.len() >= 2).then(|| Regex::new(&format!(r"\b{}\b", regex::escape(s))).expect("regex"))
 }
 
-fn short_hash(s: &str) -> String {
-    let d = Sha256::digest(s.to_ascii_lowercase().as_bytes());
-    d.iter().take(4).map(|b| format!("{b:02x}")).collect()
+const SERIAL: &str = "redacted-serial-";
+
+/// Whether a serial is distinct enough to be looked for in other text: not a short number, a short
+/// word or one digit repeated, which can stand there for something else.
+fn distinct(s: &str) -> bool {
+    let digits = s.strip_prefix("0x").unwrap_or(s);
+    let first = digits.chars().next();
+    let enough = if s.bytes().all(|b| b.is_ascii_digit()) {
+        6
+    } else if s.bytes().any(|b| b.is_ascii_digit()) {
+        4
+    } else {
+        5
+    };
+    s.len() >= enough && digits.chars().any(|c| Some(c) != first)
+}
+
+/// Replaces `find` (lower case) in any ASCII case where it stands as a word of its own and isn't a
+/// number by its format.
+fn replace_word(s: &str, find: &str, with: &str) -> String {
+    let lower = s.to_ascii_lowercase();
+    if !lower.contains(find) {
+        return s.to_string();
+    }
+    let numbers = number_spans(s);
+    let mut out = String::with_capacity(s.len());
+    let mut last = 0;
+    for (at, _) in lower.match_indices(find) {
+        let end = at + find.len();
+        let before = s[..at].chars().next_back();
+        let after = s[end..].chars().next();
+        if before.is_some_and(char::is_alphanumeric) || after.is_some_and(char::is_alphanumeric) {
+            continue;
+        }
+        if numbers.iter().any(|(a, z)| *a <= at && end <= *z) {
+            continue;
+        }
+        out.push_str(&s[last..at]);
+        out.push_str(with);
+        last = end;
+    }
+    out.push_str(&s[last..]);
+    out
 }
 
 /// The rules, one line each, for the manifest.
 pub const RULES: &[&str] = &[
-    "MAC addresses replaced by stable pseudo addresses (02:..)",
+    "MAC addresses replaced by pseudo addresses (02:..), numbered per capture",
     "IPv4 (except loopback) and IPv6 addresses replaced",
     "host name and user name of the capturing machine replaced",
-    "JSON values under keys containing 'serial' hashed; machine and session ids removed",
+    "serials replaced by redacted-serial-N, numbered per capture, also where other text repeats them",
+    "machine and session ids removed",
     "UUIDs (device, board, filesystem) replaced by a zero UUID",
     "EDID numeric serial, serial descriptor and DisplayID product serial cleared, checksums fixed",
     "DMI serials, product UUID and USB serial attributes are never collected",
@@ -103,7 +233,7 @@ impl Redactor {
         Self {
             host: host.and_then(word),
             user: user.and_then(word),
-            keep_pseudo: false,
+            ..Self::default()
         }
     }
 
@@ -113,6 +243,149 @@ impl Redactor {
             keep_pseudo: true,
             ..Self::default()
         }
+    }
+
+    /// The number of `id` among its `kind`, the same for the same id in any case.
+    fn number(&self, kind: &'static str, id: &str) -> usize {
+        let mut seen = self.numbers.lock().unwrap_or_else(PoisonError::into_inner);
+        let next = seen.keys().filter(|(k, _)| *k == kind).count() + 1;
+        *seen.entry((kind, id.to_ascii_lowercase())).or_insert(next)
+    }
+
+    /// The placeholder for a serial, which is masked in every later text too. An empty one stays
+    /// empty, and a placeholder stays as it is.
+    pub fn serial(&self, s: &str) -> String {
+        let s = s.trim();
+        if s.is_empty() || s.starts_with(SERIAL) {
+            return s.to_string();
+        }
+        format!("{SERIAL}{}", self.number("serial", s))
+    }
+
+    /// Notes the serials of an EDID, in the forms other programs print them.
+    pub fn learn_edid(&self, b: &[u8]) {
+        if b.len() < 128 || b[..8] != [0, 255, 255, 255, 255, 255, 255, 0] {
+            return;
+        }
+        let n = u32::from_le_bytes([b[12], b[13], b[14], b[15]]);
+        if n != 0 {
+            self.serial(&format!("0x{n:08x}"));
+            self.serial(&n.to_string());
+        }
+        for d in [54, 72, 90, 108].map(|at| &b[at..at + 18]) {
+            if d[..4] == [0, 0, 0, 0xFF] {
+                let text = d[5..].split(|c| *c == b'\n').next().unwrap_or_default();
+                let text = String::from_utf8_lossy(text);
+                if text.trim() != "REDACTED" {
+                    self.serial(&text);
+                }
+            }
+        }
+    }
+
+    /// Clears the serials of EDIDs printed as hex, leaving the layout as it is.
+    fn edid_hex(&self, s: &str) -> String {
+        EDID_HEX
+            .replace_all(s, |c: &regex::Captures<'_>| {
+                let text = &c[0];
+                let digits: Vec<u8> = text
+                    .chars()
+                    .filter_map(|x| x.to_digit(16))
+                    .map(|d| d as u8)
+                    .collect();
+                // Whole blocks only: a word after the dump can start with a hex digit.
+                let whole = digits.len() / 256 * 256;
+                let mut bytes: Vec<u8> = digits[..whole]
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|[hi, lo]| (hi << 4) | lo)
+                    .collect();
+                self.learn_edid(&bytes);
+                edid::redact_serials(&mut bytes);
+                let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+                let mut hex = hex.chars();
+                text.chars()
+                    .map(|x| {
+                        if x.is_ascii_hexdigit() {
+                            hex.next().unwrap_or(x)
+                        } else {
+                            x
+                        }
+                    })
+                    .collect::<String>()
+            })
+            .into_owned()
+    }
+
+    /// Replaces serials: Mutter's, and every one seen so far where it stands in other text.
+    fn serials(&self, s: &str) -> String {
+        let mut out = MUTTER_SPEC
+            .replace_all(s, |c: &regex::Captures<'_>| {
+                let quoted = &c[2];
+                let serial = self.serial(&quoted[1..quoted.len() - 1]);
+                format!("({}'{serial}')", &c[1])
+            })
+            .into_owned();
+        let mut seen: Vec<(String, usize)> = {
+            let seen = self.numbers.lock().unwrap_or_else(PoisonError::into_inner);
+            seen.iter()
+                .filter(|((k, id), _)| *k == "serial" && distinct(id))
+                .map(|((_, id), n)| (id.clone(), *n))
+                .collect()
+        };
+        // The longest first: one can be part of another.
+        seen.sort_by_key(|(id, _)| std::cmp::Reverse(id.len()));
+        for (id, n) in seen {
+            out = replace_word(&out, &id, &format!("{SERIAL}{n}"));
+        }
+        out
+    }
+
+    /// What is still in a masked text, by kind and never by value: what [`leaks`] finds, and serials
+    /// in places the masking leaves alone. Long ones are looked for inside longer words and as hex
+    /// too, but not in numbers by their format, nor their digits in an EDID printed as hex.
+    pub fn left(&self, text: &str) -> Vec<String> {
+        self.found(text, text)
+    }
+
+    /// The same for a masked JSON document, `text` as it will be written. Serials are looked for in its
+    /// strings only: a number that equals one is a number, and the masking leaves it alone.
+    pub fn left_in_json(&self, v: &Json, text: &str) -> Vec<String> {
+        self.found(text, &strings(v))
+    }
+
+    fn found(&self, text: &str, serials_in: &str) -> Vec<String> {
+        let mut out: Vec<String> = leaks(text)
+            .iter()
+            .map(|l| l.rsplit_once(' ').map_or("something", |(kind, _)| kind))
+            .map(String::from)
+            .collect();
+        let lower = blank(serials_in, number_spans(serials_in)).to_ascii_lowercase();
+        let packed: String = lower.split_whitespace().collect();
+        let dumps: Vec<(usize, usize)> = EDID_HEX
+            .find_iter(&lower)
+            .map(|m| (m.start(), m.end()))
+            .collect();
+        let words = blank(&lower, dumps);
+        let hex = |s: &str| -> String { s.bytes().map(|b| format!("{b:02x}")).collect() };
+        let seen = self.numbers.lock().unwrap_or_else(PoisonError::into_inner);
+        let serials = seen.keys().filter(|(k, id)| *k == "serial" && distinct(id));
+        for (_, id) in serials {
+            // One like `00000001` stands in many harmless numbers.
+            if id.chars().collect::<BTreeSet<_>>().len() < 4 {
+                continue;
+            }
+            let inside = id.len() >= 8 && words.contains(id);
+            let as_hex = id.len() >= 6
+                && (packed.contains(&hex(id)) || packed.contains(&hex(&id.to_ascii_uppercase())));
+            if inside || as_hex {
+                out.push("serial".into());
+            }
+        }
+        out.sort();
+        out.dedup();
+        out
     }
 
     fn macs(&self, s: &str) -> String {
@@ -125,11 +398,12 @@ impl Redactor {
                 out.push_str(m);
             } else {
                 let sep = &m[2..3];
-                let h = Sha256::digest(m.replace(['_', '-'], ":").to_ascii_lowercase().as_bytes());
-                let parts: Vec<String> = std::iter::once("02".to_string())
-                    .chain(h.iter().take(5).map(|b| format!("{b:02X}")))
-                    .collect();
-                out.push_str(&parts.join(sep));
+                let n = self.number("mac", &m.replace(['_', '-'], ":"));
+                let (hi, lo) = (
+                    format!("{:02X}", (n >> 8) & 0xFF),
+                    format!("{:02X}", n & 0xFF),
+                );
+                out.push_str(&["02", "00", "00", "00", &hi, &lo].join(sep));
             }
             last = z;
         }
@@ -139,7 +413,13 @@ impl Redactor {
 
     /// Redacts free text.
     pub fn text(&self, s: &str) -> String {
-        let mut out = self.macs(s);
+        self.text_in(s, false)
+    }
+
+    /// The same; in a `version` a dotted number is not an address.
+    fn text_in(&self, s: &str, version: bool) -> String {
+        let mut out = self.serials(&self.edid_hex(s));
+        out = self.macs(&out);
         out = UUID
             .replace_all(&out, "00000000-0000-0000-0000-000000000000")
             .into_owned();
@@ -149,7 +429,7 @@ impl Redactor {
             ip.push_str(&out[last..m.start()]);
             match m.as_str() {
                 "127.0.0.1" | "0.0.0.0" => ip.push_str(m.as_str()),
-                _ if is_version(&out, m.start()) => ip.push_str(m.as_str()),
+                _ if version || is_version(&out, m.start()) => ip.push_str(m.as_str()),
                 _ => ip.push_str("redacted-ipv4"),
             }
             last = m.end();
@@ -179,9 +459,40 @@ impl Redactor {
 
     /// Redacts a JSON document in place.
     pub fn json(&self, v: &mut Json) {
+        // First every serial, as a description can repeat one that comes after it.
+        self.learn(v);
+        self.walk(v);
+    }
+
+    fn learn(&self, v: &Json) {
+        match v {
+            Json::Array(a) => a.iter().for_each(|x| self.learn(x)),
+            Json::Object(map) => {
+                for (k, val) in map {
+                    match val {
+                        Json::String(s) if k.to_ascii_lowercase().contains("serial") => {
+                            self.serial(s);
+                        }
+                        Json::Number(n) if k.to_ascii_lowercase().contains("serial") => {
+                            self.serial_number(n);
+                        }
+                        _ => self.learn(val),
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The placeholder for a serial given as a JSON number; 0 is none.
+    fn serial_number(&self, n: &serde_json::Number) -> Option<String> {
+        (n.as_f64() != Some(0.0)).then(|| self.serial(&n.to_string()))
+    }
+
+    fn walk(&self, v: &mut Json) {
         match v {
             Json::String(s) => *s = self.text(s),
-            Json::Array(a) => a.iter_mut().for_each(|x| self.json(x)),
+            Json::Array(a) => a.iter_mut().for_each(|x| self.walk(x)),
             Json::Object(map) => {
                 // Keys can carry addresses too, so the map is rebuilt.
                 let entries = std::mem::take(map);
@@ -199,7 +510,21 @@ impl Redactor {
         if kl.contains("serial")
             && let Json::String(s) = val
         {
-            *s = format!("redacted-serial-{}", short_hash(s));
+            *s = self.serial(s);
+            return;
+        }
+        if kl.contains("serial")
+            && let Json::Number(n) = val
+        {
+            if let Some(masked) = self.serial_number(n) {
+                *val = Json::String(masked);
+            }
+            return;
+        }
+        if kl.contains("version")
+            && let Json::String(s) = val
+        {
+            *s = self.text_in(s, true);
             return;
         }
         // PCI subsystem (board) ids, as drm_info -j reports them.
@@ -215,7 +540,7 @@ impl Redactor {
             *val = Json::String("redacted".into());
             return;
         }
-        self.json(val);
+        self.walk(val);
     }
 }
 
@@ -256,7 +581,7 @@ mod tests {
     }
 
     #[test]
-    fn macs_are_stable_pseudo_addresses() {
+    fn macs_are_numbered_pseudo_addresses() {
         let r = Redactor::default();
         let a = r.text("dev 00:00:5E:00:53:13 and card.00_00_5E_00_53_13"); // pii-scan: allow (synthetic addresses in a redaction test)
         assert!(!a.contains("00:00:5E")); // pii-scan: allow (synthetic addresses in a redaction test)
@@ -265,6 +590,8 @@ mod tests {
         assert!(colon.starts_with("02:"));
         // Same address, different separators, same pseudo address.
         assert!(a.contains(&colon.replace(':', "_")));
+        // The number says nothing about the address.
+        assert_eq!(a, "dev 02:00:00:00:00:01 and card.02_00_00_00_00_01"); // pii-scan: allow (pseudo addresses in a redaction test)
         assert!(leaks(&a).is_empty());
     }
 
@@ -278,6 +605,18 @@ mod tests {
         assert!(!s.contains("00_00_5E"), "{s}");
         assert!(leaks(&s).is_empty());
         assert_eq!(leaks("path dev_00_00_5E_00_53_13").len(), 1);
+        // After a word that ends in hex digits.
+        for sep in [":", "_", "-"] {
+            let name = format!(
+                "Vendor_Pad_{}-event",
+                ["00", "00", "5E", "00", "53", "13"].join(sep)
+            );
+            assert_eq!(leaks(&name).len(), 1, "{name}");
+            let masked = Redactor::default().text(&name);
+            let pseudo = ["02", "00", "00", "00", "00", "01"].join(sep);
+            assert_eq!(masked, format!("Vendor_Pad_{pseudo}-event"));
+            assert!(leaks(&masked).is_empty(), "{masked}");
+        }
         // Not an address: part of a longer hex/colon run.
         assert!(leaks("00:00:5e:00:53:13:77").is_empty()); // pii-scan: allow (synthetic addresses in a redaction test)
     }
@@ -338,9 +677,165 @@ mod tests {
     }
 
     #[test]
-    fn serial_hash_is_stable_and_case_insensitive() {
-        assert_eq!(short_hash("ABC123"), short_hash("abc123"));
-        assert_ne!(short_hash("ABC123"), short_hash("ABC124"));
+    fn serials_are_numbered_per_capture() {
+        let r = Redactor::default();
+        assert_eq!(r.serial("ABC123"), "redacted-serial-1");
+        assert_eq!(r.serial("ABC124"), "redacted-serial-2");
+        assert_eq!(r.clone().serial("abc123"), "redacted-serial-1");
+        assert_eq!(r.serial("redacted-serial-2"), "redacted-serial-2");
+        assert_eq!(r.serial(""), "");
+        // Another capture counts from 1 again, so the number links nothing.
+        assert_eq!(Redactor::default().serial("ABC124"), "redacted-serial-1");
+    }
+
+    /// An EDID with a serial number and a serial descriptor.
+    fn edid_with(number: u32, text: &str) -> Vec<u8> {
+        let mut e = vec![0u8; 128];
+        e[..8].copy_from_slice(&[0, 255, 255, 255, 255, 255, 255, 0]);
+        e[12..16].copy_from_slice(&number.to_le_bytes());
+        e[54..59].copy_from_slice(&[0, 0, 0, 0xFF, 0]);
+        e[59..72].fill(b' ');
+        e[59..59 + text.len()].copy_from_slice(text.as_bytes());
+        e[59 + text.len()] = b'\n';
+        e
+    }
+
+    #[test]
+    fn serials_go_from_every_programs_output() {
+        let r = Redactor::default();
+        let edid = edid_with(0xA1B2_C3D4, "QX7731Z");
+        r.learn_edid(&edid);
+        // Mutter, wlroots and KDE print it as text, or the number when there is no text.
+        let t = r.text(
+            "[(('DP-1', 'TST', 'Model 7', 'QX7731Z'), []), (('DP-2', 'TST', 'Other', 'K9'), [])] \
+             description: Maker Model 7 qx7731z (DP-1), 0xA1B2C3D4, 2712847316; XQX7731ZZ",
+        );
+        assert_eq!(
+            t,
+            "[(('DP-1', 'TST', 'Model 7', 'redacted-serial-3'), []), \
+             (('DP-2', 'TST', 'Other', 'redacted-serial-4'), [])] \
+             description: Maker Model 7 redacted-serial-3 (DP-1), redacted-serial-1, \
+             redacted-serial-2; XQX7731ZZ"
+        );
+        // A description before the serial it repeats.
+        let mut v =
+            serde_json::json!([{"description": "Maker SN55512 (DP-3)", "serial": "SN55512"}]);
+        r.json(&mut v);
+        assert_eq!(v[0]["description"], "Maker redacted-serial-5 (DP-3)");
+        assert_eq!(v[0]["serial"], "redacted-serial-5");
+    }
+
+    #[test]
+    fn an_edid_printed_as_hex_loses_its_serials() {
+        let edid = edid_with(0xA1B2_C3D4, "QX7731Z");
+        let hex: Vec<String> = edid
+            .chunks(16)
+            .map(|l| {
+                let l: String = l.iter().map(|b| format!("{b:02x}")).collect();
+                format!("\t\t{l}\n")
+            })
+            .collect();
+        // The word after the dump starts with hex digits.
+        let dump = format!("\tEDID: \n{}\tBad serial: QX7731Z\n", hex.concat());
+        let t = Redactor::default().text(&dump);
+        let plain: String = t.split_whitespace().collect();
+        assert!(!plain.contains("d4c3b2a1"), "{t}");
+        assert!(!plain.contains("51583737"), "{t}");
+        assert!(
+            plain.contains(
+                &"REDACTED"
+                    .bytes()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<String>()
+            )
+        );
+        assert!(t.ends_with("\tBad serial: redacted-serial-3\n"), "{t}");
+        assert_eq!(t.lines().count(), dump.lines().count());
+        assert_eq!(Redactor::default().text(&t), t);
+    }
+
+    #[test]
+    fn what_the_masking_leaves_is_found() {
+        let r = Redactor::default();
+        r.serial("QX7731Z9");
+        // Inside a longer word, and as the bytes of an EDID that isn't printed as one.
+        assert_eq!(r.left(&r.text("id=ABqx7731z9CD")), ["serial"]);
+        assert_eq!(r.left(&r.text("data: 51583737 33315a39")), ["serial"]);
+        assert!(r.left(&r.text("serial QX7731Z9, model QX77")).is_empty());
+        let generic = Redactor::default();
+        generic.serial("00000001");
+        assert!(generic.left("id 900000001").is_empty());
+        // By kind, never by value.
+        assert_eq!(r.left("gateway 192.0.2.7"), ["ipv4"]); // pii-scan: allow (synthetic address in a redaction test)
+    }
+
+    #[test]
+    fn a_number_that_equals_a_serial_stays_a_number_in_text() {
+        let r = Redactor::default();
+        for s in ["148500", "1033676", "59940101", "12345678"] {
+            r.serial(s);
+        }
+        // Numbers by their format, as xrandr, Mutter, vulkaninfo and os-release print them.
+        for line in [
+            "\tTimestamp:  1033676\n",
+            "  1920x1080 (0x43) 148.500MHz +HSync\n",
+            "clock 148500 kHz, refresh: 12345678 Hz\n",
+            "\tTransform:  1.148500 0.000000 59.148500\n",
+            "('3840x2160@59.940', 3840, 2160, 59.12345678, 2.0)\n",
+            "('3840x2160@59.148500', 3840, 2160, 59940101.5, 2.0)\n",
+            "\tdriverVersion      = 12345678 (0xbc614e)\n",
+            "BUILD_ID=12345678\n",
+        ] {
+            assert_eq!(r.text(line), line);
+            assert!(r.left(line).is_empty(), "{line}");
+        }
+        // Anywhere else it is the serial, also next to such a line.
+        assert_eq!(
+            r.text("Timestamp: 148500\nMaker Model 148500 (DP-1), 'Maker 7 12345678'\n"),
+            "Timestamp: 148500\nMaker Model redacted-serial-1 (DP-1), 'Maker 7 redacted-serial-4'\n"
+        );
+        assert_eq!(r.left("name=AB12345678"), ["serial"]);
+        assert_eq!(r.left("id 9912345678"), ["serial"]);
+    }
+
+    #[test]
+    fn a_number_that_equals_a_serial_stays_a_number_in_json() {
+        let r = Redactor::default();
+        r.serial("148500");
+        r.serial("12345678");
+        // A 20 digit format modifier with a serial inside, as drm_info writes them.
+        let mut v = serde_json::json!({
+            "clock": 148500, "modifiers": [1_234_567_812_345_678_u64, 12345678], "refresh": 59.12345678,
+            "description": "Maker 148500", "12345678": 1, "serial": 2712847316_u32,
+            "other": {"serial_number": 0}, "driver_version": "10.18.10.4", // pii-scan: allow (a version string in a redaction test)
+        });
+        r.json(&mut v);
+        let text = serde_json::to_string_pretty(&v).unwrap();
+        assert_eq!(v["clock"], 148500);
+        assert_eq!(v["modifiers"][0], 1_234_567_812_345_678_u64);
+        assert_eq!(v["description"], "Maker redacted-serial-1");
+        assert_eq!(v["redacted-serial-2"], 1);
+        // A number under a serial's key is a serial.
+        assert_eq!(v["serial"], "redacted-serial-3");
+        assert_eq!(v["other"]["serial_number"], 0);
+        assert_eq!(v["driver_version"], "10.18.10.4"); // pii-scan: allow (a version string in a redaction test)
+        assert!(r.left_in_json(&v, &text).is_empty(), "{text}");
+        // In a string it is still found, in a key too.
+        for v in [
+            serde_json::json!({"id": "AB12345678"}),
+            serde_json::json!({"AB12345678": 1}),
+        ] {
+            assert_eq!(r.left_in_json(&v, &v.to_string()), ["serial"]);
+        }
+    }
+
+    #[test]
+    fn short_or_empty_serials_are_not_looked_for_in_other_text() {
+        for s in ["1080", "0x00000000", "000000", "abc", "HDMI"] {
+            let r = Redactor::default();
+            r.serial(s);
+            assert_eq!(r.text(&format!("a {s} b")), format!("a {s} b"));
+        }
     }
 
     #[test]

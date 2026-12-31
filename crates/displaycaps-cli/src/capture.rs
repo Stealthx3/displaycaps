@@ -75,7 +75,14 @@ fn in_process(
         Ok(mut text) => {
             text.push('\n');
             let file = format!("{name}.json");
-            match fs::write(st.dir.join("commands").join(&file), st.redactor.text(&text)) {
+            let text = match st.masked(&text) {
+                Ok((text, _)) => text,
+                Err(why) => {
+                    rec.skipped = Some(why);
+                    return rec;
+                }
+            };
+            match fs::write(st.dir.join("commands").join(&file), text) {
                 Ok(()) => {
                     rec.exit_code = Some(0);
                     rec.output_file = Some(file);
@@ -91,6 +98,26 @@ fn in_process(
     rec
 }
 
+fn left_out(left: &[String]) -> String {
+    format!(
+        "left out, the masking missed something in it ({})",
+        left.join(", ")
+    )
+}
+
+/// Whether this is a kernel module's parameter holding one number.
+fn is_number_file(path: &Path, text: &str) -> bool {
+    let t = text.trim();
+    path.parent()
+        .and_then(Path::file_name)
+        .is_some_and(|d| d == "parameters")
+        && !t.is_empty()
+        && t.strip_prefix("0x").map_or_else(
+            || t.bytes().all(|b| b.is_ascii_digit() || b == b'-'),
+            |hex| hex.bytes().all(|b| b.is_ascii_hexdigit()),
+        )
+}
+
 struct Staging {
     dir: PathBuf,
     redactor: Redactor,
@@ -100,6 +127,31 @@ struct Staging {
 }
 
 impl Staging {
+    /// The masked form of a text and whether it is JSON, which is masked as such: in the raw text a
+    /// serial of digits could overwrite a number. Or why it must not be written: what the search after
+    /// the masking still finds in it.
+    fn masked(&self, text: &str) -> Result<(String, bool), String> {
+        let (out, left, json) = match serde_json::from_str::<serde_json::Value>(text) {
+            Ok(mut v) => {
+                self.redactor.json(&mut v);
+                let mut s = serde_json::to_string_pretty(&v).unwrap_or_default();
+                s.push('\n');
+                let left = self.redactor.left_in_json(&v, &s);
+                (s, left, true)
+            }
+            Err(_) => {
+                let s = self.redactor.text(text);
+                let left = self.redactor.left(&s);
+                (s, left, false)
+            }
+        };
+        if left.is_empty() {
+            Ok((out, json))
+        } else {
+            Err(left_out(&left))
+        }
+    }
+
     fn dest(&self, live: &Path) -> PathBuf {
         self.dir
             .join("root")
@@ -141,10 +193,27 @@ impl Staging {
             }
         }
         let data = if live.file_name().is_some_and(|n| n == "edid") {
+            self.redactor.learn_edid(&buf);
             edid::redact_serials(&mut buf);
             buf
         } else if let Ok(text) = std::str::from_utf8(&buf) {
-            self.redactor.text(text).into_bytes()
+            // A serial of digits can equal a number by chance.
+            let text = if is_number_file(live, text) {
+                text.to_string()
+            } else {
+                self.redactor.text(text)
+            };
+            let left = if is_number_file(live, &text) {
+                vec![]
+            } else {
+                self.redactor.left(&text)
+            };
+            if !left.is_empty() {
+                self.notes
+                    .push(format!("{}: {}", live.display(), left_out(&left)));
+                return;
+            }
+            text.into_bytes()
         } else {
             self.notes.push(format!(
                 "binary file not redacted, skipped: {}",
@@ -234,14 +303,13 @@ fn run_command(
         Some(s) => {
             rec.exit_code = s.code();
             let text = String::from_utf8_lossy(&out);
-            let (file, data) = match serde_json::from_str::<serde_json::Value>(&text) {
-                Ok(mut v) => {
-                    st.redactor.json(&mut v);
-                    let mut s = serde_json::to_string_pretty(&v).unwrap_or_default();
-                    s.push('\n');
-                    (format!("{name}.json"), s)
+            let (file, data) = match st.masked(&text) {
+                Ok((data, true)) => (format!("{name}.json"), data),
+                Ok((data, false)) => (format!("{name}.txt"), data),
+                Err(why) => {
+                    rec.skipped = Some(why);
+                    return rec;
                 }
-                Err(_) => (format!("{name}.txt"), st.redactor.text(&text)),
             };
             if !data.trim().is_empty()
                 && fs::write(st.dir.join("commands").join(&file), data).is_ok()
@@ -371,6 +439,21 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
     // restore the console (a visible modeset). Run them only inside a display session.
     let session =
         std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_some();
+    // This library's own compositor reader, in-process: the facts fixtures replay. It comes before the
+    // commands, so the serials it finds are masked in their output too.
+    let masks = st.redactor.clone();
+    let rec = in_process(
+        &mut st,
+        displaycaps_backends::compositor::CAPTURED,
+        (!session).then_some("no display session"),
+        || {
+            let facts = displaycaps_backends::compositor::live_facts_with(CMD_TIMEOUT, |s| {
+                masks.serial(s)
+            })?;
+            serde_json::to_string_pretty(&facts).map_err(|e| e.to_string())
+        },
+    );
+    commands.push(rec);
     for (name, argv) in COMMANDS {
         if PRIMARY_NODE.contains(name) && !session {
             commands.push(CapturedCommand {
@@ -388,61 +471,16 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
         let rec = run_command(&mut st, name, argv, &[]);
         commands.push(rec);
     }
-    // This library's own compositor reader, in-process, with serials and EDIDs redacted: the
-    // facts fixtures replay.
-    let name = displaycaps_backends::compositor::CAPTURED;
-    let mut rec = CapturedCommand {
-        name: name.to_string(),
-        argv: vec!["(in-process)".into()],
-        exit_code: None,
-        output_file: None,
-        skipped: None,
-    };
-    if session {
-        match displaycaps_backends::compositor::live_facts(CMD_TIMEOUT) {
-            Ok(f) => {
-                let file = format!("{name}.json");
-                let mut text = serde_json::to_string_pretty(&f).map_err(io::Error::other)?;
-                text.push('\n');
-                match fs::write(st.dir.join("commands").join(&file), st.redactor.text(&text)) {
-                    Ok(()) => {
-                        rec.exit_code = Some(0);
-                        rec.output_file = Some(file);
-                    }
-                    Err(e) => rec.skipped = Some(format!("could not write {file}: {e}")),
-                }
-            }
-            Err(e) => {
-                rec.exit_code = Some(1);
-                rec.skipped = Some(e);
-            }
-        }
-    } else {
-        rec.skipped = Some("no display session".into());
-    }
-    commands.push(rec);
-
     // This library's own decode reader (render nodes only), for fixtures to replay.
-    let name = displaycaps_backends::decode::CAPTURED;
-    let file = format!("{name}.json");
-    let mut rec = CapturedCommand {
-        name: name.to_string(),
-        argv: vec!["(in-process)".into()],
-        exit_code: None,
-        output_file: None,
-        skipped: None,
-    };
-    let mut text = serde_json::to_string_pretty(&displaycaps_backends::decode::live_facts())
-        .map_err(io::Error::other)?;
-    text.push('\n');
-    match fs::write(st.dir.join("commands").join(&file), st.redactor.text(&text)) {
-        Ok(()) => {
-            rec.exit_code = Some(0);
-            rec.output_file = Some(file);
-        }
-        Err(e) => rec.skipped = Some(format!("could not write {file}: {e}")),
-    }
-    commands.push(rec);
+    commands.push(in_process(
+        &mut st,
+        displaycaps_backends::decode::CAPTURED,
+        None,
+        || {
+            serde_json::to_string_pretty(&displaycaps_backends::decode::live_facts())
+                .map_err(|e| e.to_string())
+        },
+    ));
 
     let ddc_req = displaycaps_backends::runtime::DdcRequest {
         codes: vec![],
@@ -483,7 +521,8 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
         file_count: st.files,
         commands,
         redaction: RULES.iter().map(|s| s.to_string()).collect(),
-        notes: st.notes.clone(),
+        // They name paths, and a path can hold an address.
+        notes: st.notes.iter().map(|n| st.redactor.text(n)).collect(),
     };
     let mut m = serde_json::to_string_pretty(&manifest).map_err(io::Error::other)?;
     m.push('\n');
@@ -561,6 +600,53 @@ mod tests {
             0,
             "checksum fixed"
         );
+        let _ = fs::remove_dir_all(&st.dir);
+    }
+
+    #[test]
+    fn a_file_the_masking_missed_something_in_is_left_out() {
+        let mut st = staging("left");
+        st.redactor.serial("QX7731Z9");
+        let src = st.dir.join("live");
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("a"), "id=ABQX7731Z9CD\n").unwrap();
+        fs::write(src.join("b"), "id=QX7731Z9\n").unwrap();
+        st.copy(&src.join("a"));
+        st.copy(&src.join("b"));
+        assert_eq!(st.files, 1);
+        assert!(!st.dest(&src.join("a")).exists());
+        assert!(
+            st.notes[0].contains("left out") && st.notes[0].contains("(serial)"),
+            "{:?}",
+            st.notes
+        );
+        assert!(!st.notes[0].contains("QX7731Z9"));
+        let rec = in_process(&mut st, "facts", None, || Ok("ABQX7731Z9CD".into()));
+        assert!(rec.output_file.is_none() && rec.skipped.is_some());
+        let _ = fs::remove_dir_all(&st.dir);
+    }
+
+    /// A monitor whose serial is digits that also stand as ordinary numbers: nothing is left out for it,
+    /// and no number is overwritten.
+    #[test]
+    fn a_serial_that_equals_a_number_costs_no_data() {
+        let mut st = staging("numbers");
+        st.redactor.serial("148500");
+        st.redactor.serial("4294967201");
+        let facts = r#"{"clock": 148500, "modifier": 4294967201, "name": "Maker 148500"}"#;
+        let rec = in_process(&mut st, "facts", None, || Ok(facts.into()));
+        assert_eq!(rec.skipped, None);
+        let text = fs::read_to_string(st.dir.join("commands/facts.json")).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&text).expect("still JSON");
+        assert_eq!(v["clock"], 148500);
+        assert_eq!(v["modifier"], 4_294_967_201_u64);
+        assert_eq!(v["name"], "Maker redacted-serial-1");
+        // A module's parameter is a number; the same digits in another file are the serial.
+        let param = Path::new("/sys/module/amdgpu/parameters/ppfeaturemask");
+        assert!(is_number_file(param, "4294967201\n"));
+        assert!(is_number_file(param, "0xfff7bfff\n"));
+        assert!(!is_number_file(param, "Maker 148500\n"));
+        assert!(!is_number_file(Path::new("/sys/class/drm/x"), "148500\n"));
         let _ = fs::remove_dir_all(&st.dir);
     }
 
