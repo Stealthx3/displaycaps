@@ -14,8 +14,10 @@ the schema version.
 - The library and the CLI build and run on Windows. `displaycaps.exe` needs nothing installed.
 - Windows: `displaycaps windows-facts` prints the active displays (connector, exact refresh rate, bit depth,
   HDR state, luminance) and the sources behind them. Read-only.
-- Windows: snapshots name Windows and its build. The display layers are `unknown` (`not_implemented`) until
-  endpoints are assembled there.
+- Windows: snapshots name Windows and its build, and list one endpoint per active display (`win:` and the
+  monitor's Plug and Play instance). The sink chain comes from the monitor's EDID with the same parser and
+  sink key as Linux, and host hardware from the DXGI adapter. The driver and link layers are `unknown`
+  (`not_implemented`), KMS is `not_exposed`, and the compositor and decode layers aren't read there yet.
 - Snapshot schema 1.2.0, additive. The new values appear only on Windows: `DistroFamily` `windows`,
   `SessionKind` `windows` and `Sandbox` `app_container`.
 - `scripts/package-windows.ps1` and a Windows CI job.

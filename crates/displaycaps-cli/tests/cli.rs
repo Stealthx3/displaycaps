@@ -117,12 +117,30 @@ fn windows_facts_and_the_snapshot_name_the_same_build() {
     assert_eq!(os["id"], "windows");
     assert_eq!(os["version_id"], facts["os"]["build"]);
     assert!(facts["displays"].is_array());
-    // Nothing on Linux is claimed to be missing: the display layers say they aren't read yet.
+    // Nothing Linux-only is claimed to be missing: each display layer is read, says it isn't
+    // read on Windows yet, or (run outside the desktop, as over SSH) that there is no session.
+    let no_desktop = facts["errors"]
+        .as_array()
+        .is_some_and(|e| e.iter().any(|e| e == "QueryDisplayConfig: 5"));
     for l in snap["layers"].as_array().unwrap() {
-        if l["layer"] != "environment" {
-            assert_eq!(l["availability"]["reason"], "not_implemented", "{l}");
-        }
+        let state = &l["availability"]["state"];
+        let reason = l["availability"]["reason"].as_str().unwrap_or("");
+        let ok = match l["layer"].as_str().unwrap() {
+            "environment" => true,
+            "kms" => reason == "not_exposed" || (no_desktop && reason == "no_session"),
+            "sink_chain" | "host_hardware" => {
+                state == "read" || state == "partial" || (no_desktop && reason == "no_session")
+            }
+            "kernel_driver" | "link" => {
+                reason == "not_implemented" || (no_desktop && reason == "no_session")
+            }
+            _ => reason == "not_implemented",
+        };
+        assert!(ok, "{l}");
     }
+    let endpoints = snap["endpoints"].as_array().map_or(0, Vec::len);
+    let displays = facts["displays"].as_array().map_or(0, Vec::len);
+    assert_eq!(endpoints, displays, "one endpoint per active display");
     assert_eq!(
         snap["findings"].as_array().map_or(0, Vec::len),
         0,

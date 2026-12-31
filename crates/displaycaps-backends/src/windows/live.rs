@@ -53,6 +53,11 @@ use super::facts::{
 
 /// Reads everything. A source that fails leaves its part empty and a line in `errors`.
 pub fn read() -> WindowsFacts {
+    read_for(true)
+}
+
+/// [`read`], with the monitors' EDIDs only when `edids` (the sink chain is in scope).
+pub fn read_for(edids: bool) -> WindowsFacts {
     let mut f = WindowsFacts {
         os: os(),
         app_container: app_container(),
@@ -65,9 +70,11 @@ pub fn read() -> WindowsFacts {
         Ok(p) => f.paths = p,
         Err(e) => f.errors.push(e),
     }
-    match monitors() {
-        Ok(m) => f.monitors = m,
-        Err(e) => f.errors.push(e),
+    if edids {
+        match monitors() {
+            Ok(m) => f.monitors = m,
+            Err(e) => f.errors.push(e),
+        }
     }
     f
 }

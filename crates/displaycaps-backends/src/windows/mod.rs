@@ -4,8 +4,12 @@
 //! - [`facts`]: what Windows reports about its displays, as plain data, on every OS.
 //! - `live`: the passive reader (Windows only).
 //!
-//! Snapshots take the environment layer from here; endpoints aren't assembled from the facts yet.
+//! - `endpoints`: snapshot endpoints from the facts (sink chain, host hardware; the rest say why
+//!   they aren't read).
+//!
+//! Snapshots take the environment layer and, live, the endpoints from here.
 
+pub(crate) mod endpoints;
 pub mod facts;
 #[cfg(windows)]
 pub mod live;
