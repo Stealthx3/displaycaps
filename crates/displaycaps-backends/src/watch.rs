@@ -12,7 +12,9 @@
 //!   [`crate::runtime::ProbeOptions::kms_poll_interval`] (live system inside a display session,
 //!   when the KMS layer is in scope). The kernel announces these only to the compositor;
 //! - compositor output events (live system inside a display session, when the compositor layer
-//!   is in scope): the Wayland output protocols' events, or RandR change notifications on X11.
+//!   is in scope): the Wayland output protocols' events, or RandR change notifications on X11;
+//! - on Windows, `WM_DISPLAYCHANGE` and device arrival or removal, heard by a hidden window (live
+//!   system, when an endpoint layer is in scope).
 //!
 //! Only the watched scope is re-probed. Event sources only receive or read; none changes state.
 
@@ -37,13 +39,17 @@ pub enum Cause {
     Manual,
     /// The watch interval elapsed.
     Timer,
-    /// A DRM hotplug uevent (a connector's state changed).
+    /// A display was plugged or unplugged: a DRM hotplug uevent (a connector's state changed), or
+    /// on Windows a device arrival or removal.
     Hotplug,
     /// KMS state changed (mode, HDR metadata, VRR or another property).
     KmsChange,
     /// The compositor reported an output change (mode, scale, HDR or another setting, or an
     /// output added or removed).
     CompositorChange,
+    /// Windows announced a display change: `WM_DISPLAYCHANGE` (the desktop's resolution or the
+    /// set of displays), or DXGI's factory went stale (an output changed, e.g. HDR switched).
+    DisplayChange,
 }
 
 /// One update.
@@ -340,6 +346,12 @@ mod sources {
             {
                 handles.push(h);
             }
+        }
+        #[cfg(windows)]
+        if crate::windows::endpoints::in_scope(scope)
+            && let Some(s) = crate::windows::events::start(tx.clone(), stop.clone(), POLL)
+        {
+            handles.push(s.handle);
         }
         if scope.layers.includes(&LayerKind::Compositor) {
             let env = Env::for_probe(&SystemRoot::Live, opts);

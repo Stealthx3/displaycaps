@@ -53,7 +53,7 @@ USAGE:
       Print the JSON schema of the snapshot (v1).
   displaycaps watch [--layer NAME]... [--events N] [--seconds S] [--kms-poll MS]
       Watch the live system (default: every layer) and print one JSON line per change: its
-      causes (Hotplug, KmsChange, CompositorChange, ...), the re-probe latency and the diff. Stops after N events
+      causes (Hotplug, KmsChange, CompositorChange, DisplayChange, ...), the re-probe latency and the diff. Stops after N events
       (default 1) or S seconds (default 60). --kms-poll turns on the KMS change poll.
   displaycaps link <edid-file> --mode WxH@HZ [--connector hdmi|dp] [--subconnector NAME]
                    [--driver NAME] [--kernel X.Y] [--param MODULE.NAME=VALUE]...
