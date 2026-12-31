@@ -231,9 +231,7 @@ impl Redactor {
     fn number(&self, kind: &'static str, id: &str) -> usize {
         let mut seen = self.numbers.lock().unwrap_or_else(PoisonError::into_inner);
         let next = seen.keys().filter(|(k, _)| *k == kind).count() + 1;
-        *seen
-            .entry((kind, id.to_ascii_lowercase()))
-            .or_insert(next)
+        *seen.entry((kind, id.to_ascii_lowercase())).or_insert(next)
     }
 
     /// The placeholder for a serial, which is masked in every later text too. An empty one stays
@@ -340,7 +338,10 @@ impl Redactor {
             } else {
                 let sep = &m[2..3];
                 let n = self.number("mac", &m.replace(['_', '-'], ":"));
-                let (hi, lo) = (format!("{:02X}", (n >> 8) & 0xFF), format!("{:02X}", n & 0xFF));
+                let (hi, lo) = (
+                    format!("{:02X}", (n >> 8) & 0xFF),
+                    format!("{:02X}", n & 0xFF),
+                );
                 out.push_str(&["02", "00", "00", "00", &hi, &lo].join(sep));
             }
             last = z;
@@ -626,7 +627,8 @@ mod tests {
              redacted-serial-2; XQX7731ZZ"
         );
         // A description before the serial it repeats.
-        let mut v = serde_json::json!([{"description": "Maker SN55512 (DP-3)", "serial": "SN55512"}]);
+        let mut v =
+            serde_json::json!([{"description": "Maker SN55512 (DP-3)", "serial": "SN55512"}]);
         r.json(&mut v);
         assert_eq!(v[0]["description"], "Maker redacted-serial-5 (DP-3)");
         assert_eq!(v[0]["serial"], "redacted-serial-5");
@@ -648,7 +650,14 @@ mod tests {
         let plain: String = t.split_whitespace().collect();
         assert!(!plain.contains("d4c3b2a1"), "{t}");
         assert!(!plain.contains("51583737"), "{t}");
-        assert!(plain.contains(&"REDACTED".bytes().map(|b| format!("{b:02x}")).collect::<String>()));
+        assert!(
+            plain.contains(
+                &"REDACTED"
+                    .bytes()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<String>()
+            )
+        );
         assert!(t.ends_with("\tBad serial: redacted-serial-3\n"), "{t}");
         assert_eq!(t.lines().count(), dump.lines().count());
         assert_eq!(Redactor::default().text(&t), t);

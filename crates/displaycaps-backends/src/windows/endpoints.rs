@@ -22,8 +22,7 @@ use displaycaps_model::{
     ConnectionStatus, ConnectorType, CorrelationId, CorrelationKey, DriverDetail, Endpoint,
     EndpointClass, EndpointId, Eotf, FieldGroup, Gpu, HdrCapabilities, HdrFormat, HostDetail,
     KmsState, LayerCapabilities, LayerDetail, LayerKind, Mode, ModeSource, ProbeScope, Provenance,
-    Selection, SinkRecord, Source, Timing, UnknownReason,
-    Value, Ycbcr420,
+    Selection, SinkRecord, Source, Timing, UnknownReason, Value, Ycbcr420,
 };
 use displaycaps_rules::quirks::QuirkSet;
 
@@ -765,10 +764,10 @@ pub(crate) fn endpoints(
 mod tests {
     use super::*;
     use crate::compositor::facts::to_hex;
-    use displaycaps_model::{Sensitive, SensitiveKind};
     use crate::windows::facts::{
         AdapterFacts, AdvancedColor2Facts, AdvancedColorFacts, MonitorFacts, OutputFacts, Rational,
     };
+    use displaycaps_model::{Sensitive, SensitiveKind};
 
     fn edid(name: &str) -> Vec<u8> {
         std::fs::read(format!(

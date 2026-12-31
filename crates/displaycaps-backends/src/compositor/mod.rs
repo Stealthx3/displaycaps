@@ -83,8 +83,8 @@ use displaycaps_model::{
     Availability, CompositorInfo, CompositorKind, CompositorOutput, Confidence, ConnectionStatus,
     ConnectorType, CorrelationId, CorrelationKey, Endpoint, EndpointClass, EndpointId, Eotf,
     FieldGroup, HdrCapabilities, ImageDescription, LayerCapabilities, LayerDetail, LayerKind, Mode,
-    ModeSource, ProbeScope, Provenance, SessionKind, Source,
-    UnknownReason, Value, VrrPolicy, Ycbcr420,
+    ModeSource, ProbeScope, Provenance, SessionKind, Source, UnknownReason, Value, VrrPolicy,
+    Ycbcr420,
 };
 
 use crate::environment::{self, Env};
