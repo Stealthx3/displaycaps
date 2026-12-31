@@ -12,6 +12,10 @@ Open items (not phase tasks):
 - Decide whether DisplayCaps' video EDID additions are back-ported to AudioCaps in a later release.
 - Find an HDMI 2.1 FRL test sink, or accept fixture-only FRL coverage.
 - Later chore: move the retired `scripts/progress.mjs` and `scripts/phone-alerts.mjs` copies to the icesuite CLI (`icesuite progress`, `icesuite alert`), as `icesuite audit` suggests.
+- Before 1.2 is released:
+  - The hardware checklist in `docs/WINDOWS-GATE.md` is run and what it finds is fixed.
+  - CI uses icesuite-devkit's first release with `pii archive` instead of the pinned commit (`.github/workflows/ci.yml`, job `release-files`).
+  - The release notes say in one sentence that Linux captures made by 1.0 and 1.1 can hold a monitor's serial.
 
 ## Phase 1 — Scaffold and copied foundation (about 2 weeks)
 
