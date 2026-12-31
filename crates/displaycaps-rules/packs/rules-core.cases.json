@@ -12,6 +12,36 @@
       "silent": []
     },
     {
+      "name": "no EDID on a connector Windows can't name",
+      "facts": {
+        "e.status": "connected",
+        "e.session": "windows",
+        "e.connector": "other",
+        "e.sink.present": false
+      },
+      "fires": [
+        "EDID_MISSING"
+      ],
+      "silent": [
+        "SINK_NOT_PRESENT"
+      ]
+    },
+    {
+      "name": "no EDID over HDMI on Windows",
+      "facts": {
+        "e.status": "connected",
+        "e.session": "windows",
+        "e.connector": "hdmi",
+        "e.sink.present": false
+      },
+      "fires": [
+        "SINK_NOT_PRESENT"
+      ],
+      "silent": [
+        "EDID_MISSING"
+      ]
+    },
+    {
       "name": "connected with a damaged EDID",
       "facts": {
         "e.status": "connected",

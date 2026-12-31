@@ -21,8 +21,9 @@ use std::mem::size_of;
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
     CM_Get_DevNode_PropertyW, CONFIGRET, CR_SUCCESS, DICS_FLAG_GLOBAL, DIGCF_PRESENT, DIREG_DEV,
     DIREG_DRV, GUID_DEVCLASS_DISPLAY, GUID_DEVCLASS_MONITOR, HDEVINFO, SP_DEVINFO_DATA,
-    SPDRP_SERVICE, SetupDiDestroyDeviceInfoList, SetupDiEnumDeviceInfo, SetupDiGetClassDevsW,
-    SetupDiGetDeviceInstanceIdW, SetupDiGetDeviceRegistryPropertyW, SetupDiOpenDevRegKey,
+    SPDRP_SERVICE, SetupDiCreateDeviceInfoList, SetupDiDestroyDeviceInfoList,
+    SetupDiEnumDeviceInfo, SetupDiGetClassDevsW, SetupDiGetDeviceInstanceIdW,
+    SetupDiGetDeviceRegistryPropertyW, SetupDiOpenDevRegKey, SetupDiOpenDeviceInfoW,
 };
 use windows::Win32::Devices::Display::{
     DISPLAYCONFIG_ADAPTER_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_ADAPTER_NAME,
@@ -60,8 +61,9 @@ use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::core::{BOOL, Interface, PCWSTR, w};
 
 use super::facts::{
-    AdapterFacts, AdvancedColorFacts, DriverFacts, MonitorFacts, OsFacts, OutputFacts, OutputMode,
-    PathFacts, Rational, SignalFacts, WindowsFacts, guid_text, join_mode_lists,
+    AdapterFacts, AdvancedColor2Facts, AdvancedColorFacts, DriverFacts, MonitorFacts, OsFacts,
+    OutputFacts, OutputMode, PathFacts, Rational, SignalFacts, WindowsFacts, guid_text,
+    instance_of, join_mode_lists,
 };
 
 /// Reads everything. A source that fails leaves its part empty and a line in `errors`.
@@ -105,6 +107,23 @@ pub fn read_for(want: Want) -> WindowsFacts {
         match adapter_drivers() {
             Ok(d) => f.drivers = d,
             Err(e) => f.errors.push(e),
+        }
+        // The adapters in use that aren't in the display class: Windows' Basic Display is a
+        // system device.
+        for p in &f.paths {
+            let Some(id) = p.adapter_path.as_deref().and_then(instance_of) else {
+                continue;
+            };
+            if f.drivers
+                .iter()
+                .any(|d| d.instance_id.eq_ignore_ascii_case(&id))
+            {
+                continue;
+            }
+            match device_driver(&id) {
+                Ok(d) => f.drivers.push(d),
+                Err(e) => f.errors.push(e),
+            }
         }
     }
     if want.edids || want.containers {
@@ -360,6 +379,23 @@ fn paths() -> Result<Vec<PathFacts>, (String, Option<u32>)> {
     Ok(paths.iter().map(|p| path(p, &modes)).collect())
 }
 
+/// `DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO_2`: a GET query newer than the windows
+/// crate's metadata.
+const GET_ADVANCED_COLOR_INFO_2: DISPLAYCONFIG_DEVICE_INFO_TYPE =
+    DISPLAYCONFIG_DEVICE_INFO_TYPE(15);
+
+/// `DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2` as the Windows SDK's `wingdi.h` declares it.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct AdvancedColorInfo2 {
+    header: DISPLAYCONFIG_DEVICE_INFO_HEADER,
+    /// The bit field, see [`AdvancedColor2Facts::from_bits`].
+    value: u32,
+    color_encoding: i32,
+    bits_per_color_channel: u32,
+    active_color_mode: i32,
+}
+
 fn path(p: &DISPLAYCONFIG_PATH_INFO, modes: &[DISPLAYCONFIG_MODE_INFO]) -> PathFacts {
     let (s, t) = (&p.sourceInfo, &p.targetInfo);
     // SAFETY: without QDC_VIRTUAL_MODE_AWARE the unions hold plain indexes; an invalid one
@@ -401,6 +437,12 @@ fn path(p: &DISPLAYCONFIG_PATH_INFO, modes: &[DISPLAYCONFIG_MODE_INFO]) -> PathF
             t.id,
             |v| &mut v.header,
         )
+    };
+    // SAFETY: as above; a system that doesn't know the query refuses it.
+    let color2 = unsafe {
+        info::<AdvancedColorInfo2>(GET_ADVANCED_COLOR_INFO_2, t.adapterId, t.id, |v| {
+            &mut v.header
+        })
     };
     // SAFETY: as above.
     let adapter_name = unsafe {
@@ -456,6 +498,8 @@ fn path(p: &DISPLAYCONFIG_PATH_INFO, modes: &[DISPLAYCONFIG_MODE_INFO]) -> PathF
                 c.bitsPerColorChannel,
             )
         }),
+        advanced_color_2: color2
+            .map(|c| AdvancedColor2Facts::from_bits(c.value, c.active_color_mode)),
         sdr_white_level: white.map(|w| w.SDRWhiteLevel),
     }
 }
@@ -578,26 +622,51 @@ fn adapter_drivers() -> Result<Vec<DriverFacts>, String> {
         if unsafe { SetupDiGetDeviceInstanceIdW(set, &data, Some(&mut id), None) }.is_err() {
             continue;
         }
-        let mut d = DriverFacts {
-            instance_id: text(&id),
-            service: service(set, &data),
-            ..DriverFacts::default()
-        };
-        // SAFETY: opens the device's driver (software) key read-only; closed below.
-        if let Ok(key) = unsafe {
-            SetupDiOpenDevRegKey(set, &data, DICS_FLAG_GLOBAL.0, 0, DIREG_DRV, KEY_READ.0)
-        } {
-            d.version = key_string(key, w!("DriverVersion"));
-            d.provider = key_string(key, w!("ProviderName"));
-            d.date = key_string(key, w!("DriverDate"));
-            // SAFETY: the key came from SetupDiOpenDevRegKey.
-            let _ = unsafe { RegCloseKey(key) };
-        }
-        out.push(d);
+        out.push(driver_of(set, &data, text(&id)));
     }
     // SAFETY: the set came from SetupDiGetClassDevsW.
     let _ = unsafe { SetupDiDestroyDeviceInfoList(set) };
     Ok(out)
+}
+
+/// The driver of one device of a set.
+fn driver_of(set: HDEVINFO, data: &SP_DEVINFO_DATA, instance_id: String) -> DriverFacts {
+    let mut d = DriverFacts {
+        instance_id,
+        service: service(set, data),
+        ..DriverFacts::default()
+    };
+    // SAFETY: opens the device's driver (software) key read-only; closed below.
+    if let Ok(key) =
+        unsafe { SetupDiOpenDevRegKey(set, data, DICS_FLAG_GLOBAL.0, 0, DIREG_DRV, KEY_READ.0) }
+    {
+        d.version = key_string(key, w!("DriverVersion"));
+        d.provider = key_string(key, w!("ProviderName"));
+        d.date = key_string(key, w!("DriverDate"));
+        // SAFETY: the key came from SetupDiOpenDevRegKey.
+        let _ = unsafe { RegCloseKey(key) };
+    }
+    d
+}
+
+/// The driver of the device with this instance id, whatever its class. The device is only opened
+/// for reading.
+fn device_driver(id: &str) -> Result<DriverFacts, String> {
+    let wide: Vec<u16> = id.encode_utf16().chain([0]).collect();
+    // SAFETY: an empty set; destroyed below.
+    let set = unsafe { SetupDiCreateDeviceInfoList(None, None) }
+        .map_err(|e| failed("SetupDiCreateDeviceInfoList", &e))?;
+    let mut data = SP_DEVINFO_DATA {
+        cbSize: size_of::<SP_DEVINFO_DATA>() as u32,
+        ..SP_DEVINFO_DATA::default()
+    };
+    // SAFETY: a valid set, a NUL-terminated id and a sized out-structure.
+    let r = unsafe { SetupDiOpenDeviceInfoW(set, PCWSTR(wide.as_ptr()), None, 0, Some(&mut data)) }
+        .map(|()| driver_of(set, &data, id.to_string()))
+        .map_err(|e| failed("SetupDiOpenDeviceInfo(adapter)", &e));
+    // SAFETY: the set came from SetupDiCreateDeviceInfoList.
+    let _ = unsafe { SetupDiDestroyDeviceInfoList(set) };
+    r
 }
 
 /// The device's kernel driver service (`SPDRP_SERVICE`).

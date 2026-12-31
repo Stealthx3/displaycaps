@@ -31,7 +31,7 @@ no output is taken over.
 | Monitor name and device path, Advanced Color state, SDR white level | `DisplayConfigGetDeviceInfo` |
 | EDID | SetupAPI: the monitor's `Device Parameters\EDID` in the registry. Snapshots build the sink key from the raw EDID, as on Linux; `windows-facts` clears the serial numbers before printing |
 | Monitor container | `CM_Get_DevNode_PropertyW` (`DEVPKEY_Device_ContainerId`), when endpoint identity is in scope |
-| Adapter driver: service, version, provider, date | SetupAPI: the display adapter's `SPDRP_SERVICE` and its driver key (`DriverVersion`, `ProviderName`, `DriverDate`); the path's adapter comes from `DisplayConfigGetDeviceInfo` (adapter name) |
+| Adapter driver: service, version, provider, date | The device the path names, whatever its class. `fallback` in the driver layer means Windows' own Basic Display or Basic Render driver is in use, so no graphics driver for the GPU is. SetupAPI: the display adapter's `SPDRP_SERVICE` and its driver key (`DriverVersion`, `ProviderName`, `DriverDate`); the path's adapter comes from `DisplayConfigGetDeviceInfo` (adapter name) |
 | Modes Windows offers | `IDXGIOutput::GetDisplayModeList`, interlaced modes included, one entry per size, rate and scan order. The list is asked for B8G8R8A8 (8 bits) and R10G10B10A2 (10 bits); `windows-facts` notes which formats list each mode, and the snapshot holds the union. Microsoft doesn't document whether the lists can differ; CI prints both counts for the runner's display. A list that grows between the count and the read (`DXGI_ERROR_MORE_DATA`) is read again. A format the output refuses doesn't cost the other's modes: `modes_error` names it and the driver layer is partial. Chosen over `EnumDisplaySettingsEx`, which rounds refresh rates to whole hertz (59.94 Hz reads 59) |
 | Windows build, AppContainer | Registry and `GetTokenInformation` |
 
@@ -49,6 +49,9 @@ Three points that are easy to get wrong:
 
 Limits:
 
+- **A driver can leave the signal timing unspecified.** Display-only drivers such as Windows' Basic Display have to send a
+  marker (`D3DKMDT_FREQUENCY_NOTSPECIFIED`, 4294967294) in place of the pixel and sync rates. `windows-facts` prints what
+  Windows sent; everywhere else a marker is "not stated", and the refresh rate comes from the path.
 - **A monitor sharing a container with its HDMI audio or USB hub is unverified.** Each endpoint whose monitor
   device has a Plug and Play container carries it as the correlation key `pnp_container` (InputCaps uses the same
   form), so IceCaps can join devices that share it and tell two monitors of one model apart. Whether Windows puts
@@ -75,7 +78,7 @@ These values are additive in schema 1.2.0, and the owner can still veto them unt
 
 How the sets are worked out:
 - **Another mode switches the whole desktop.** On the composed paths (all but exclusive fullscreen) every mode Windows offers is listed, but the window is shown in the desktop's mode. Using another one means changing the desktop for every window, so a player shouldn't treat 23.976 Hz as simply being there. A recommendation for such a mode has `changes_desktop_mode` set.
-- **HDR may have no switch.** Windows can refuse HDR for a display that takes it (an older HDMI port, a KVM, an older GPU, battery power). `hdr_available` in the compositor layer says whether Windows offers it, and `HDR_AVAILABLE_NOT_ENABLED` fires only when it does.
+- **HDR may have no switch.** Windows can refuse HDR for a display that takes it (an older HDMI port, a KVM, an older GPU, battery power). `hdr_available` in the compositor layer says whether Windows offers it, and `HDR_AVAILABLE_NOT_ENABLED` fires only when it does. Advanced Color alone doesn't settle that: since Windows 11 22H2 an SDR display with automatic colour management supports it too. Newer Windows answers a query that tells them apart (`DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2`, declared in the Windows SDK's `wingdi.h` but not described in Microsoft's reference pages). Without it, the EDID has to list HDR10 as well; otherwise the field is unknown with the reason.
 - **Modes** are the ones Windows offers (driver layer, source `os`) on every path, as Linux uses KMS' list. The mode the desktop runs is in the compositor layer.
 - **The compositor layer** is DWM's state (`CompositorKind` `dwm`): the desktop mode, HDR (a PQ desktop colour space), wide colour, SDR white, bit depth and luminance.
 - **Path reports** have the hop `display_driver`, the kernel display driver without KMS (WDDM). Linux keeps `kms_driver`. Past DWM the mode is inferred, because the GPU can scale the desktop to another signal.
@@ -114,6 +117,8 @@ DisplayCaps can't see from outside an app which way it presents, and for OpenGL 
 - Unit tests of the facts and the join on every OS, with a made-up HDR TV and SDR monitor.
 - GitHub's Windows runner (MSVC): lints, tests, the package, and the CLI alone from Command Prompt and PowerShell.
 - The Windows 11 lab guest (MSVC, over SSH): the same checks. Over SSH the process has no interactive desktop, so
-  `QueryDisplayConfig` is denied (5) and the endpoint layers report `no_session`; the live reader still needs a run
-  from a signed-in session.
+  `QueryDisplayConfig` is denied (5) and the endpoint layers report `no_session`.
+- The lab guest's signed-in desktop, 31 December 2026: `windows-facts`, `probe`, narrow scopes and the desktop's state, on
+  one virtual display with one mode, no EDID, no HDR and Windows' Basic Display adapter. It couldn't show a mode change,
+  a link, the presentation paths' sets or a real graphics driver.
 - **Not tested: a real monitor on Windows**, HDR in particular.

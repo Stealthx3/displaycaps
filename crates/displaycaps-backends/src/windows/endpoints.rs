@@ -27,7 +27,7 @@ use displaycaps_model::{
 };
 use displaycaps_rules::quirks::QuirkSet;
 
-use super::facts::{PathFacts, WindowsFacts, instance_of, is_pq};
+use super::facts::{PathFacts, SignalFacts, WindowsFacts, instance_of, is_pq, stated_size};
 use crate::compositor::facts::from_hex;
 use crate::drm::link;
 use crate::drm::sysfs;
@@ -104,6 +104,7 @@ fn color_format(encoding: i32) -> Option<ColorFormat> {
 }
 
 const ADVANCED_COLOR: &str = "DisplayConfigGetDeviceInfo (GET_ADVANCED_COLOR_INFO)";
+const ADVANCED_COLOR_2: &str = "DisplayConfigGetDeviceInfo (GET_ADVANCED_COLOR_INFO_2)";
 const TARGET_MODE: &str = "QueryDisplayConfig (target mode signal info)";
 
 /// The link of one path: the shared link maths fed with the signal Windows sends, in place of the
@@ -132,12 +133,25 @@ fn link_layer(
             detail: None,
         };
     }
-    let Some(sig) = p.signal.filter(|s| s.pixel_rate > 0) else {
+    // A rate or size the driver doesn't specify comes as a marker, not a number.
+    let timed = |s: &SignalFacts| {
+        !matches!(s.pixel_rate, 0 | 0xFFFF_FFFE | 0xFFFF_FFFF)
+            && stated_size(s.active).is_some()
+            && stated_size(s.total).is_some()
+    };
+    let Some(sig) = p.signal.filter(timed) else {
         return LayerCapabilities {
             layer: LayerKind::Link,
             availability: Availability::Unknown {
                 reason: UnknownReason::NotExposed,
-                detail: Some("Windows states no signal timing for this path".into()),
+                detail: Some(
+                    if p.signal.is_some() {
+                        "the display driver doesn't specify the signal timing"
+                    } else {
+                        "Windows states no signal timing for this path"
+                    }
+                    .into(),
+                ),
             },
             caps: CapabilitySet::default(),
             detail: None,
@@ -275,11 +289,21 @@ fn offered_modes(facts: &WindowsFacts, p: &PathFacts, now: u64) -> Value<Vec<Mod
     )
 }
 
+/// Whether the EDID lists HDR10.
+fn lists_hdr10(s: &SinkRecord) -> bool {
+    s.video
+        .hdr
+        .as_ref()
+        .and_then(|h| h.known())
+        .is_some_and(|h| h.formats.contains(&HdrFormat::Hdr10))
+}
+
 /// DWM's state for one path, as the compositor layer. HDR counts as on when the desktop's colour
 /// space is PQ, not when Advanced Color is on: that is also automatic colour management.
 fn dwm_layer(
     facts: &WindowsFacts,
     p: &PathFacts,
+    edid_hdr: Option<bool>,
     with_detail: bool,
     now: u64,
 ) -> LayerCapabilities {
@@ -311,7 +335,7 @@ fn dwm_layer(
     } else {
         p.advanced_color.map(|a| a.enabled)
     };
-    let mode = match (p.source_size, p.refresh.millihertz()) {
+    let mode = match (p.source_size.and_then(stated_size), p.refresh.millihertz()) {
         (Some((w, h)), Some(refresh_millihz)) => {
             let px = |v: u32| u16::try_from(v).unwrap_or(u16::MAX);
             Value::measured(
@@ -385,11 +409,13 @@ fn dwm_layer(
                     prov(c, desc, now),
                 )
             }),
-            hdr_available: p.advanced_color.map(|a| {
-                Value::measured(
-                    hdr_on == Some(true) || (a.supported && !a.force_disabled),
-                    prov(c, ADVANCED_COLOR, now),
-                )
+            hdr_available: Some(match p.hdr_available(edid_hdr) {
+                _ if hdr_on == Some(true) => Value::measured(true, prov(c, desc, now)),
+                Ok(there) if p.advanced_color_2.is_some() => {
+                    Value::measured(there, prov(c, ADVANCED_COLOR_2, now))
+                }
+                Ok(there) => Value::inferred(there, prov(c, ADVANCED_COLOR, now)),
+                Err(why) => Value::unknown(UnknownReason::NotExposed, why.to_string()),
             }),
             composition_bit_depth: advanced
                 .map(|on| Value::inferred(if on { 16 } else { 8 }, prov(c, ADVANCED_COLOR, now))),
@@ -443,6 +469,8 @@ fn driver_layer(
     let availability = match drv {
         Some(d) if d.service.is_some() && modes_known => Availability::Read,
         Some(_) => Availability::Partial,
+        // The offered modes are known even when the driver isn't.
+        None if caps.modes.as_ref().is_some_and(|m| m.known().is_some()) => Availability::Partial,
         None => Availability::Unknown {
             reason: UnknownReason::NotExposed,
             detail: Some(if facts.drivers.is_empty() {
@@ -464,6 +492,7 @@ fn driver_layer(
             version: drv
                 .and_then(|d| d.version.clone())
                 .map(|v| Value::measured(v, setupapi(r"driver key\DriverVersion"))),
+            fallback: drv.is_some_and(|d| d.is_fallback()),
             parameters: Value::unknown(
                 UnknownReason::NotExposed,
                 "Windows display drivers have no module parameters".to_string(),
@@ -664,23 +693,29 @@ pub(crate) fn endpoints(
                 detail: None,
             });
         }
+        // The link and DWM's HDR need the whole sink record, whatever the field scope.
+        let sink_full = edid_raw.as_deref().and_then(|raw| {
+            crate::sink::sink_record(
+                raw,
+                Source::api("SetupAPI", r"monitor Device Parameters\EDID"),
+                now,
+                &Selection::All,
+                quirks,
+            )
+        });
         if lay(LayerKind::Link) {
-            // The link needs the whole sink record, whatever the field scope.
-            let sink_full = edid_raw.as_deref().and_then(|raw| {
-                crate::sink::sink_record(
-                    raw,
-                    Source::api("SetupAPI", r"monitor Device Parameters\EDID"),
-                    now,
-                    &Selection::All,
-                    quirks,
-                )
-            });
             let l = link_layer(p, &ctype, sink_full.as_ref(), field(FieldGroup::Link), now);
             links.push(l.availability.clone());
             ep.layers.push(l);
         }
         if lay(LayerKind::Compositor) {
-            let l = dwm_layer(facts, p, field(FieldGroup::Compositor), now);
+            let l = dwm_layer(
+                facts,
+                p,
+                sink_full.as_ref().map(lists_hdr10),
+                field(FieldGroup::Compositor),
+                now,
+            );
             desktops.push(l.availability.clone());
             ep.layers.push(l);
         }
@@ -732,7 +767,7 @@ mod tests {
     use super::*;
     use crate::compositor::facts::to_hex;
     use crate::windows::facts::{
-        AdapterFacts, AdvancedColorFacts, MonitorFacts, OutputFacts, Rational, SignalFacts,
+        AdapterFacts, AdvancedColor2Facts, AdvancedColorFacts, MonitorFacts, OutputFacts, Rational,
     };
 
     fn edid(name: &str) -> Vec<u8> {
@@ -857,6 +892,39 @@ mod tests {
         );
     }
 
+    /// The lab guest's display: Windows' Basic Display adapter, one mode, no EDID, no timing.
+    #[test]
+    fn the_basic_display_adapter_is_named_and_its_timing_is_unknown() {
+        let mut f = crate::windows::facts::tests::basic_display();
+        let get = |f: &WindowsFacts, k| {
+            let (eps, _) = endpoints(f, &ProbeScope::everything(), &QuirkSet::default(), 7);
+            assert_eq!(eps.len(), 1);
+            let l = eps[0].layers.iter().find(|l| l.layer == k).unwrap();
+            l.clone()
+        };
+        let l = get(&f, LayerKind::KernelDriver);
+        assert_eq!(l.availability, Availability::Read);
+        let Some(LayerDetail::KernelDriver(d)) = &l.detail else {
+            panic!("{l:?}")
+        };
+        assert_eq!(d.driver.known().map(String::as_str), Some("BasicDisplay"));
+        assert!(d.fallback);
+        // On a connector the link maths cover, the marker is still not a pixel clock.
+        f.paths[0].output_technology = 5;
+        match get(&f, LayerKind::Link).availability {
+            Availability::Unknown {
+                reason: UnknownReason::NotExposed,
+                detail: Some(d),
+            } => assert!(d.contains("doesn't specify"), "{d}"),
+            a => panic!("{a:?}"),
+        }
+        // A driver that can't be read leaves the modes known.
+        f.drivers.pop();
+        let l = get(&f, LayerKind::KernelDriver);
+        assert_eq!(l.availability, Availability::Partial);
+        assert!(l.caps.modes.unwrap().known().is_some());
+    }
+
     #[test]
     fn dwm_is_the_compositor_layer() {
         let state = |color_space, ac: Option<AdvancedColorFacts>| {
@@ -920,11 +988,25 @@ mod tests {
             (Some(false), Some(false))
         );
         assert_eq!((known(&c.hdr_available), bits(&c)), (Some(false), Some(8)));
-        // An HDR switch that is there and off, then one that Windows forces off.
-        for (ac, there) in [(0b1, true), (0b1001, false)] {
-            let (_, c) = state(Some(0), Some(AdvancedColorFacts::from_bits(ac, 0, 8)));
-            assert_eq!(known(&c.hdr_available), Some(there));
-        }
+        // A switch that Windows forces off.
+        // (`hdr_available` in the facts has the cases in between.)
+        let (_, c) = state(Some(0), Some(AdvancedColorFacts::from_bits(0b1001, 0, 8)));
+        assert_eq!(known(&c.hdr_available), Some(false));
+        // Wide colour on an SDR display, told apart by the newer query.
+        let mut f = facts();
+        f.adapters[0].outputs[0].color_space = Some(0);
+        f.paths[0].advanced_color = Some(on);
+        f.paths[0].advanced_color_2 = Some(AdvancedColor2Facts::from_bits(0b1100_0011, 1));
+        let (eps, _) = endpoints(&f, &ProbeScope::everything(), &QuirkSet::default(), 7);
+        let c = eps[0]
+            .layers
+            .iter()
+            .find_map(|l| match &l.detail {
+                Some(LayerDetail::Compositor(c)) => Some(c),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!((known(&c.hdr_available), bits(c)), (Some(false), Some(16)));
         // Not stated.
         let (a, c) = state(None, None);
         assert_eq!((known(&c.hdr_available), bits(&c)), (None, None));

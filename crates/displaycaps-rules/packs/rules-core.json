@@ -16,6 +16,24 @@
             ]
           },
           {
+            "not": {
+              "all": [
+                {
+                  "eq": [
+                    "e.session",
+                    "windows"
+                  ]
+                },
+                {
+                  "eq": [
+                    "e.connector",
+                    "other"
+                  ]
+                }
+              ]
+            }
+          },
+          {
             "any": [
               {
                 "eq": [
@@ -40,6 +58,59 @@
       ],
       "hint": {
         "generic": "The display is connected but its EDID is missing or damaged, so its modes and HDR support can't be read. Reseat or replace the cable; a switch, extractor or KVM in between may be serving a broken EDID."
+      }
+    },
+    {
+      "code": "EDID_MISSING",
+      "severity": "info",
+      "hop": "sink",
+      "description": "A display on a connector Windows can't name gives no usable EDID (often a virtual display).",
+      "when": {
+        "all": [
+          {
+            "eq": [
+              "e.status",
+              "connected"
+            ]
+          },
+          {
+            "eq": [
+              "e.session",
+              "windows"
+            ]
+          },
+          {
+            "eq": [
+              "e.connector",
+              "other"
+            ]
+          },
+          {
+            "any": [
+              {
+                "eq": [
+                  "e.sink.present",
+                  false
+                ]
+              },
+              {
+                "eq": [
+                  "e.sink.edid_valid",
+                  false
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        "e.status",
+        "e.connector",
+        "e.sink.present",
+        "e.sink.edid_valid"
+      ],
+      "hint": {
+        "generic": "Windows has no usable EDID for this display, so its modes and HDR support aren't known from the display itself. Windows doesn't name its connector, so the cause isn't known."
       }
     },
     {

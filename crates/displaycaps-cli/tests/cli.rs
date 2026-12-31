@@ -166,12 +166,14 @@ fn windows_facts_and_the_snapshot_name_the_same_build() {
     let endpoints = snap["endpoints"].as_array().map_or(0, Vec::len);
     let displays = facts["displays"].as_array().map_or(0, Vec::len);
     assert_eq!(endpoints, displays, "one endpoint per active display");
-    assert_eq!(
-        snap["findings"].as_array().map_or(0, Vec::len),
-        0,
-        "{}",
-        snap["findings"]
-    );
+    // A test machine's display is fine; a virtual one may give no EDID, which is said without
+    // advice about a cable.
+    let no_edid = facts["displays"]
+        .as_array()
+        .is_some_and(|d| d.iter().any(|d| d["has_edid"] == false));
+    for f in snap["findings"].as_array().into_iter().flatten() {
+        assert!(no_edid && f["code"] == "EDID_MISSING", "{f}");
+    }
 }
 
 /// The watch on the live system starts (its change source opens a hidden window), delivers the

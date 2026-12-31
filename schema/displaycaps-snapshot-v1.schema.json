@@ -5262,6 +5262,10 @@
           "description": "Module parameters that matter for display (e.g. `dcfeaturemask`), as read.",
           "$ref": "#/$defs/Value23"
         },
+        "fallback": {
+          "description": "Windows' own Basic Display or Basic Render driver is in use: no graphics driver for the GPU.\nAdded in 1.2.",
+          "type": "boolean"
+        },
         "features": {
           "description": "Feature gates worked out from the parameters and kernel version (e.g. HDMI FRL).",
           "type": "array",
@@ -6495,7 +6499,7 @@
           ]
         },
         "hdr_available": {
-          "description": "Whether the compositor offers a switch for HDR on this output (Windows: Advanced Color is\nsupported and not forced off). Added in 1.2.",
+          "description": "Whether the compositor offers a switch for HDR on this output. On Windows, unknown when the\ndisplay may only support automatic colour management. Added in 1.2.",
           "anyOf": [
             {
               "$ref": "#/$defs/Value24"

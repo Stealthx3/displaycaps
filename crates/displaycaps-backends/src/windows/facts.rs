@@ -197,10 +197,24 @@ pub struct Rational {
     pub denominator: u32,
 }
 
+/// A number of Windows' display timing, unless it is one of the markers for "no value": 0,
+/// `D3DKMDT_FREQUENCY_NOTSPECIFIED` / `D3DKMDT_DIMENSION_NOTSPECIFIED` (0xFFFFFFFE) or
+/// `D3DKMDT_DIMENSION_UNINITIALIZED` (0xFFFFFFFF). Display-only drivers without vertical sync
+/// control, such as Windows' Basic Display, have to send the marker for every rate.
+pub fn stated(v: u32) -> Option<u32> {
+    (v != 0 && v < 0xFFFF_FFFE).then_some(v)
+}
+
+/// A size of which both sides are [`stated`].
+pub fn stated_size(s: (u32, u32)) -> Option<(u32, u32)> {
+    stated(s.0).zip(stated(s.1))
+}
+
 impl Rational {
-    /// In thousandths of a hertz, rounded; `None` for Windows' "not specified" (0/0 or x/0).
+    /// In thousandths of a hertz, rounded; `None` when Windows doesn't specify it (0/0, x/0 or
+    /// a marker, see [`stated`]).
     pub fn millihertz(self) -> Option<u32> {
-        if self.numerator == 0 || self.denominator == 0 {
+        if stated(self.numerator).is_none() || stated(self.denominator).is_none() {
             return None;
         }
         let (n, d) = (u64::from(self.numerator), u64::from(self.denominator));
@@ -232,6 +246,9 @@ pub struct PathFacts {
     pub signal: Option<SignalFacts>,
     /// Advanced Color (HDR and wide colour) state.
     pub advanced_color: Option<AdvancedColorFacts>,
+    /// The same with HDR and wide colour apart, where Windows answers that query.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advanced_color_2: Option<AdvancedColor2Facts>,
     /// SDR white level as Windows stores it (1000 = 80 nits).
     pub sdr_white_level: Option<u32>,
 }
@@ -279,6 +296,72 @@ impl AdvancedColorFacts {
     }
 }
 
+/// `DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2`, in the Windows SDK's `wingdi.h` since the SDK for
+/// Windows 11 24H2 (Microsoft's reference pages don't describe it). Older systems refuse the query.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AdvancedColor2Facts {
+    /// Advanced Color is on, as HDR or as automatic colour management.
+    pub active: bool,
+    /// Windows keeps it off by policy.
+    pub limited_by_policy: bool,
+    /// The display can be switched to HDR.
+    pub hdr_supported: bool,
+    /// The user has HDR switched on.
+    pub hdr_user_enabled: bool,
+    /// The display can take automatic colour management (wide colour on SDR).
+    pub wide_supported: bool,
+    /// The user has automatic colour management switched on.
+    pub wide_user_enabled: bool,
+    /// `DISPLAYCONFIG_ADVANCED_COLOR_MODE`: 0 SDR, 1 wide colour, 2 HDR.
+    pub active_mode: i32,
+}
+
+impl AdvancedColor2Facts {
+    /// From the structure's bit field: bit 0 supported, 1 active, 3 limited by policy, 4 and 5 HDR
+    /// supported and on, 6 and 7 wide colour supported and on.
+    pub fn from_bits(bits: u32, active_mode: i32) -> Self {
+        let bit = |n: u32| bits & (1 << n) != 0;
+        Self {
+            active: bit(1),
+            limited_by_policy: bit(3),
+            hdr_supported: bit(4),
+            hdr_user_enabled: bit(5),
+            wide_supported: bit(6),
+            wide_user_enabled: bit(7),
+            active_mode,
+        }
+    }
+}
+
+impl PathFacts {
+    /// Whether HDR can be switched on for the display, or why that isn't known. Advanced Color on
+    /// its own doesn't say: since Windows 11 22H2 an SDR display with automatic colour management
+    /// supports it too. The newer query tells the two apart; without it, `edid_hdr` (the display's
+    /// EDID lists HDR10; `None`: not read) has to agree.
+    pub fn hdr_available(&self, edid_hdr: Option<bool>) -> Result<bool, &'static str> {
+        if let Some(a) = self.advanced_color_2 {
+            return Ok(a.hdr_supported && !a.limited_by_policy);
+        }
+        let Some(a) = self.advanced_color else {
+            return Err("Windows doesn't state Advanced Color for this display");
+        };
+        if !a.supported || a.force_disabled {
+            return Ok(false);
+        }
+        match edid_hdr {
+            Some(true) => Ok(true),
+            Some(false) => Err(
+                "Advanced Color is supported, but the EDID lists no HDR10: it may be automatic \
+                 colour management on an SDR display",
+            ),
+            None => Err(
+                "Advanced Color is supported, which can also mean automatic colour management on \
+                 an SDR display, and no EDID was read to tell",
+            ),
+        }
+    }
+}
+
 /// The driver of a display adapter.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DriverFacts {
@@ -287,7 +370,7 @@ pub struct DriverFacts {
     /// The kernel driver's service name, e.g. `amdkmdag`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub service: Option<String>,
-    /// Driver version, e.g. `31.0.21921.1000`.
+    /// Driver version, e.g. `31.0.21921.1000`; Windows' own fallback drivers state none here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
     /// Driver provider, e.g. `Advanced Micro Devices, Inc.`.
@@ -296,6 +379,16 @@ pub struct DriverFacts {
     /// Driver date as the driver states it (`m-d-yyyy`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
+}
+
+impl DriverFacts {
+    /// Windows' own Basic Display or Basic Render driver: no graphics driver for the GPU is in
+    /// use.
+    pub fn is_fallback(&self) -> bool {
+        self.service.as_deref().is_some_and(|s| {
+            s.eq_ignore_ascii_case("BasicDisplay") || s.eq_ignore_ascii_case("BasicRender")
+        })
+    }
 }
 
 /// A monitor device.
@@ -481,7 +574,10 @@ impl WindowsFacts {
             name: p.monitor_name.clone().filter(|n| !n.is_empty()),
             adapter: adapter.map(|a| a.description.clone()),
             connector: connector_name(p.output_technology),
-            resolution: p.signal.map(|s| s.active).or(p.source_size),
+            resolution: p
+                .signal
+                .and_then(|s| stated_size(s.active))
+                .or(p.source_size.and_then(stated_size)),
             refresh_millihertz: p
                 .signal
                 .and_then(|s| s.refresh.millihertz())
@@ -501,7 +597,7 @@ impl WindowsFacts {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -581,6 +677,64 @@ mod tests {
         assert_eq!(error, None);
     }
 
+    /// The lab guest's display, as Windows sent it.
+    pub(crate) fn basic_display() -> WindowsFacts {
+        let p = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/windows-facts/basic-display.json"
+        );
+        serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn advanced_color_alone_is_not_hdr() {
+        let old = |bits| PathFacts {
+            advanced_color: Some(AdvancedColorFacts::from_bits(bits, 0, 10)),
+            ..PathFacts::default()
+        };
+        // An SDR display with automatic colour management on, on a system without the newer query.
+        assert!(old(0b11).hdr_available(Some(false)).is_err());
+        assert!(old(0b11).hdr_available(None).is_err());
+        assert_eq!(old(0b1).hdr_available(Some(true)), Ok(true));
+        // Not supported, or forced off.
+        assert_eq!(old(0).hdr_available(Some(true)), Ok(false));
+        assert_eq!(old(0b1001).hdr_available(Some(true)), Ok(false));
+        assert!(PathFacts::default().hdr_available(Some(true)).is_err());
+        // The newer query answers by itself, against either.
+        let new = |bits, mode| PathFacts {
+            advanced_color_2: Some(AdvancedColor2Facts::from_bits(bits, mode)),
+            ..old(0b11)
+        };
+        let wide = new(0b1100_0011, 1);
+        assert!(wide.advanced_color_2.unwrap().wide_user_enabled);
+        assert_eq!(wide.hdr_available(Some(true)), Ok(false));
+        assert_eq!(new(0b0001_0001, 0).hdr_available(None), Ok(true));
+        assert_eq!(new(0b0001_1001, 0).hdr_available(None), Ok(false));
+    }
+
+    #[test]
+    fn markers_for_no_value_are_not_numbers() {
+        for v in [0, 0xFFFF_FFFE, 0xFFFF_FFFF] {
+            assert_eq!(stated(v), None);
+            assert_eq!(stated_size((1920, v)), None);
+            let r = |numerator, denominator| Rational {
+                numerator,
+                denominator,
+            };
+            assert_eq!(r(v, v).millihertz(), None);
+            assert_eq!(r(60, v).millihertz(), None);
+        }
+        let f = basic_display();
+        let s = f.paths[0].signal.unwrap();
+        assert_eq!(
+            (s.pixel_rate, s.refresh.numerator),
+            (4_294_967_294, 4_294_967_294)
+        );
+        let d = &f.displays()[0];
+        assert_eq!(d.refresh_millihertz, Some(64_000));
+        assert_eq!(d.resolution, Some((1280, 800)));
+    }
+
     #[test]
     fn access_denied_from_either_call_means_no_desktop() {
         let mut f = WindowsFacts::default();
@@ -640,6 +794,7 @@ mod tests {
                         interlaced: false,
                     }),
                     advanced_color: Some(AdvancedColorFacts::from_bits(0b11, 2, 10)),
+                    advanced_color_2: None,
                     sdr_white_level: Some(2500),
                 },
                 PathFacts {
