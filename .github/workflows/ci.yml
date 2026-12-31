@@ -81,6 +81,9 @@ jobs:
       - name: Package
         run: powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1
       # The runner's display is the only live one the Windows tests see: name its connector.
+      - name: Decode facts
+        shell: pwsh
+        run: target\release\displaycaps.exe decode-facts
       - name: Live display connector
         shell: pwsh
         run: |

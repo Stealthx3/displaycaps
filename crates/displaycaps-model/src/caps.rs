@@ -446,6 +446,8 @@ pub enum DecodeApi {
     VaApi,
     /// Vulkan Video.
     VulkanVideo,
+    /// Direct3D 11 video (DXVA) on Windows. Added in 1.2.
+    D3d11,
 }
 
 /// One hardware decode profile.

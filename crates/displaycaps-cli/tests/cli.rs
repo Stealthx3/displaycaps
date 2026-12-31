@@ -89,6 +89,33 @@ fn probe_rejects_unknown_options_and_layers() {
     );
 }
 
+/// The opt-in decode check asks every hardware adapter through Direct3D 11.
+#[cfg(windows)]
+#[test]
+fn windows_decode_check_answers() {
+    let out = bin()
+        .args(["probe", "--decode", "--unbounded"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let snap: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let layer = snap["layers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["layer"] == "decode")
+        .unwrap();
+    let reason = layer["availability"]["reason"].as_str().unwrap_or("");
+    assert!(
+        !["not_requested", "not_implemented", "read_error"].contains(&reason),
+        "{layer}"
+    );
+}
+
 /// Every file under `dir`, as lossy text.
 #[cfg(windows)]
 fn all_text(dir: &std::path::Path) -> String {
@@ -219,6 +246,8 @@ fn windows_facts_and_the_snapshot_name_the_same_build() {
                     || (link_unimplemented_ok && reason == "not_implemented")
                     || (no_desktop && reason == "no_session")
             }
+            // Opt-in, and not asked for here.
+            "decode" => reason == "not_requested",
             _ => reason == "not_implemented",
         };
         assert!(ok, "{l}\noutput technologies: {connectors:?}");

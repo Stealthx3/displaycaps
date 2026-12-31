@@ -40,6 +40,10 @@ the schema version.
   without an EDID on a connector Windows can't name gives `EDID_MISSING` instead of advice about a cable.
 - Windows: `displaycaps capture` saves the display facts, masked before they are written (device instance ids, board
   ids, serials, container ids, computer and user names), and a Windows capture replays on every OS.
+- Windows: the opt-in decode check lists what each hardware adapter decodes, through Direct3D 11 (`d3d11`, new in schema
+  1.2.0) and Vulkan Video.
+- Windows: a capture is searched for unmasked ids before it is written, and `windows-facts` says on stderr that its ids are
+  your computer's own.
 - `scripts/package-windows.ps1` and a Windows CI job.
 
 ## [1.1.0] - 2026-12-30

@@ -114,6 +114,7 @@ fn host() -> DecodeFacts {
                 },
             ],
         })),
+        d3d11: None,
         drivers: DriverEnv {
             va_dirs: vec!["/usr/lib/x86_64-linux-gnu/dri".into()],
             va_drivers: vec!["radeonsi".into()],
@@ -305,6 +306,7 @@ fn missing_libraries_are_unknown_not_unsupported() {
             UnknownReason::LibraryMissing,
             "Vulkan loader: not found",
         )),
+        d3d11: None,
         drivers: DriverEnv::default(),
     };
     let mut eps = vec![ep("card1-DP-1")];
@@ -597,5 +599,124 @@ fn live_render_nodes_say_whether_they_open() {
     for g in render_nodes(&SystemRoot::Live) {
         let opens = std::fs::File::open(format!("/dev/dri/{}", g.node)).is_ok();
         assert_eq!(g.accessible, Some(opens), "{}", g.node);
+    }
+}
+
+fn d3d(name: &str, profile: &str, formats: &[&str]) -> D3dDevice {
+    D3dDevice {
+        name: name.into(),
+        vendor_id: 0x10de,
+        device_id: 0x2684,
+        result: Read::Ok(vec![D3dProfile {
+            profile: profile.into(),
+            formats: formats.iter().map(|f| f.to_string()).collect(),
+            max_width: Some(8192),
+            max_height: Some(8192),
+        }]),
+    }
+}
+
+#[test]
+fn direct3d_profiles_become_codec_profiles() {
+    let get = |profile: &str, formats: &[&str]| {
+        let D3dDevice {
+            result: Read::Ok(p),
+            ..
+        } = d3d("GPU", profile, formats)
+        else {
+            unreachable!()
+        };
+        d3d_profiles(&p)
+            .into_iter()
+            .map(|p| (p.codec, p.profile, p.bit_depths))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        get("HEVC_VLD_MAIN10", &["NV12", "P010"]),
+        [(VideoCodec::Hevc, "Main10".to_string(), vec![8, 10])]
+    );
+    // A 10-bit output of an 8-bit profile isn't 10-bit decoding.
+    assert_eq!(
+        get("HEVC_VLD_MAIN", &["NV12", "P010"]),
+        [(VideoCodec::Hevc, "Main".to_string(), vec![8])]
+    );
+    let h264: Vec<_> = get("H264_VLD_NOFGT", &["NV12"])
+        .into_iter()
+        .map(|p| p.1)
+        .collect();
+    assert_eq!(h264, ["ConstrainedBaseline", "Main", "High"]);
+    // A GPU maker's own profile, and one without a usable output.
+    assert!(get("other", &["NV12"]).is_empty());
+    assert!(get("AV1_VLD_PROFILE0", &[]).is_empty());
+    // The film-grain mode next to the plain one adds nothing.
+    let both = [
+        d3d("GPU", "H264_VLD_NOFGT", &["NV12"]),
+        d3d("GPU", "H264_VLD_FGT", &["NV12"]),
+    ];
+    let all: Vec<D3dProfile> = both
+        .iter()
+        .flat_map(|d| match &d.result {
+            Read::Ok(p) => p.clone(),
+            Read::Err { .. } => vec![],
+        })
+        .collect();
+    assert_eq!(d3d_profiles(&all).len(), 3);
+}
+
+/// A hybrid laptop on Windows: the panel hangs off one adapter, and either can decode.
+#[test]
+fn direct3d_decoders_know_which_adapter_drives_the_display() {
+    use displaycaps_model::{Gpu, HostDetail};
+    let win = || {
+        let mut e = ep(r"win:DISPLAY\TST0001\id1");
+        e.layers.push(LayerCapabilities {
+            layer: LayerKind::HostHardware,
+            availability: Availability::Read,
+            caps: Default::default(),
+            detail: Some(LayerDetail::HostHardware(HostDetail {
+                gpu: Value::measured(
+                    Gpu {
+                        card: "Integrated".into(),
+                        pci_vendor: None,
+                        pci_device: None,
+                        pci_slot: None,
+                        vendor_name: None,
+                        driver: None,
+                    },
+                    prov(Source::derived("test"), 0),
+                ),
+                connector_index: None,
+            })),
+        });
+        e
+    };
+    let run = |devs: Vec<D3dDevice>| {
+        let mut eps = vec![win()];
+        let f = DecodeFacts {
+            d3d11: Some(Read::Ok(devs)),
+            ..DecodeFacts::default()
+        };
+        let a = attach(&mut eps, &DecRead::Facts(f), &ProbeScope::everything(), 0);
+        let drives: Vec<_> = match &layer(&eps[0]).detail {
+            Some(LayerDetail::Decode(d)) => d.devices.iter().map(|d| d.drives_endpoint).collect(),
+            d => panic!("{d:?}"),
+        };
+        (a, drives)
+    };
+    let (a, drives) = run(vec![
+        d3d("Integrated", "HEVC_VLD_MAIN10", &["P010"]),
+        d3d("Discrete", "AV1_VLD_PROFILE0", &["P010"]),
+    ]);
+    assert_eq!(a, Availability::Read);
+    assert_eq!(drives, [Some(true), Some(false)]);
+    // Two adapters of one name: which of them it is isn't known.
+    let twin = || d3d("Integrated", "HEVC_VLD_MAIN10", &["P010"]);
+    assert_eq!(run(vec![twin(), twin()]).1, [None, None]);
+    // No hardware adapter.
+    match run(vec![]).0 {
+        Availability::Unknown {
+            detail: Some(d), ..
+        } => assert!(d.contains("hardware adapter"), "{d}"),
+        a => panic!("{a:?}"),
     }
 }

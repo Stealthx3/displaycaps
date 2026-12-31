@@ -21,6 +21,9 @@ pub struct DecodeFacts {
     /// Vulkan Video; an error when the Vulkan loader can't be loaded or makes no instance.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vulkan: Option<Read<VulkanFacts>>,
+    /// Direct3D 11 video on Windows, one entry per hardware adapter; absent elsewhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub d3d11: Option<Read<Vec<D3dDevice>>>,
     /// Where the process's drivers come from.
     #[serde(default)]
     pub drivers: DriverEnv,
@@ -79,6 +82,33 @@ pub struct VaProfile {
     /// Render-target formats without their prefix: `YUV420_10` for `VA_RT_FORMAT_YUV420_10`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rt_formats: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_width: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_height: Option<u32>,
+}
+
+/// Direct3D 11 video on one adapter.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct D3dDevice {
+    /// The adapter's name, as DXGI gives it.
+    pub name: String,
+    pub vendor_id: u32,
+    pub device_id: u32,
+    pub result: Read<Vec<D3dProfile>>,
+}
+
+/// One decoder profile the driver lists.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct D3dProfile {
+    /// Microsoft's name without `D3D11_DECODER_PROFILE_` (`HEVC_VLD_MAIN10`), or `other` for a
+    /// GUID without one here (a GPU maker's own, or newer than this library). Never the GUID: a
+    /// capture masks those.
+    pub profile: String,
+    /// Output formats without `DXGI_FORMAT_` (`NV12`, `P010`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub formats: Vec<String>,
+    /// The largest of a list of common sizes the driver has a decoder configuration for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_width: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

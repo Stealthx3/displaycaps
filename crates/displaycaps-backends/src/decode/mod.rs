@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! The decode layer (opt-in): which video profiles the hardware decoders reachable from this
-//! process offer, through VA-API and Vulkan Video.
+//! process offer, through VA-API and Vulkan Video, and on Windows through Direct3D 11 (DXVA) and
+//! Vulkan Video.
 //!
 //! It runs only when the application asks ([`crate::ProbeOptions::with_decode_check`]) and the
 //! decode layer is in scope; otherwise the layer is `unknown` with reason `not_requested`. Then:
@@ -18,6 +19,8 @@
 //! same, so a watch doesn't re-initialise drivers on every change. A fixture replays the facts a
 //! capture saved (`commands/displaycaps-decode.json`).
 
+#[cfg(windows)]
+mod d3d11;
 pub mod facts;
 #[cfg(target_os = "linux")]
 mod vaapi;
@@ -34,12 +37,16 @@ use displaycaps_model::{
 
 use crate::environment::{self, Env};
 use crate::root::SystemRoot;
-use facts::{DecodeFacts, DriverEnv, Read, RenderNode, VaDevice, VaInfo, VkDevice};
+#[cfg(not(windows))]
+use facts::VaDevice;
+use facts::{D3dProfile, DecodeFacts, DriverEnv, Read, RenderNode, VaInfo, VkDevice};
 
 /// The captured command name that holds a fixture's decode facts.
 pub const CAPTURED: &str = "displaycaps-decode";
 
 /// What the decode backend produced.
+// One per probe, so its size doesn't matter.
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum DecRead {
     /// Facts (each API may still have failed).
     Facts(DecodeFacts),
@@ -158,6 +165,8 @@ fn stamp(d: &DriverEnv) -> Vec<(String, u64)> {
             out.push((format!("${k}={v}"), 0));
         }
     }
+    #[cfg(windows)]
+    out.extend(d3d11::stamp());
     out.sort();
     out
 }
@@ -420,7 +429,14 @@ pub(crate) fn read_live(plan: &LivePlan) -> DecodeFacts {
         drivers: plan.drivers.clone(),
         ..DecodeFacts::default()
     };
-    f.vaapi = Some(va_devices(plan));
+    #[cfg(windows)]
+    {
+        f.d3d11 = Some(d3d11::read());
+    }
+    #[cfg(not(windows))]
+    {
+        f.vaapi = Some(va_devices(plan));
+    }
     f.vulkan = Some(vulkan::read());
     if keep(&f)
         && let Ok(mut c) = CACHE.lock()
@@ -439,8 +455,8 @@ fn va_devices(plan: &LivePlan) -> Read<Vec<VaDevice>> {
     }
 }
 
-/// VA-API is Linux's; Windows' own decode interfaces (DXVA) aren't read yet.
-#[cfg(not(target_os = "linux"))]
+/// VA-API is Linux's.
+#[cfg(not(any(target_os = "linux", windows)))]
 fn va_devices(_: &LivePlan) -> Read<Vec<VaDevice>> {
     Read::err(UnknownReason::NotExposed, "VA-API exists on Linux only")
 }
@@ -574,6 +590,94 @@ fn va_profiles(info: &VaInfo) -> Vec<DecodeProfile> {
         .collect()
 }
 
+/// What a Direct3D 11 decoder profile decodes: the codec, its profiles by the names VA-API uses,
+/// and the depths and chroma formats they allow. The H.264 modes take constrained baseline, main
+/// and high streams.
+type D3dMeaning = (
+    VideoCodec,
+    &'static [&'static str],
+    &'static [u8],
+    &'static [ColorFormat],
+);
+
+fn d3d_profile(name: &str) -> Option<D3dMeaning> {
+    use ColorFormat::{Ycbcr420 as C420, Ycbcr422 as C422, Ycbcr444 as C444};
+    use VideoCodec as V;
+    Some(match name {
+        "MPEG2_VLD" | "MPEG2AND1_VLD" => (V::Mpeg2, &["Simple", "Main"], &[8], &[C420]),
+        "H264_VLD_NOFGT" | "H264_VLD_FGT" => (
+            V::H264,
+            &["ConstrainedBaseline", "Main", "High"],
+            &[8],
+            &[C420],
+        ),
+        "VC1_VLD" | "VC1_D2010" => (V::Vc1, &["Simple", "Main", "Advanced"], &[8], &[C420]),
+        "HEVC_VLD_MAIN" => (V::Hevc, &["Main"], &[8], &[C420]),
+        "HEVC_VLD_MAIN10" => (V::Hevc, &["Main10"], &[8, 10], &[C420]),
+        "VP8_VLD" => (V::Vp8, &["Version0_3"], &[8], &[C420]),
+        "VP9_VLD_PROFILE0" => (V::Vp9, &["Profile0"], &[8], &[C420]),
+        "VP9_VLD_10BIT_PROFILE2" => (V::Vp9, &["Profile2"], &[10], &[C420]),
+        "AV1_VLD_PROFILE0" => (V::Av1, &["Profile0"], &[8, 10], &[C420]),
+        "AV1_VLD_PROFILE1" => (V::Av1, &["Profile1"], &[8, 10], &[C420, C444]),
+        "AV1_VLD_PROFILE2" => (V::Av1, &["Profile2"], &[8, 10, 12], &[C420, C422, C444]),
+        _ => return None,
+    })
+}
+
+/// Depth and chroma of a decoder output format.
+fn d3d_format(name: &str) -> Option<(u8, ColorFormat)> {
+    use ColorFormat::{Ycbcr420, Ycbcr422, Ycbcr444};
+    Some(match name {
+        "NV12" => (8, Ycbcr420),
+        "P010" => (10, Ycbcr420),
+        "P016" => (12, Ycbcr420),
+        "YUY2" => (8, Ycbcr422),
+        "Y210" => (10, Ycbcr422),
+        "Y216" => (12, Ycbcr422),
+        "AYUV" => (8, Ycbcr444),
+        "Y410" => (10, Ycbcr444),
+        "Y416" => (12, Ycbcr444),
+        _ => return None,
+    })
+}
+
+fn d3d_profiles(list: &[D3dProfile]) -> Vec<DecodeProfile> {
+    let mut out: Vec<DecodeProfile> = vec![];
+    for p in list {
+        let Some((codec, names, depths, chromas)) = d3d_profile(&p.profile) else {
+            continue;
+        };
+        let (mut bit_depths, mut chroma) = (vec![], vec![]);
+        // A driver can offer a deeper output than the profile has: that isn't deeper decoding.
+        for (d, c) in p.formats.iter().filter_map(|f| d3d_format(f)) {
+            if depths.contains(&d) && chromas.contains(&c) {
+                push_unique(&mut bit_depths, d);
+                push_unique(&mut chroma, c);
+            }
+        }
+        if bit_depths.is_empty() {
+            continue;
+        }
+        bit_depths.sort_unstable();
+        for name in names {
+            // Two modes of one codec (with and without film grain) are one profile.
+            if out.iter().any(|o| o.codec == codec && o.profile == *name) {
+                continue;
+            }
+            out.push(DecodeProfile {
+                api: DecodeApi::D3d11,
+                codec,
+                profile: (*name).to_string(),
+                bit_depths: bit_depths.clone(),
+                chroma: chroma.clone(),
+                max_width: p.max_width,
+                max_height: p.max_height,
+            });
+        }
+    }
+    out
+}
+
 fn vk_profiles(dev: &VkDevice) -> Vec<DecodeProfile> {
     let mut out: Vec<DecodeProfile> = vec![];
     for p in &dev.profiles {
@@ -627,6 +731,10 @@ pub(crate) fn graphics_driver(read: &DecRead, now: u64) -> Option<Value<Graphics
     let DecRead::Facts(f) = read else {
         return None;
     };
+    // Windows: the driver layer names the driver.
+    if f.d3d11.is_some() {
+        return None;
+    }
     let d = &f.drivers;
     let detail = match d.sandbox.as_deref() {
         Some("flatpak") if d.gl_extensions.is_empty() => Some("no GL extension mounted".into()),
@@ -690,6 +798,33 @@ fn devices(f: &DecodeFacts, now: u64) -> Vec<DecodeDevice> {
             .then(|| "/dev/nvidiactl is not available to this process".to_string())
     };
     let mut out = vec![];
+    // Direct3D 11 (Windows).
+    if let Some(Read::Ok(devs)) = &f.d3d11 {
+        for v in devs {
+            // The adapter's name joins it to the endpoints it drives, unless two share it.
+            let unique = devs.iter().filter(|o| o.name == v.name).count() == 1;
+            out.push(DecodeDevice {
+                api: DecodeApi::D3d11,
+                render_node: None,
+                card: unique.then(|| v.name.clone()),
+                kernel_driver: None,
+                name: Some(v.name.clone()),
+                driver: None,
+                drives_endpoint: None,
+                profiles: match &v.result {
+                    Read::Ok(p) => Value::measured(
+                        d3d_profiles(p),
+                        prov(
+                            Source::api("Direct3D 11", "ID3D11VideoDevice::GetVideoDecoderProfile"),
+                            now,
+                        ),
+                    ),
+                    Read::Err { reason, detail } => Value::unknown(*reason, detail.clone()),
+                },
+                driver_gap: None,
+            });
+        }
+    }
     // VA-API.
     match &f.vaapi {
         None => {}
@@ -840,11 +975,16 @@ fn devices(f: &DecodeFacts, now: u64) -> Vec<DecodeDevice> {
 }
 
 fn summarise(devs: &[DecodeDevice]) -> Availability {
+    summarise_or(devs, UnknownReason::NotExposed, "no GPU render node")
+}
+
+/// [`summarise`], with the answer for no decoder at all.
+fn summarise_or(devs: &[DecodeDevice], none: UnknownReason, why: &str) -> Availability {
     let known = devs.iter().filter(|d| d.profiles.known().is_some()).count();
     if devs.is_empty() {
         Availability::Unknown {
-            reason: UnknownReason::NotExposed,
-            detail: Some("no GPU render node".into()),
+            reason: none,
+            detail: Some(why.into()),
         }
     } else if known == devs.len() {
         Availability::Read
@@ -901,8 +1041,15 @@ fn union(devs: &[DecodeDevice], now: u64) -> Value<Vec<DecodeProfile>> {
     }
 }
 
-/// The DRM card of an endpoint (`card1-HDMI-A-1` → `card1`); `None` for compositor-only ones.
+/// The DRM card of an endpoint (`card1-HDMI-A-1` → `card1`), or the adapter that drives a Windows
+/// one, when the hardware layer names it; `None` for compositor-only ones.
 fn card_of(e: &Endpoint) -> Option<&str> {
+    if e.id.0.starts_with("win:") {
+        return e.layers.iter().find_map(|l| match &l.detail {
+            Some(LayerDetail::HostHardware(h)) => h.gpu.known().map(|g| g.card.as_str()),
+            _ => None,
+        });
+    }
     let (c, _) = e.id.0.split_once('-')?;
     c.starts_with("card").then_some(c)
 }
@@ -914,6 +1061,19 @@ pub(crate) fn attach(
     scope: &ProbeScope,
     now: u64,
 ) -> Availability {
+    // Why there may be no decoder to list: on Windows the adapters couldn't be listed, or none is
+    // a hardware one.
+    let (none, why) = match read {
+        DecRead::Facts(DecodeFacts {
+            d3d11: Some(Read::Err { reason, detail }),
+            ..
+        }) => (*reason, detail.clone()),
+        DecRead::Facts(DecodeFacts { d3d11: Some(_), .. }) => (
+            UnknownReason::NotExposed,
+            "DXGI lists no hardware adapter".to_string(),
+        ),
+        _ => (UnknownReason::NotExposed, "no GPU render node".to_string()),
+    };
     let devs = match read {
         DecRead::Unreadable(reason, detail) => {
             // Not asked for: said once, on the system layer, not on every endpoint.
@@ -954,12 +1114,12 @@ pub(crate) fn attach(
         }
         e.layers.push(LayerCapabilities {
             layer: LayerKind::Decode,
-            availability: summarise(&mine),
+            availability: summarise_or(&mine, none, &why),
             caps,
             detail: field.then_some(LayerDetail::Decode(DecodeDetail { devices: mine })),
         });
     }
-    summarise(&devs)
+    summarise_or(&devs, none, &why)
 }
 
 /// Fuzzing entry: facts JSON through the layer for two DRM-like endpoints.

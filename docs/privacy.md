@@ -68,7 +68,11 @@ and five hash bytes); IPv4, IPv6, the host name and the user name are replaced; 
 keys containing `serial` are hashed; UUIDs and PCI subsystem ids are zeroed; and EDID serials are
 cleared with the checksums fixed. A Windows capture also has its device instance ids replaced by
 numbers that are new in every capture, board ids zeroed, monitor container ids hashed, and the
-computer, account and profile folder names replaced in any case. Monitor and GPU models stay, as on
-Linux. `displaycaps import` and `displaycaps check` scan for addresses
+computer, account and profile folder names replaced in any case. The numbers link no two captures,
+but the container hash does: it is the same in every capture of the same monitor, because the caps
+libraries join a monitor to its other devices by it. The monitor's and the GPU's model stay on Linux
+and on Windows, because the report needs them. Before the archive is written, the Windows documents
+are searched for what the rules should have caught, and one that still holds something is left out with
+the reason. `displaycaps import` and `displaycaps check` scan for addresses
 that weren't replaced. Anything further, for a capture that leaves the machine, is icereport's to
 censor.
