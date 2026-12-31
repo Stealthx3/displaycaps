@@ -1,6 +1,7 @@
 # Gate 10.8: DisplayCaps for Windows
 
-31 December 2026. For the owner. One decision, at the end.
+31 December 2026. **Passed:** the owner answered "Yes, it's done" the same day. The hardware checklist is still open and
+comes before 1.2 is released; the release needs its own yes.
 
 DisplayCaps now runs on Windows and answers the same questions as on Linux: what a display can show, what Windows and
 the graphics card pass on, and where something is lost. All seven work steps of phase 10 are merged. Nothing is
