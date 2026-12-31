@@ -19,6 +19,8 @@ unchanged.
 - A network address after a word that ends in hex digits (`Pad_…`) is masked.
 - Every file is searched once more before it is written. One that still holds something is left out,
   with the reason in the manifest.
+- Masking leaves ordinary numbers alone: a monitor's serial made of digits can equal a clock or a time
+  stamp. A serial given as a JSON number is masked too.
 
 ## [1.1.0] - 2026-12-30
 

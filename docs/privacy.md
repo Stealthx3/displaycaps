@@ -63,7 +63,8 @@ a number); IPv4, IPv6, the host name and the user name are replaced; serials bec
 PCI subsystem ids are zeroed; and EDID serials are cleared, in files and in printed hex, with the
 checksums fixed. The numbers count from 1 in every capture, so they link no two captures. Live
 snapshots keep the hash. Before a file goes into the archive it is searched for what the rules should
-have caught, and one that still holds something is left out with the reason.
+have caught, and one that still holds something is left out with the reason. A number that
+happens to equal a serial of digits stays where its format shows it is a number.
 
 Captures made by 1.0 and 1.1.0 have hashes, and can hold a monitor's serial in the output of Mutter,
 `xrandr`, `wayland-info` or `wlr-randr`. Make a new one before attaching it in public. `displaycaps import` and `displaycaps check` scan for addresses

@@ -14,6 +14,7 @@
 //! - The host name and user name of the capturing machine → `redacted-host`, `redacted-user`
 //! - Serials → `redacted-serial-1`, …: JSON keys containing `serial`, the last part of Mutter's
 //!   monitor specs, and every serial found there or in an EDID wherever it stands in other text
+//!   (not where the format says it is a number: JSON numbers and [`number_spans`])
 //! - EDID serial number fields, in files and in hex (see `displaycaps_parse::edid::redact_serials`)
 //! - Machine and session ids → `redacted`
 //!
@@ -59,6 +60,61 @@ static MUTTER_SPEC: LazyLock<Regex> = LazyLock::new(|| {
     let s = r#"(?:'[^'\n]*'|"[^"\n]*")"#;
     Regex::new(&format!(r"\(({s}, {s}, {s}, )({s})\)")).expect("regex")
 });
+
+/// Numbers by the format of the text around them: decimals (also Mutter's `1920x1080@59.950`), numbers
+/// with a unit, xrandr's time stamp, and version lines. A serial of digits can equal one by chance.
+static NUMBERS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?m)^[ \t]*Timestamp:[ \t]*[0-9]+[ \t]*$|^(?:VERSION_ID|BUILD_ID)="?[0-9.]+"?$|^[ \t]*(?:api|driver)Version[ \t]*=.*$|[0-9]+(?:\.[0-9]+)?[ \t]?(?:[kKMG]?Hz|px|mm)\b|[0-9]+\.[0-9]+"#,
+    )
+    .expect("regex")
+});
+
+/// Byte spans of [`NUMBERS`] that aren't part of a longer word or dotted number.
+fn number_spans(s: &str) -> Vec<(usize, usize)> {
+    let part = |c: char| c.is_alphanumeric() || c == '.' || c == '_';
+    NUMBERS
+        .find_iter(s)
+        .filter(|m| {
+            !s[..m.start()].chars().next_back().is_some_and(part)
+                && !s[m.end()..].chars().next().is_some_and(part)
+        })
+        .map(|m| (m.start(), m.end()))
+        .collect()
+}
+
+/// `s` with the bytes in `spans` replaced by dots.
+fn blank(s: &str, spans: impl IntoIterator<Item = (usize, usize)>) -> String {
+    let mut out = s.to_string();
+    for (a, z) in spans {
+        out.replace_range(a..z, &".".repeat(z - a));
+    }
+    out
+}
+
+/// The keys and the strings in `v`, one a line, with a mark between them that is in no serial.
+fn strings(v: &Json) -> String {
+    fn walk(v: &Json, out: &mut String) {
+        let mut push = |s: &str| {
+            out.push_str(s);
+            out.push_str("\n|\n");
+        };
+        match v {
+            Json::String(s) => push(s),
+            Json::Array(a) => a.iter().for_each(|x| walk(x, out)),
+            Json::Object(m) => {
+                for (k, x) in m {
+                    walk(&Json::String(k.clone()), out);
+                    walk(x, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = String::new();
+    walk(v, &mut out);
+    out
+}
 
 /// Whether the dotted number at `start` follows a `…version` key on its line.
 fn is_version(s: &str, start: usize) -> bool {
@@ -130,9 +186,14 @@ fn distinct(s: &str) -> bool {
     s.len() >= enough && digits.chars().any(|c| Some(c) != first)
 }
 
-/// Replaces `find` (lower case) in any ASCII case where it stands as a word of its own.
+/// Replaces `find` (lower case) in any ASCII case where it stands as a word of its own and isn't a
+/// number by its format.
 fn replace_word(s: &str, find: &str, with: &str) -> String {
     let lower = s.to_ascii_lowercase();
+    if !lower.contains(find) {
+        return s.to_string();
+    }
+    let numbers = number_spans(s);
     let mut out = String::with_capacity(s.len());
     let mut last = 0;
     for (at, _) in lower.match_indices(find) {
@@ -140,6 +201,9 @@ fn replace_word(s: &str, find: &str, with: &str) -> String {
         let before = s[..at].chars().next_back();
         let after = s[end..].chars().next();
         if before.is_some_and(char::is_alphanumeric) || after.is_some_and(char::is_alphanumeric) {
+            continue;
+        }
+        if numbers.iter().any(|(a, z)| *a <= at && end <= *z) {
             continue;
         }
         out.push_str(&s[last..at]);
@@ -280,15 +344,30 @@ impl Redactor {
 
     /// What is still in a masked text, by kind and never by value: what [`leaks`] finds, and serials
     /// in places the masking leaves alone. Long ones are looked for inside longer words and as hex
-    /// too.
+    /// too, but not in numbers by their format, nor their digits in an EDID printed as hex.
     pub fn left(&self, text: &str) -> Vec<String> {
+        self.found(text, text)
+    }
+
+    /// The same for a masked JSON document, `text` as it will be written. Serials are looked for in its
+    /// strings only: a number that equals one is a number, and the masking leaves it alone.
+    pub fn left_in_json(&self, v: &Json, text: &str) -> Vec<String> {
+        self.found(text, &strings(v))
+    }
+
+    fn found(&self, text: &str, serials_in: &str) -> Vec<String> {
         let mut out: Vec<String> = leaks(text)
             .iter()
             .map(|l| l.rsplit_once(' ').map_or("something", |(kind, _)| kind))
             .map(String::from)
             .collect();
-        let lower = text.to_ascii_lowercase();
+        let lower = blank(serials_in, number_spans(serials_in)).to_ascii_lowercase();
         let packed: String = lower.split_whitespace().collect();
+        let dumps: Vec<(usize, usize)> = EDID_HEX
+            .find_iter(&lower)
+            .map(|m| (m.start(), m.end()))
+            .collect();
+        let words = blank(&lower, dumps);
         let hex = |s: &str| -> String { s.bytes().map(|b| format!("{b:02x}")).collect() };
         let seen = self.numbers.lock().unwrap_or_else(PoisonError::into_inner);
         let serials = seen.keys().filter(|(k, id)| *k == "serial" && distinct(id));
@@ -297,7 +376,7 @@ impl Redactor {
             if id.chars().collect::<BTreeSet<_>>().len() < 4 {
                 continue;
             }
-            let inside = id.len() >= 8 && lower.contains(id);
+            let inside = id.len() >= 8 && words.contains(id);
             let as_hex = id.len() >= 6
                 && (packed.contains(&hex(id)) || packed.contains(&hex(&id.to_ascii_uppercase())));
             if inside || as_hex {
@@ -334,6 +413,11 @@ impl Redactor {
 
     /// Redacts free text.
     pub fn text(&self, s: &str) -> String {
+        self.text_in(s, false)
+    }
+
+    /// The same; in a `version` a dotted number is not an address.
+    fn text_in(&self, s: &str, version: bool) -> String {
         let mut out = self.serials(&self.edid_hex(s));
         out = self.macs(&out);
         out = UUID
@@ -345,7 +429,7 @@ impl Redactor {
             ip.push_str(&out[last..m.start()]);
             match m.as_str() {
                 "127.0.0.1" | "0.0.0.0" => ip.push_str(m.as_str()),
-                _ if is_version(&out, m.start()) => ip.push_str(m.as_str()),
+                _ if version || is_version(&out, m.start()) => ip.push_str(m.as_str()),
                 _ => ip.push_str("redacted-ipv4"),
             }
             last = m.end();
@@ -389,12 +473,20 @@ impl Redactor {
                         Json::String(s) if k.to_ascii_lowercase().contains("serial") => {
                             self.serial(s);
                         }
+                        Json::Number(n) if k.to_ascii_lowercase().contains("serial") => {
+                            self.serial_number(n);
+                        }
                         _ => self.learn(val),
                     }
                 }
             }
             _ => {}
         }
+    }
+
+    /// The placeholder for a serial given as a JSON number; 0 is none.
+    fn serial_number(&self, n: &serde_json::Number) -> Option<String> {
+        (n.as_f64() != Some(0.0)).then(|| self.serial(&n.to_string()))
     }
 
     fn walk(&self, v: &mut Json) {
@@ -419,6 +511,20 @@ impl Redactor {
             && let Json::String(s) = val
         {
             *s = self.serial(s);
+            return;
+        }
+        if kl.contains("serial")
+            && let Json::Number(n) = val
+        {
+            if let Some(masked) = self.serial_number(n) {
+                *val = Json::String(masked);
+            }
+            return;
+        }
+        if kl.contains("version")
+            && let Json::String(s) = val
+        {
+            *s = self.text_in(s, true);
             return;
         }
         // PCI subsystem (board) ids, as drm_info -j reports them.
@@ -661,6 +767,66 @@ mod tests {
         assert!(generic.left("id 900000001").is_empty());
         // By kind, never by value.
         assert_eq!(r.left("gateway 192.0.2.7"), ["ipv4"]); // pii-scan: allow (synthetic address in a redaction test)
+    }
+
+    #[test]
+    fn a_number_that_equals_a_serial_stays_a_number_in_text() {
+        let r = Redactor::default();
+        for s in ["148500", "1033676", "59940101", "12345678"] {
+            r.serial(s);
+        }
+        // Numbers by their format, as xrandr, Mutter, vulkaninfo and os-release print them.
+        for line in [
+            "\tTimestamp:  1033676\n",
+            "  1920x1080 (0x43) 148.500MHz +HSync\n",
+            "clock 148500 kHz, refresh: 12345678 Hz\n",
+            "\tTransform:  1.148500 0.000000 59.148500\n",
+            "('3840x2160@59.940', 3840, 2160, 59.12345678, 2.0)\n",
+            "('3840x2160@59.148500', 3840, 2160, 59940101.5, 2.0)\n",
+            "\tdriverVersion      = 12345678 (0xbc614e)\n",
+            "BUILD_ID=12345678\n",
+        ] {
+            assert_eq!(r.text(line), line);
+            assert!(r.left(line).is_empty(), "{line}");
+        }
+        // Anywhere else it is the serial, also next to such a line.
+        assert_eq!(
+            r.text("Timestamp: 148500\nMaker Model 148500 (DP-1), 'Maker 7 12345678'\n"),
+            "Timestamp: 148500\nMaker Model redacted-serial-1 (DP-1), 'Maker 7 redacted-serial-4'\n"
+        );
+        assert_eq!(r.left("name=AB12345678"), ["serial"]);
+        assert_eq!(r.left("id 9912345678"), ["serial"]);
+    }
+
+    #[test]
+    fn a_number_that_equals_a_serial_stays_a_number_in_json() {
+        let r = Redactor::default();
+        r.serial("148500");
+        r.serial("12345678");
+        // A 20 digit format modifier with a serial inside, as drm_info writes them.
+        let mut v = serde_json::json!({
+            "clock": 148500, "modifiers": [1_234_567_812_345_678_u64, 12345678], "refresh": 59.12345678,
+            "description": "Maker 148500", "12345678": 1, "serial": 2712847316_u32,
+            "other": {"serial_number": 0}, "driver_version": "10.18.10.4", // pii-scan: allow (a version string in a redaction test)
+        });
+        r.json(&mut v);
+        let text = serde_json::to_string_pretty(&v).unwrap();
+        assert_eq!(v["clock"], 148500);
+        assert_eq!(v["modifiers"][0], 1_234_567_812_345_678_u64);
+        assert_eq!(v["description"], "Maker redacted-serial-1");
+        assert_eq!(v["redacted-serial-2"], 1);
+        // A number under a serial's key is a serial.
+        assert_eq!(v["serial"], "redacted-serial-3");
+        assert_eq!(v["other"]["serial_number"], 0);
+        assert_eq!(v["driver_version"], "10.18.10.4"); // pii-scan: allow (a version string in a redaction test)
+        assert!(r.left_in_json(&v, &text).is_empty(), "{text}");
+        // In a string it is still found, in a key too.
+        for v in [
+            serde_json::json!({"id": "AB12345678"}),
+            serde_json::json!({"AB12345678": 1}),
+        ] {
+            assert_eq!(r.left_in_json(&v, &v.to_string()), ["serial"]);
+        }
     }
 
     #[test]

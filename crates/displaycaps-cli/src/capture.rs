@@ -75,11 +75,13 @@ fn in_process(
         Ok(mut text) => {
             text.push('\n');
             let file = format!("{name}.json");
-            let text = st.redactor.text(&text);
-            if let Some(why) = st.left(&text) {
-                rec.skipped = Some(why);
-                return rec;
-            }
+            let text = match st.masked(&text) {
+                Ok((text, _)) => text,
+                Err(why) => {
+                    rec.skipped = Some(why);
+                    return rec;
+                }
+            };
             match fs::write(st.dir.join("commands").join(&file), text) {
                 Ok(()) => {
                     rec.exit_code = Some(0);
@@ -96,6 +98,26 @@ fn in_process(
     rec
 }
 
+fn left_out(left: &[String]) -> String {
+    format!(
+        "left out, the masking missed something in it ({})",
+        left.join(", ")
+    )
+}
+
+/// Whether this is a kernel module's parameter holding one number.
+fn is_number_file(path: &Path, text: &str) -> bool {
+    let t = text.trim();
+    path.parent()
+        .and_then(Path::file_name)
+        .is_some_and(|d| d == "parameters")
+        && !t.is_empty()
+        && t.strip_prefix("0x").map_or_else(
+            || t.bytes().all(|b| b.is_ascii_digit() || b == b'-'),
+            |hex| hex.bytes().all(|b| b.is_ascii_hexdigit()),
+        )
+}
+
 struct Staging {
     dir: PathBuf,
     redactor: Redactor,
@@ -105,15 +127,29 @@ struct Staging {
 }
 
 impl Staging {
-    /// Why a masked text must not be written: what the search after the masking still finds in it.
-    fn left(&self, text: &str) -> Option<String> {
-        let left = self.redactor.left(text);
-        (!left.is_empty()).then(|| {
-            format!(
-                "left out, the masking missed something in it ({})",
-                left.join(", ")
-            )
-        })
+    /// The masked form of a text and whether it is JSON, which is masked as such: in the raw text a
+    /// serial of digits could overwrite a number. Or why it must not be written: what the search after
+    /// the masking still finds in it.
+    fn masked(&self, text: &str) -> Result<(String, bool), String> {
+        let (out, left, json) = match serde_json::from_str::<serde_json::Value>(text) {
+            Ok(mut v) => {
+                self.redactor.json(&mut v);
+                let mut s = serde_json::to_string_pretty(&v).unwrap_or_default();
+                s.push('\n');
+                let left = self.redactor.left_in_json(&v, &s);
+                (s, left, true)
+            }
+            Err(_) => {
+                let s = self.redactor.text(text);
+                let left = self.redactor.left(&s);
+                (s, left, false)
+            }
+        };
+        if left.is_empty() {
+            Ok((out, json))
+        } else {
+            Err(left_out(&left))
+        }
     }
 
     fn dest(&self, live: &Path) -> PathBuf {
@@ -161,9 +197,20 @@ impl Staging {
             edid::redact_serials(&mut buf);
             buf
         } else if let Ok(text) = std::str::from_utf8(&buf) {
-            let text = self.redactor.text(text);
-            if let Some(why) = self.left(&text) {
-                self.notes.push(format!("{}: {why}", live.display()));
+            // A serial of digits can equal a number by chance.
+            let text = if is_number_file(live, text) {
+                text.to_string()
+            } else {
+                self.redactor.text(text)
+            };
+            let left = if is_number_file(live, &text) {
+                vec![]
+            } else {
+                self.redactor.left(&text)
+            };
+            if !left.is_empty() {
+                self.notes
+                    .push(format!("{}: {}", live.display(), left_out(&left)));
                 return;
             }
             text.into_bytes()
@@ -256,19 +303,14 @@ fn run_command(
         Some(s) => {
             rec.exit_code = s.code();
             let text = String::from_utf8_lossy(&out);
-            let (file, data) = match serde_json::from_str::<serde_json::Value>(&text) {
-                Ok(mut v) => {
-                    st.redactor.json(&mut v);
-                    let mut s = serde_json::to_string_pretty(&v).unwrap_or_default();
-                    s.push('\n');
-                    (format!("{name}.json"), s)
+            let (file, data) = match st.masked(&text) {
+                Ok((data, true)) => (format!("{name}.json"), data),
+                Ok((data, false)) => (format!("{name}.txt"), data),
+                Err(why) => {
+                    rec.skipped = Some(why);
+                    return rec;
                 }
-                Err(_) => (format!("{name}.txt"), st.redactor.text(&text)),
             };
-            if let Some(why) = st.left(&data) {
-                rec.skipped = Some(why);
-                return rec;
-            }
             if !data.trim().is_empty()
                 && fs::write(st.dir.join("commands").join(&file), data).is_ok()
             {
@@ -581,6 +623,30 @@ mod tests {
         assert!(!st.notes[0].contains("QX7731Z9"));
         let rec = in_process(&mut st, "facts", None, || Ok("ABQX7731Z9CD".into()));
         assert!(rec.output_file.is_none() && rec.skipped.is_some());
+        let _ = fs::remove_dir_all(&st.dir);
+    }
+
+    /// A monitor whose serial is digits that also stand as ordinary numbers: nothing is left out for it,
+    /// and no number is overwritten.
+    #[test]
+    fn a_serial_that_equals_a_number_costs_no_data() {
+        let mut st = staging("numbers");
+        st.redactor.serial("148500");
+        st.redactor.serial("4294967201");
+        let facts = r#"{"clock": 148500, "modifier": 4294967201, "name": "Maker 148500"}"#;
+        let rec = in_process(&mut st, "facts", None, || Ok(facts.into()));
+        assert_eq!(rec.skipped, None);
+        let text = fs::read_to_string(st.dir.join("commands/facts.json")).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&text).expect("still JSON");
+        assert_eq!(v["clock"], 148500);
+        assert_eq!(v["modifier"], 4_294_967_201_u64);
+        assert_eq!(v["name"], "Maker redacted-serial-1");
+        // A module's parameter is a number; the same digits in another file are the serial.
+        let param = Path::new("/sys/module/amdgpu/parameters/ppfeaturemask");
+        assert!(is_number_file(param, "4294967201\n"));
+        assert!(is_number_file(param, "0xfff7bfff\n"));
+        assert!(!is_number_file(param, "Maker 148500\n"));
+        assert!(!is_number_file(Path::new("/sys/class/drm/x"), "148500\n"));
         let _ = fs::remove_dir_all(&st.dir);
     }
 
