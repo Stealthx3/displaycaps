@@ -174,6 +174,25 @@ fn windows_facts_and_the_snapshot_name_the_same_build() {
     );
 }
 
+/// The watch on the live system starts (its change source opens a hidden window), delivers the
+/// initial snapshot, and stops at its time limit. No display changes during the test, so no event
+/// follows. Real hotplug is on the owner's hardware list.
+#[cfg(windows)]
+#[test]
+fn windows_watch_starts_and_stops() {
+    let start = std::time::Instant::now();
+    let out = bin()
+        .args(["watch", "--events", "1", "--seconds", "3"])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("watch: initial snapshot"), "{err}");
+    assert!(err.contains("0 of 1 events before the timeout"), "{err}");
+    assert!(!out.status.success());
+    // Stopping joins the source threads, which look at the stop flag every 250 ms.
+    assert!(start.elapsed() < std::time::Duration::from_secs(20), "{err}");
+}
+
 #[cfg(not(windows))]
 #[test]
 fn capture_imports_and_replays() {
