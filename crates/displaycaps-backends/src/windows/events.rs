@@ -39,7 +39,7 @@ pub(crate) fn cause_of(msg: u32, wparam: usize) -> Option<Cause> {
 }
 
 #[cfg(windows)]
-pub(crate) use imp::{Source, start};
+pub(crate) use imp::start;
 
 #[cfg(windows)]
 #[allow(unsafe_code)]
