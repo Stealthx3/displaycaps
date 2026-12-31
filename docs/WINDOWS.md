@@ -114,6 +114,14 @@ DisplayCaps can't see from outside an app which way it presents, and for OpenGL 
    and whether a monitor, its HDMI audio and its USB hub share a `pnp_container`, and two monitors of one model don't.
 2. Telling a laptop's eDP panel apart when Windows says only "internal", if a passive source does so reliably.
 
+## Testing on real hardware
+
+`scripts/hardware-test/` is a folder for someone who wants to help: `run-test.cmd` asks simple questions, makes captures
+while HDR is switched, a cable is unplugged or a second screen connected, and leaves one file to send back. To hand it
+out, rename the two files to "Run test.cmd" and "START HERE.txt", and add `files/displaycaps.exe` from CI's package of
+`main` with its SHA-256 as `files/displaycaps.exe.sha256`. CI runs
+it without questions on every pull request.
+
 ## Tested so far
 
 - Unit tests of the facts and the join on every OS, with a made-up HDR TV and SDR monitor.
