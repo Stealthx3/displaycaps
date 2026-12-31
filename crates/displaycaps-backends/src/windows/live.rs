@@ -61,8 +61,9 @@ use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::core::{BOOL, Interface, PCWSTR, w};
 
 use super::facts::{
-    AdapterFacts, AdvancedColorFacts, DriverFacts, MonitorFacts, OsFacts, OutputFacts, OutputMode,
-    PathFacts, Rational, SignalFacts, WindowsFacts, guid_text, instance_of, join_mode_lists,
+    AdapterFacts, AdvancedColor2Facts, AdvancedColorFacts, DriverFacts, MonitorFacts, OsFacts,
+    OutputFacts, OutputMode, PathFacts, Rational, SignalFacts, WindowsFacts, guid_text,
+    instance_of, join_mode_lists,
 };
 
 /// Reads everything. A source that fails leaves its part empty and a line in `errors`.
@@ -378,6 +379,23 @@ fn paths() -> Result<Vec<PathFacts>, (String, Option<u32>)> {
     Ok(paths.iter().map(|p| path(p, &modes)).collect())
 }
 
+/// `DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO_2`: a GET query newer than the windows
+/// crate's metadata.
+const GET_ADVANCED_COLOR_INFO_2: DISPLAYCONFIG_DEVICE_INFO_TYPE =
+    DISPLAYCONFIG_DEVICE_INFO_TYPE(15);
+
+/// `DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2` as the Windows SDK's `wingdi.h` declares it.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct AdvancedColorInfo2 {
+    header: DISPLAYCONFIG_DEVICE_INFO_HEADER,
+    /// The bit field, see [`AdvancedColor2Facts::from_bits`].
+    value: u32,
+    color_encoding: i32,
+    bits_per_color_channel: u32,
+    active_color_mode: i32,
+}
+
 fn path(p: &DISPLAYCONFIG_PATH_INFO, modes: &[DISPLAYCONFIG_MODE_INFO]) -> PathFacts {
     let (s, t) = (&p.sourceInfo, &p.targetInfo);
     // SAFETY: without QDC_VIRTUAL_MODE_AWARE the unions hold plain indexes; an invalid one
@@ -419,6 +437,12 @@ fn path(p: &DISPLAYCONFIG_PATH_INFO, modes: &[DISPLAYCONFIG_MODE_INFO]) -> PathF
             t.id,
             |v| &mut v.header,
         )
+    };
+    // SAFETY: as above; a system that doesn't know the query refuses it.
+    let color2 = unsafe {
+        info::<AdvancedColorInfo2>(GET_ADVANCED_COLOR_INFO_2, t.adapterId, t.id, |v| {
+            &mut v.header
+        })
     };
     // SAFETY: as above.
     let adapter_name = unsafe {
@@ -474,6 +498,8 @@ fn path(p: &DISPLAYCONFIG_PATH_INFO, modes: &[DISPLAYCONFIG_MODE_INFO]) -> PathF
                 c.bitsPerColorChannel,
             )
         }),
+        advanced_color_2: color2
+            .map(|c| AdvancedColor2Facts::from_bits(c.value, c.active_color_mode)),
         sdr_white_level: white.map(|w| w.SDRWhiteLevel),
     }
 }

@@ -269,8 +269,8 @@ pub struct CompositorOutput {
     /// HDR capabilities as the compositor reports them for the output.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hdr: Option<Value<HdrCapabilities>>,
-    /// Whether the compositor offers a switch for HDR on this output (Windows: Advanced Color is
-    /// supported and not forced off). Added in 1.2.
+    /// Whether the compositor offers a switch for HDR on this output. On Windows, unknown when the
+    /// display may only support automatic colour management. Added in 1.2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hdr_available: Option<Value<bool>>,
     /// Bits per component the compositor composes in (Windows: 8, or 16 with Advanced Color on).

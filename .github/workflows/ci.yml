@@ -88,6 +88,7 @@ jobs:
           if (-not $f.paths) { "no active display path: $($f.errors -join '; ')" }
           foreach ($p in $f.paths) { "output_technology $($p.output_technology)" }
           foreach ($d in $f.displays) { "connector $($d.connector)" }
+          foreach ($p in $f.paths) { "advanced color query 2: $(if ($p.advanced_color_2) { $p.advanced_color_2 | ConvertTo-Json -Compress } else { 'refused' })" }
           foreach ($o in $f.adapters.outputs) {
             $m = @($o.modes)
             $b8 = @($m | Where-Object { $_.bits -contains 8 }).Count

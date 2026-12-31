@@ -106,6 +106,7 @@ fn color_format(encoding: i32) -> Option<ColorFormat> {
 }
 
 const ADVANCED_COLOR: &str = "DisplayConfigGetDeviceInfo (GET_ADVANCED_COLOR_INFO)";
+const ADVANCED_COLOR_2: &str = "DisplayConfigGetDeviceInfo (GET_ADVANCED_COLOR_INFO_2)";
 const TARGET_MODE: &str = "QueryDisplayConfig (target mode signal info)";
 
 /// The link of one path: the shared link maths fed with the signal Windows sends, in place of the
@@ -290,11 +291,21 @@ fn offered_modes(facts: &WindowsFacts, p: &PathFacts, now: u64) -> Value<Vec<Mod
     )
 }
 
+/// Whether the EDID lists HDR10.
+fn lists_hdr10(s: &SinkRecord) -> bool {
+    s.video
+        .hdr
+        .as_ref()
+        .and_then(|h| h.known())
+        .is_some_and(|h| h.formats.contains(&HdrFormat::Hdr10))
+}
+
 /// DWM's state for one path, as the compositor layer. HDR counts as on when the desktop's colour
 /// space is PQ, not when Advanced Color is on: that is also automatic colour management.
 fn dwm_layer(
     facts: &WindowsFacts,
     p: &PathFacts,
+    edid_hdr: Option<bool>,
     with_detail: bool,
     now: u64,
 ) -> LayerCapabilities {
@@ -400,11 +411,13 @@ fn dwm_layer(
                     prov(c, desc, now),
                 )
             }),
-            hdr_available: p.advanced_color.map(|a| {
-                Value::measured(
-                    hdr_on == Some(true) || (a.supported && !a.force_disabled),
-                    prov(c, ADVANCED_COLOR, now),
-                )
+            hdr_available: Some(match p.hdr_available(edid_hdr) {
+                _ if hdr_on == Some(true) => Value::measured(true, prov(c, desc, now)),
+                Ok(there) if p.advanced_color_2.is_some() => {
+                    Value::measured(there, prov(c, ADVANCED_COLOR_2, now))
+                }
+                Ok(there) => Value::inferred(there, prov(c, ADVANCED_COLOR, now)),
+                Err(why) => Value::unknown(UnknownReason::NotExposed, why.to_string()),
             }),
             composition_bit_depth: advanced
                 .map(|on| Value::inferred(if on { 16 } else { 8 }, prov(c, ADVANCED_COLOR, now))),
@@ -682,23 +695,29 @@ pub(crate) fn endpoints(
                 detail: None,
             });
         }
+        // The link and DWM's HDR need the whole sink record, whatever the field scope.
+        let sink_full = edid_raw.as_deref().and_then(|raw| {
+            crate::sink::sink_record(
+                raw,
+                Source::api("SetupAPI", r"monitor Device Parameters\EDID"),
+                now,
+                &Selection::All,
+                quirks,
+            )
+        });
         if lay(LayerKind::Link) {
-            // The link needs the whole sink record, whatever the field scope.
-            let sink_full = edid_raw.as_deref().and_then(|raw| {
-                crate::sink::sink_record(
-                    raw,
-                    Source::api("SetupAPI", r"monitor Device Parameters\EDID"),
-                    now,
-                    &Selection::All,
-                    quirks,
-                )
-            });
             let l = link_layer(p, &ctype, sink_full.as_ref(), field(FieldGroup::Link), now);
             links.push(l.availability.clone());
             ep.layers.push(l);
         }
         if lay(LayerKind::Compositor) {
-            let l = dwm_layer(facts, p, field(FieldGroup::Compositor), now);
+            let l = dwm_layer(
+                facts,
+                p,
+                sink_full.as_ref().map(lists_hdr10),
+                field(FieldGroup::Compositor),
+                now,
+            );
             desktops.push(l.availability.clone());
             ep.layers.push(l);
         }
@@ -750,7 +769,7 @@ mod tests {
     use super::*;
     use crate::compositor::facts::to_hex;
     use crate::windows::facts::{
-        AdapterFacts, AdvancedColorFacts, MonitorFacts, OutputFacts, Rational,
+        AdapterFacts, AdvancedColor2Facts, AdvancedColorFacts, MonitorFacts, OutputFacts, Rational,
     };
 
     fn edid(name: &str) -> Vec<u8> {
@@ -971,11 +990,25 @@ mod tests {
             (Some(false), Some(false))
         );
         assert_eq!((known(&c.hdr_available), bits(&c)), (Some(false), Some(8)));
-        // An HDR switch that is there and off, then one that Windows forces off.
-        for (ac, there) in [(0b1, true), (0b1001, false)] {
-            let (_, c) = state(Some(0), Some(AdvancedColorFacts::from_bits(ac, 0, 8)));
-            assert_eq!(known(&c.hdr_available), Some(there));
-        }
+        // A switch that Windows forces off.
+        // (`hdr_available` in the facts has the cases in between.)
+        let (_, c) = state(Some(0), Some(AdvancedColorFacts::from_bits(0b1001, 0, 8)));
+        assert_eq!(known(&c.hdr_available), Some(false));
+        // Wide colour on an SDR display, told apart by the newer query.
+        let mut f = facts();
+        f.adapters[0].outputs[0].color_space = Some(0);
+        f.paths[0].advanced_color = Some(on);
+        f.paths[0].advanced_color_2 = Some(AdvancedColor2Facts::from_bits(0b1100_0011, 1));
+        let (eps, _) = endpoints(&f, &ProbeScope::everything(), &QuirkSet::default(), 7);
+        let c = eps[0]
+            .layers
+            .iter()
+            .find_map(|l| match &l.detail {
+                Some(LayerDetail::Compositor(c)) => Some(c),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!((known(&c.hdr_available), bits(c)), (Some(false), Some(16)));
         // Not stated.
         let (a, c) = state(None, None);
         assert_eq!((known(&c.hdr_available), bits(&c)), (None, None));

@@ -6499,7 +6499,7 @@
           ]
         },
         "hdr_available": {
-          "description": "Whether the compositor offers a switch for HDR on this output (Windows: Advanced Color is\nsupported and not forced off). Added in 1.2.",
+          "description": "Whether the compositor offers a switch for HDR on this output. On Windows, unknown when the\ndisplay may only support automatic colour management. Added in 1.2.",
           "anyOf": [
             {
               "$ref": "#/$defs/Value24"

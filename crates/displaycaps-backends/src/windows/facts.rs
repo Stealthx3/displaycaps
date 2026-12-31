@@ -246,6 +246,9 @@ pub struct PathFacts {
     pub signal: Option<SignalFacts>,
     /// Advanced Color (HDR and wide colour) state.
     pub advanced_color: Option<AdvancedColorFacts>,
+    /// The same with HDR and wide colour apart, where Windows answers that query.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advanced_color_2: Option<AdvancedColor2Facts>,
     /// SDR white level as Windows stores it (1000 = 80 nits).
     pub sdr_white_level: Option<u32>,
 }
@@ -289,6 +292,72 @@ impl AdvancedColorFacts {
             force_disabled: bits & 8 != 0,
             color_encoding,
             bits_per_channel,
+        }
+    }
+}
+
+/// `DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2`, in the Windows SDK's `wingdi.h` since the SDK for
+/// Windows 11 24H2 (Microsoft's reference pages don't describe it). Older systems refuse the query.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AdvancedColor2Facts {
+    /// Advanced Color is on, as HDR or as automatic colour management.
+    pub active: bool,
+    /// Windows keeps it off by policy.
+    pub limited_by_policy: bool,
+    /// The display can be switched to HDR.
+    pub hdr_supported: bool,
+    /// The user has HDR switched on.
+    pub hdr_user_enabled: bool,
+    /// The display can take automatic colour management (wide colour on SDR).
+    pub wide_supported: bool,
+    /// The user has automatic colour management switched on.
+    pub wide_user_enabled: bool,
+    /// `DISPLAYCONFIG_ADVANCED_COLOR_MODE`: 0 SDR, 1 wide colour, 2 HDR.
+    pub active_mode: i32,
+}
+
+impl AdvancedColor2Facts {
+    /// From the structure's bit field: bit 0 supported, 1 active, 3 limited by policy, 4 and 5 HDR
+    /// supported and on, 6 and 7 wide colour supported and on.
+    pub fn from_bits(bits: u32, active_mode: i32) -> Self {
+        let bit = |n: u32| bits & (1 << n) != 0;
+        Self {
+            active: bit(1),
+            limited_by_policy: bit(3),
+            hdr_supported: bit(4),
+            hdr_user_enabled: bit(5),
+            wide_supported: bit(6),
+            wide_user_enabled: bit(7),
+            active_mode,
+        }
+    }
+}
+
+impl PathFacts {
+    /// Whether HDR can be switched on for the display, or why that isn't known. Advanced Color on
+    /// its own doesn't say: since Windows 11 22H2 an SDR display with automatic colour management
+    /// supports it too. The newer query tells the two apart; without it, `edid_hdr` (the display's
+    /// EDID lists HDR10; `None`: not read) has to agree.
+    pub fn hdr_available(&self, edid_hdr: Option<bool>) -> Result<bool, &'static str> {
+        if let Some(a) = self.advanced_color_2 {
+            return Ok(a.hdr_supported && !a.limited_by_policy);
+        }
+        let Some(a) = self.advanced_color else {
+            return Err("Windows doesn't state Advanced Color for this display");
+        };
+        if !a.supported || a.force_disabled {
+            return Ok(false);
+        }
+        match edid_hdr {
+            Some(true) => Ok(true),
+            Some(false) => Err(
+                "Advanced Color is supported, but the EDID lists no HDR10: it may be automatic \
+                 colour management on an SDR display",
+            ),
+            None => Err(
+                "Advanced Color is supported, which can also mean automatic colour management on \
+                 an SDR display, and no EDID was read to tell",
+            ),
         }
     }
 }
@@ -618,6 +687,32 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn advanced_color_alone_is_not_hdr() {
+        let old = |bits| PathFacts {
+            advanced_color: Some(AdvancedColorFacts::from_bits(bits, 0, 10)),
+            ..PathFacts::default()
+        };
+        // An SDR display with automatic colour management on, on a system without the newer query.
+        assert!(old(0b11).hdr_available(Some(false)).is_err());
+        assert!(old(0b11).hdr_available(None).is_err());
+        assert_eq!(old(0b1).hdr_available(Some(true)), Ok(true));
+        // Not supported, or forced off.
+        assert_eq!(old(0).hdr_available(Some(true)), Ok(false));
+        assert_eq!(old(0b1001).hdr_available(Some(true)), Ok(false));
+        assert!(PathFacts::default().hdr_available(Some(true)).is_err());
+        // The newer query answers by itself, against either.
+        let new = |bits, mode| PathFacts {
+            advanced_color_2: Some(AdvancedColor2Facts::from_bits(bits, mode)),
+            ..old(0b11)
+        };
+        let wide = new(0b1100_0011, 1);
+        assert!(wide.advanced_color_2.unwrap().wide_user_enabled);
+        assert_eq!(wide.hdr_available(Some(true)), Ok(false));
+        assert_eq!(new(0b0001_0001, 0).hdr_available(None), Ok(true));
+        assert_eq!(new(0b0001_1001, 0).hdr_available(None), Ok(false));
+    }
+
+    #[test]
     fn markers_for_no_value_are_not_numbers() {
         for v in [0, 0xFFFF_FFFE, 0xFFFF_FFFF] {
             assert_eq!(stated(v), None);
@@ -696,6 +791,7 @@ pub(crate) mod tests {
                         interlaced: false,
                     }),
                     advanced_color: Some(AdvancedColorFacts::from_bits(0b11, 2, 10)),
+                    advanced_color_2: None,
                     sdr_white_level: Some(2500),
                 },
                 PathFacts {
