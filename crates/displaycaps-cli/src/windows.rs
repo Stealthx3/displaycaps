@@ -8,9 +8,10 @@
 //!   a capture, which joins a display to its EDID and driver, and the numbers link no two
 //!   captures;
 //! - PCI subsystem (board) ids inside them → zeros;
-//! - monitors' containers → a hash, and EDID serials → cleared ([`WindowsFacts::redact`]). The hash
-//!   is the same in every capture of the same monitor, on purpose: the caps libraries join a
-//!   monitor to its other devices by it. It does link captures;
+//! - monitors' containers → `container1`, …, numbered the same way. Live snapshots have a hash
+//!   instead, by which the caps libraries join a monitor to its other devices; in a capture it would
+//!   link every capture of the same monitor;
+//! - EDID serials → cleared ([`WindowsFacts::redact`]);
 //! - the computer's name, the account name and the profile folder's name, in any case.
 //!
 //! Each document is then searched for what the rules should have caught ([`leaks`]). One that still
@@ -28,7 +29,7 @@ use crate::redact::{Redactor, leaks};
 pub const RULES: &[&str] = &[
     "Windows device instance ids numbered per capture (id1, id2, ..)",
     "PCI subsystem ids in Windows device ids zeroed",
-    "Windows monitor container ids hashed",
+    "Windows monitor container ids numbered per capture (container1, container2, ..)",
     "computer, account and profile folder names replaced, in any case",
 ];
 
@@ -89,6 +90,10 @@ pub fn document(mut facts: WindowsFacts, redactor: &Redactor) -> Result<String, 
     }
     for m in &mut facts.monitors {
         m.instance_id = ids.instance(&m.instance_id);
+        // Hashed just now. The null container names nothing and stays.
+        if let Some(c) = m.container().map(|c| redactor.container(c)) {
+            m.container_id = Some(c);
+        }
     }
     for e in &mut facts.errors {
         *e = ids.text(e);
@@ -274,6 +279,9 @@ mod tests {
         let masked = document(facts(), &names()).unwrap();
         assert_eq!(search(&masked), Vec::<String>::new(), "{masked}");
         assert_eq!(leaks(&masked), Vec::<String>::new(), "{masked}");
+        // Nor a hash, which would be the same in every capture of this monitor.
+        assert!(!masked.contains("sha256:"), "{masked}");
+        assert!(masked.contains(r#""container1""#), "{masked}");
     }
 
     #[test]

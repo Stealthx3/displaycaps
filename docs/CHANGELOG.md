@@ -46,6 +46,14 @@ the schema version.
   your computer's own.
 - `scripts/package-windows.ps1` and a Windows CI job.
 
+### Fixed
+
+- Captures number serials, Windows container ids and MAC addresses (`redacted-serial-1`, `container1`) instead of hashing
+  them, on Linux too: a hash is the same in every capture, so it linked two captures of one monitor. Live snapshots keep
+  the hash.
+- Linux: a capture no longer holds a monitor's serial in the saved output of Mutter, `xrandr --verbose` (inside the EDID's
+  hex), `wayland-info` or `wlr-randr`. Captures made by 1.0 and 1.1 can.
+
 ## [1.1.0] - 2026-12-30
 
 The refinement release: fixes from the first cross-library review of AudioCaps, DisplayCaps and

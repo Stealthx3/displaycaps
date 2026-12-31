@@ -392,11 +392,17 @@ pub struct RandrOutput {
 }
 
 impl CompositorFacts {
-    /// Hashes serials and zeroes EDID serials, so the facts can be saved in a capture.
+    /// Hashes serials and zeroes EDID serials, so the facts can be printed.
     pub fn redact(&mut self) {
-        let hash = |s: &mut String| {
-            if !s.is_empty() && !s.starts_with("sha256:") {
-                *s = displaycaps_model::redact::stable_hash(s);
+        self.redact_with(displaycaps_model::redact::stable_hash);
+    }
+
+    /// Replaces each serial by what `mask` gives for it (a capture numbers them) and zeroes EDID
+    /// serials.
+    pub fn redact_with(&mut self, mut mask: impl FnMut(&str) -> String) {
+        let mut hash = |s: &mut String| {
+            if !s.is_empty() && !crate::is_masked(s) {
+                *s = mask(s);
             }
         };
         let edid = |h: &mut String| {
@@ -425,7 +431,7 @@ impl CompositorFacts {
         if let Some(Read::Ok(m)) = &self.mutter {
             serials.extend(m.monitors.iter().map(|m| m.serial.clone()));
         }
-        serials.retain(|s| s.len() >= 3 && !s.starts_with("sha256:"));
+        serials.retain(|s| s.len() >= 3 && !crate::is_masked(s));
         let scrub = |t: &mut String| {
             for s in &serials {
                 if t.contains(s.as_str()) {
@@ -441,11 +447,11 @@ impl CompositorFacts {
             for h in w.wlr_heads.iter_mut().flatten() {
                 h.description.iter_mut().for_each(scrub);
                 h.model.iter_mut().for_each(scrub);
-                h.serial.iter_mut().for_each(hash);
+                h.serial.iter_mut().for_each(&mut hash);
             }
             for d in w.kde_devices.iter_mut().flatten() {
                 d.model.iter_mut().for_each(scrub);
-                d.serial.iter_mut().for_each(hash);
+                d.serial.iter_mut().for_each(&mut hash);
                 d.edid_hex.iter_mut().for_each(edid);
             }
         }

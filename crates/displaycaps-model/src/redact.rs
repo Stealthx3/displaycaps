@@ -30,7 +30,8 @@ pub enum SensitiveKind {
 pub enum SensitiveValue {
     /// The original value (only when the application opted out of redaction).
     Clear(String),
-    /// A stable hash (`sha256:<16 hex>`) or the literal `redacted`.
+    /// A stable hash (`sha256:<16 hex>`), the literal `redacted`, or the number a replayed capture has
+    /// instead (`redacted-serial-1`, `container1`), which means nothing outside that capture.
     Redacted(String),
 }
 

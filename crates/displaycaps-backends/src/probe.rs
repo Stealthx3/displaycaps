@@ -827,9 +827,10 @@ mod tests {
         assert_eq!(dwm["composition_bit_depth"]["value"], 8);
         let codes: Vec<_> = s.findings.iter().map(|f| f.code.0.as_str()).collect();
         assert_eq!(codes, ["EDID_MISSING"]);
-        // The capture's hash of the container is passed on, not hashed again.
+        // The capture's number for the container is passed on. Its hash would be the same for everyone's
+        // first container.
         let json = serde_json::to_string(&e.correlation).unwrap();
-        assert!(json.contains("sha256:795eea1fc75d53ca"), "{json}");
+        assert!(json.contains(r#""redacted":"container1""#), "{json}");
         // The decode facts replay when asked for: an adapter without video hardware.
         let opts = ProbeOptions::default().with_decode_check();
         let s = probe_with(&root, &ProbeScope::everything(), &opts);

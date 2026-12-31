@@ -2148,7 +2148,7 @@
           ]
         },
         {
-          "description": "A stable hash (`sha256:<16 hex>`) or the literal `redacted`.",
+          "description": "A stable hash (`sha256:<16 hex>`), the literal `redacted`, or the number a replayed capture has\ninstead (`redacted-serial-1`, `container1`), which means nothing outside that capture.",
           "type": "object",
           "properties": {
             "redacted": {

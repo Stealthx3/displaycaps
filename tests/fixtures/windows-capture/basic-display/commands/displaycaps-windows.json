@@ -126,7 +126,7 @@
       "instance_id": "DISPLAY\\DEFAULT_MONITOR\\id2",
       "edid_hex": null,
       "error": "RegQueryValueEx(EDID): 2",
-      "container_id": "sha256:795eea1fc75d53ca"
+      "container_id": "container1"
     }
   ]
 }
