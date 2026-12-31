@@ -41,7 +41,9 @@ USAGE:
       --rule-dir add application pack directories (read after the system's). Nothing is changed.
   displaycaps capture [--out DIR] [--label NAME] [--ddc] [--cec]
       Save a redacted, passive capture of this system as a .tar.gz (default DIR: ./captures).
-      --ddc and --cec add this library's DDC/CI and CEC facts (read-only queries).
+      It runs the hardware decode check, which loads each GPU's driver and can wake a sleeping
+      GPU; nothing is decoded. --ddc and --cec add this library's DDC/CI and CEC facts
+      (read-only queries).
   displaycaps import <capture.tar.gz> <fixture-dir>
       Extract a capture into a fixture directory and check its redaction.
   displaycaps check-redaction <fixture-dir>

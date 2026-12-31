@@ -1,0 +1,21 @@
+{
+  "vulkan": {
+    "err": {
+      "reason": "library_missing",
+      "detail": "vkCreateInstance: Unable to find a Vulkan driver"
+    }
+  },
+  "d3d11": {
+    "ok": [
+      {
+        "name": "Microsoft Basic Render Driver",
+        "vendor_id": 5140,
+        "device_id": 140,
+        "result": {
+          "ok": []
+        }
+      }
+    ]
+  },
+  "drivers": {}
+}

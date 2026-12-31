@@ -7,4 +7,5 @@
   specified" marker (4294967294) as sent. Changed afterwards: the monitor's container id is made up, and the
   `ROOT\BASICDISPLAY\0000` driver entry was added by hand in the form the reader now gives (the run didn't list it).
 
-The same display as a masked capture that replays: `../windows-capture/basic-display`.
+`../windows-capture/basic-display` is a real capture of the same guest, made with `displaycaps capture` on its desktop
+later that day and stored as the tool masked it.
