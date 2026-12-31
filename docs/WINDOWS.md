@@ -31,7 +31,7 @@ no output is taken over.
 | Monitor name and device path, Advanced Color state, SDR white level | `DisplayConfigGetDeviceInfo` |
 | EDID | SetupAPI: the monitor's `Device Parameters\EDID` in the registry. Snapshots build the sink key from the raw EDID, as on Linux; `windows-facts` clears the serial numbers before printing |
 | Adapter driver: service, version, provider, date | SetupAPI: the display adapter's `SPDRP_SERVICE` and its driver key (`DriverVersion`, `ProviderName`, `DriverDate`); the path's adapter comes from `DisplayConfigGetDeviceInfo` (adapter name) |
-| Modes Windows offers | `IDXGIOutput::GetDisplayModeList` (B8G8R8A8, interlaced modes included), one entry per size, rate and scan order. Chosen over `EnumDisplaySettingsEx`, which rounds refresh rates to whole hertz (59.94 Hz reads 59) |
+| Modes Windows offers | `IDXGIOutput::GetDisplayModeList`, interlaced modes included, one entry per size, rate and scan order. The list is asked for B8G8R8A8 (8 bits) and R10G10B10A2 (10 bits); `windows-facts` notes which formats list each mode, and the snapshot holds the union. Microsoft doesn't document whether the lists can differ; CI prints both counts for the runner's display. A list that grows between the count and the read (`DXGI_ERROR_MORE_DATA`) is read again. Chosen over `EnumDisplaySettingsEx`, which rounds refresh rates to whole hertz (59.94 Hz reads 59) |
 | Windows build, AppContainer | Registry and `GetTokenInformation` |
 
 A path is joined to its DXGI output by the GDI device name (`\\.\DISPLAY1`), and to its monitor by the

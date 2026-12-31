@@ -84,7 +84,12 @@ jobs:
           if (-not $f.paths) { "no active display path: $($f.errors -join '; ')" }
           foreach ($p in $f.paths) { "output_technology $($p.output_technology)" }
           foreach ($d in $f.displays) { "connector $($d.connector)" }
-          foreach ($o in $f.adapters.outputs) { "$($o.device_name): $(@($o.modes).Count) modes $($o.modes_error)" }
+          foreach ($o in $f.adapters.outputs) {
+            $m = @($o.modes)
+            $b8 = @($m | Where-Object { $_.bits -contains 8 }).Count
+            $b10 = @($m | Where-Object { $_.bits -contains 10 }).Count
+            "$($o.device_name): $($m.Count) modes, 8-bit list $b8, 10-bit list $b10 $($o.modes_error)"
+          }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: displaycaps-windows-x86_64

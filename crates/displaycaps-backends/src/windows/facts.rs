@@ -128,7 +128,7 @@ pub struct OutputFacts {
 }
 
 /// A mode Windows offers, with the exact refresh rate DXGI states (e.g. 60000/1001).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OutputMode {
     /// Width and height in pixels.
     pub size: (u32, u32),
@@ -137,6 +137,18 @@ pub struct OutputMode {
     /// Interlaced.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub interlaced: bool,
+    /// Bits per colour of the formats whose list has this mode: 8 (B8G8R8A8), 10 (R10G10B10A2).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bits: Vec<u8>,
+}
+
+impl OutputMode {
+    /// The same size, rate and scan order, whatever the formats.
+    pub fn same_mode(&self, other: &Self) -> bool {
+        self.size == other.size
+            && self.refresh == other.refresh
+            && self.interlaced == other.interlaced
+    }
 }
 
 /// An exact rate.
