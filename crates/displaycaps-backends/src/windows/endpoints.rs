@@ -4,7 +4,9 @@
 //! - The sink chain comes from the monitor's EDID, with the parser and sink record Linux uses, so
 //!   the sink key is the same for the same display.
 //! - Host hardware is the DXGI adapter that drives the path.
-//! - The driver layer, KMS and the link aren't read on Windows yet, and say so per endpoint.
+//! - The link is worked out with the Linux link maths from the path's signal timing, with the
+//!   colour encoding and bit depth Windows states for the signal reported as measured.
+//! - The driver layer and KMS aren't read on Windows, and say so per endpoint.
 //!
 //! Everything here is plain data, so it is tested on every OS.
 #![cfg_attr(not(windows), allow(dead_code))] // tested everywhere, used on Windows
@@ -12,15 +14,16 @@
 use std::collections::BTreeMap;
 
 use displaycaps_model::{
-    Availability, CapabilitySet, Confidence, ConnectionStatus, ConnectorType, CorrelationId,
-    CorrelationKey, Endpoint, EndpointClass, EndpointId, FieldGroup, Gpu, HostDetail,
-    LayerCapabilities, LayerDetail, LayerKind, ProbeScope, Provenance, Source, UnknownReason,
-    Value,
+    Availability, CapabilitySet, ColorFormat, Confidence, ConnectionStatus, ConnectorType,
+    CorrelationId, CorrelationKey, Endpoint, EndpointClass, EndpointId, FieldGroup, Gpu,
+    HostDetail, KmsState, LayerCapabilities, LayerDetail, LayerKind, Mode, ProbeScope, Provenance,
+    Selection, SinkRecord, Source, Timing, UnknownReason, Value, Ycbcr420,
 };
 use displaycaps_rules::quirks::QuirkSet;
 
 use super::facts::{PathFacts, WindowsFacts, instance_of};
 use crate::compositor::facts::from_hex;
+use crate::drm::link;
 use crate::drm::sysfs;
 
 /// The endpoint layers Windows answers for. The compositor (DWM) and decode layers are attached
@@ -95,6 +98,122 @@ fn not_read(layer: LayerKind, detail: &str) -> LayerCapabilities {
     }
 }
 
+/// The colour format of a `DISPLAYCONFIG_COLOR_ENCODING`; intensity (4) has none.
+fn color_format(encoding: i32) -> Option<ColorFormat> {
+    Some(match encoding {
+        0 => ColorFormat::Rgb,
+        1 => ColorFormat::Ycbcr444,
+        2 => ColorFormat::Ycbcr422,
+        3 => ColorFormat::Ycbcr420,
+        _ => return None,
+    })
+}
+
+const ADVANCED_COLOR: &str = "DisplayConfigGetDeviceInfo (GET_ADVANCED_COLOR_INFO)";
+const TARGET_MODE: &str = "QueryDisplayConfig (target mode signal info)";
+
+/// The link of one path: the shared link maths fed with the signal Windows sends, in place of the
+/// KMS state. Windows states the signal's encoding and bit depth itself, so those are measured.
+fn link_layer(
+    p: &PathFacts,
+    connector: &ConnectorType,
+    sink: Option<&SinkRecord>,
+    with_detail: bool,
+    now: u64,
+) -> LayerCapabilities {
+    let Some(sig) = p.signal.filter(|s| s.pixel_rate > 0) else {
+        return LayerCapabilities {
+            layer: LayerKind::Link,
+            availability: Availability::Unknown {
+                reason: UnknownReason::NotExposed,
+                detail: Some("Windows states no signal timing for this path".into()),
+            },
+            caps: CapabilitySet::default(),
+            detail: None,
+        };
+    };
+    let px = |v: u32| u16::try_from(v).unwrap_or(u16::MAX);
+    let mode = Mode {
+        width: px(sig.active.0),
+        height: px(sig.active.1),
+        refresh_millihz: sig
+            .refresh
+            .millihertz()
+            .or(p.refresh.millihertz())
+            .unwrap_or(0),
+        interlaced: sig.interlaced,
+        timing: Some(Timing {
+            pixel_clock_khz: u32::try_from((sig.pixel_rate + 500) / 1000).unwrap_or(u32::MAX),
+            h_total: px(sig.total.0),
+            v_total: px(sig.total.1),
+            h_sync_positive: None,
+            v_sync_positive: None,
+        }),
+        vic: None,
+        hdmi_vic: None,
+        preferred: false,
+        ycbcr420: Ycbcr420::No,
+        sources: vec![],
+    };
+    let ac = p.advanced_color;
+    let bpc = ac
+        .and_then(|a| u8::try_from(a.bits_per_channel).ok())
+        .filter(|b| *b > 0);
+    let format = ac.and_then(|a| color_format(a.color_encoding));
+    let kms = KmsState {
+        active_mode: Value::measured(Some(mode), prov(LayerKind::Link, TARGET_MODE, now)),
+        max_bpc: bpc.map(|b| Value::measured(b, prov(LayerKind::Link, ADVANCED_COLOR, now))),
+        colorspace: None,
+        color_format: format
+            .map(|f| Value::measured(f, prov(LayerKind::Link, ADVANCED_COLOR, now))),
+        hdr_output_metadata: None,
+        broadcast_rgb: None,
+        vrr_capable: None,
+        vrr_enabled: None,
+        content_type: None,
+        link_status: None,
+        panel_orientation: None,
+    };
+    let mut layer = link::link_layer(&link::Inputs {
+        connector,
+        subconnector: None,
+        sink,
+        kms: Some(&kms),
+        mst: false,
+        driver: None,
+        frl: displaycaps_link::FrlGate::Unknown,
+        source: None,
+        with_detail,
+        now,
+        basis: "signal timing, encoding and bit depth (Windows display config), sink EDID",
+    });
+    if let Some(LayerDetail::Link(state)) = layer.detail.as_mut() {
+        if let Some(f) = format {
+            state.color_format = Value::measured(f, prov(LayerKind::Link, ADVANCED_COLOR, now));
+        }
+        if let Some(b) = bpc {
+            state.bit_depth = Value::measured(b, prov(LayerKind::Link, ADVANCED_COLOR, now));
+        }
+    }
+    layer
+}
+
+/// The link across the endpoints: read when every endpoint's is, partial when some are, unknown
+/// (as the first endpoint has it) when none is.
+fn link_availability(links: &[Availability]) -> Availability {
+    let ok = |a: &&Availability| matches!(a, Availability::Read | Availability::Partial);
+    match links.iter().filter(ok).count() {
+        0 => links.first().cloned().unwrap_or(Availability::Unknown {
+            reason: UnknownReason::NotExposed,
+            detail: Some("no active display path".into()),
+        }),
+        n if n == links.len() && links.iter().all(|a| *a == Availability::Read) => {
+            Availability::Read
+        }
+        _ => Availability::Partial,
+    }
+}
+
 /// Builds the endpoints in scope from the facts, and the availability of each endpoint layer.
 pub(crate) fn endpoints(
     facts: &WindowsFacts,
@@ -131,6 +250,7 @@ pub(crate) fn endpoints(
     let qdc = "QueryDisplayConfig (QDC_ONLY_ACTIVE_PATHS)";
     let mut out = vec![];
     let mut edid_trouble = false;
+    let mut links = vec![];
     for (i, p) in facts.paths.iter().enumerate() {
         let ctype = connector_type(p.output_technology);
         let class = class(p.output_technology, &ctype);
@@ -145,11 +265,15 @@ pub(crate) fn endpoints(
                 .iter()
                 .find(|m| m.instance_id.eq_ignore_ascii_case(id))
         });
+        let edid_raw = monitor
+            .and_then(|m| m.edid_hex.as_deref())
+            .and_then(from_hex)
+            .filter(|b| !b.is_empty());
         let adapter = facts.adapters.iter().find(|a| a.luid == p.adapter_luid);
         let mut ep = Endpoint {
             id,
             class,
-            connector: Value::measured(ctype, prov(LayerKind::HostHardware, qdc, now)),
+            connector: Value::measured(ctype.clone(), prov(LayerKind::HostHardware, qdc, now)),
             // Only active paths are listed: something is connected and showing the desktop.
             status: Value::measured(
                 ConnectionStatus::Connected,
@@ -273,10 +397,19 @@ pub(crate) fn endpoints(
             });
         }
         if lay(LayerKind::Link) {
-            ep.layers.push(not_read(
-                LayerKind::Link,
-                "the link isn't worked out on Windows yet",
-            ));
+            // The link needs the whole sink record, whatever the field scope.
+            let sink_full = edid_raw.as_deref().and_then(|raw| {
+                crate::sink::sink_record(
+                    raw,
+                    Source::api("SetupAPI", r"monitor Device Parameters\EDID"),
+                    now,
+                    &Selection::All,
+                    quirks,
+                )
+            });
+            let l = link_layer(p, &ctype, sink_full.as_ref(), field(FieldGroup::Link), now);
+            links.push(l.availability.clone());
+            ep.layers.push(l);
         }
         if field(FieldGroup::Identity)
             && let Some(key) = sink_key
@@ -296,6 +429,7 @@ pub(crate) fn endpoints(
                 reason: UnknownReason::NotExposed,
                 detail: Some("KMS is Linux'".into()),
             },
+            LayerKind::Link => link_availability(&links),
             _ => Availability::Unknown {
                 reason: UnknownReason::NotImplemented,
                 detail: Some("not read on Windows yet".into()),
@@ -311,7 +445,9 @@ pub(crate) fn endpoints(
 mod tests {
     use super::*;
     use crate::compositor::facts::to_hex;
-    use crate::windows::facts::{AdapterFacts, MonitorFacts, OutputFacts, Rational};
+    use crate::windows::facts::{
+        AdapterFacts, AdvancedColorFacts, MonitorFacts, OutputFacts, Rational, SignalFacts,
+    };
 
     fn edid(name: &str) -> Vec<u8> {
         std::fs::read(format!(
@@ -469,5 +605,118 @@ mod tests {
             class(i32::MIN, &connector_type(i32::MIN)),
             EndpointClass::Internal
         );
+    }
+
+    /// 1080p60 with the CTA-861 timing, sent as 8-bit RGB.
+    fn signal_1080p() -> (Option<SignalFacts>, Option<AdvancedColorFacts>) {
+        let hz = Rational {
+            numerator: 60,
+            denominator: 1,
+        };
+        (
+            Some(SignalFacts {
+                pixel_rate: 148_500_000,
+                active: (1920, 1080),
+                total: (2200, 1125),
+                refresh: hz,
+                interlaced: false,
+            }),
+            Some(AdvancedColorFacts::from_bits(0, 0, 8)),
+        )
+    }
+
+    fn link_of(e: &Endpoint) -> &LayerCapabilities {
+        e.layers
+            .iter()
+            .find(|l| l.layer == LayerKind::Link)
+            .unwrap()
+    }
+
+    #[test]
+    fn the_link_comes_from_the_signal_windows_sends() {
+        let (signal, ac) = signal_1080p();
+        let mut f = facts();
+        // A virtual display (the VM's own) with its EDID, and the DisplayPort monitor, both
+        // with a signal; the HDMI display has none.
+        f.paths.push(PathFacts {
+            adapter_luid: "0:1".into(),
+            source_name: Some(r"\\.\DISPLAY3".into()),
+            monitor_path: Some(r"\\?\DISPLAY#TST0003#5&1&0&UID3#{0}".into()),
+            output_technology: 17,
+            signal,
+            advanced_color: ac,
+            ..PathFacts::default()
+        });
+        f.monitors.push(MonitorFacts {
+            instance_id: r"DISPLAY\TST0003\5&1&0&UID3".into(),
+            edid_hex: Some(to_hex(&edid("lab-gnome-card0-Virtual-1.bin"))),
+            error: None,
+        });
+        f.paths[0].signal = signal;
+        f.paths[0].advanced_color = ac;
+        let (eps, avail) = endpoints(&f, &ProbeScope::everything(), &QuirkSet::default(), 7);
+        let virt = eps.iter().find(|e| e.id.0.contains("TST0003")).unwrap();
+        let l = link_of(virt);
+        assert_eq!(l.availability, Availability::Read, "{l:?}");
+        let Some(LayerDetail::Link(state)) = &l.detail else {
+            panic!("{l:?}")
+        };
+        // Windows states the encoding and depth of the signal: measured, not inferred.
+        assert!(matches!(
+            state.color_format,
+            Value::Known {
+                value: ColorFormat::Rgb,
+                confidence: Confidence::Measured,
+                ..
+            }
+        ));
+        assert!(matches!(
+            state.bit_depth,
+            Value::Known {
+                value: 8,
+                confidence: Confidence::Measured,
+                ..
+            }
+        ));
+        // DisplayPort's link rate is in the DPCD, which Windows doesn't show either.
+        let dp = eps.iter().find(|e| e.id.0.contains("TST0001")).unwrap();
+        assert!(matches!(
+            link_of(dp).availability,
+            Availability::Unknown {
+                reason: UnknownReason::NotExposed,
+                ..
+            }
+        ));
+        let hdmi = eps.iter().find(|e| e.id.0.contains("TST0002")).unwrap();
+        match &link_of(hdmi).availability {
+            Availability::Unknown {
+                reason: UnknownReason::NotExposed,
+                detail: Some(d),
+            } => assert!(d.contains("signal timing"), "{d}"),
+            a => panic!("{a:?}"),
+        }
+        assert_eq!(avail[&LayerKind::Link], Availability::Partial);
+    }
+
+    #[test]
+    fn the_link_is_read_only_when_every_endpoint_has_one() {
+        let unknown = Availability::Unknown {
+            reason: UnknownReason::NotExposed,
+            detail: None,
+        };
+        assert_eq!(link_availability(&[Availability::Read]), Availability::Read);
+        assert_eq!(
+            link_availability(&[Availability::Read, Availability::Partial]),
+            Availability::Partial
+        );
+        assert_eq!(
+            link_availability(&[Availability::Read, unknown.clone()]),
+            Availability::Partial
+        );
+        assert_eq!(link_availability(std::slice::from_ref(&unknown)), unknown);
+        assert!(matches!(
+            link_availability(&[]),
+            Availability::Unknown { .. }
+        ));
     }
 }
