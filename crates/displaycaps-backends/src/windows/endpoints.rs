@@ -261,7 +261,11 @@ fn offered_modes(facts: &WindowsFacts, p: &PathFacts, now: u64) -> Value<Vec<Mod
         .collect();
     Value::measured(
         modes,
-        prov(LayerKind::KernelDriver, "IDXGIOutput::GetDisplayModeList", now),
+        prov(
+            LayerKind::KernelDriver,
+            "IDXGIOutput::GetDisplayModeList",
+            now,
+        ),
     )
 }
 
@@ -953,7 +957,11 @@ mod tests {
         let chain = layer(&eps[0], LayerKind::SinkChain);
         let supported = chain.caps.modes.as_ref().unwrap().known().unwrap();
         assert!(!supported.is_empty());
-        assert!(supported.iter().all(|m| !m.sources.contains(&ModeSource::Os)));
+        assert!(
+            supported
+                .iter()
+                .all(|m| !m.sources.contains(&ModeSource::Os))
+        );
         // Windows states no VRR range.
         assert!(matches!(
             drv.caps.vrr,
