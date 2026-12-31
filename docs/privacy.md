@@ -77,6 +77,6 @@ have hashes, and can hold a monitor's serial in the output of Mutter, `xrandr`, 
 `wlr-randr`; make a new one before attaching it in public. The monitor's and the GPU's model stay on Linux
 and on Windows, because the report needs them. Before a file goes into the archive it is
 searched for what the rules should have caught, and one that still holds something is left out with
-the reason. `displaycaps import` and `displaycaps check` scan for addresses
+the reason. A number that happens to equal a serial of digits stays where its format shows it is a number. `displaycaps import` and `displaycaps check` scan for addresses
 that weren't replaced. Anything further, for a capture that leaves the machine, is icereport's to
 censor.

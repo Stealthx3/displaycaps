@@ -55,6 +55,8 @@ the schema version.
   hex), `wayland-info` or `wlr-randr`. Captures made by 1.0 and 1.1 can.
 - A capture masks a network address after a word that ends in hex digits (`Pad_…`), and searches every file once more
   before it is written: one that still holds something is left out, with the reason in the manifest.
+- Masking leaves ordinary numbers alone: a monitor's serial made of digits can equal a clock or a time stamp. A serial
+  given as a JSON number is masked too.
 - The Windows files hold no path of the machine that built them, and CI builds the Linux tarball too and searches both
   release files with `icesuite pii archive`.
 
