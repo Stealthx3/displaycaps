@@ -2,9 +2,10 @@
 <!-- Adapted from AudioCaps v1.0.0 (commit 24ef6cd) docs/RELEASE.md. -->
 # Release 1.1.0 (Linux)
 
-Status: **prepared** on `chore/release-1.1.0`. The coordinating session tags `v1.1.0` on `main`
-after the version PR merges. Publishing a GitHub release with the tarball is outward-facing and
-needs the maintainer's go-ahead. Release notes: `docs/release-notes/v1.1.0.md`.
+Status: **tagged**. `v1.1.0` is on `b69e0c2` (the merged version PR, #29). The release tarball
+was rebuilt from the tag in the lab on 2026-12-30: SHA-256
+`0dc99f87fb4cefb2de2d55e37caa489558164d9dac10c93fc1e556a09ec0616d`, 23 files, 6,189,567 bytes.
+Publishing the GitHub release is outward-facing and needs the maintainer's go-ahead. Release notes: `docs/release-notes/v1.1.0.md`.
 
 Previous release: 1.0.0, published 2026-12-15 as
 [`v1.0.0`](https://github.com/Stealthx3/displaycaps/releases/tag/v1.0.0) (tag on `287b953`;
@@ -35,7 +36,7 @@ Vulkan loader are opened at run time, only for the decode opt-in.
 | Phases 1–9 met their gates (`docs/PLAN.md`, 41/41), each approved by the maintainer | done |
 | `scripts/gate.sh`: fmt, clippy `-D warnings`, tests, cargo-deny (also for fuzz), fuzz targets build, SPDX and provenance headers | pass |
 | `scripts/gate-examples.sh`: C, C++, Python and C# give identical output on five fixtures; header current; soname; exports; valgrind | pass |
-| `scripts/gate-sandbox.sh check`: Flatpak on GNOME, Plasma and Sway; strict snap on Ubuntu 24.04 (results in `packaging/README.md`) | pass |
+| `scripts/gate-sandbox.sh check`: Flatpak on GNOME, Plasma and Sway; strict snap on Ubuntu 24.04 (results in `packaging/README.md`). Rerun on 2026-12-30 on `main` `b69e0c2` (the `v1.1.0` commit): 18 Flatpak runs and 4 strict-snap runs; hidden layers are `not_granted` and no run reports `permission_denied` | pass |
 | `scripts/package-release.sh`: the tarball builds; the C example built against the shipped files matches the in-tree build | pass |
 | CI (`.github/workflows/ci.yml`): fmt, clippy, tests, header check on ubuntu-latest | pass |
 | PII scan of the tree and the redaction check of the fixtures | clean |
