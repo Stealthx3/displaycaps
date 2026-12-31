@@ -10,7 +10,7 @@ it can't drift from the code. Print it with `displaycaps schema`. Its `$id` and 
 ## Versioning
 
 - The file name carries the **major** version; `x-displaycaps-schema-version` and each snapshot's
-  `schema_version` carry the full version (`1.1.0`; 1.1.0 added the unknown reason
+  `schema_version` carry the full version (`1.2.0`; 1.1.0 added the unknown reason
   `permission_denied`).
 - Within v1, changes are **additive only**: new optional fields, new enum variants, new finding
   codes. Consumers must ignore unknown fields and treat unknown enum values as "other".

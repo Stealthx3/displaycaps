@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from AudioCaps main (commit c4b72e7) .github/workflows/release.yml.
+# Publishes a GitHub release when a version tag is pushed. Nothing is built here: it takes the two packages of
+# the pull request's CI run, the ones the hardware test ran on, and publishes them only if the tagged commit
+# has the same files. Tags are the maintainer's to push; docs/release-notes/<tag>.md must name the SHA-256 of
+# both packages.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  actions: read
+  contents: write
+  pull-requests: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: The tag matches the version, and the notes exist
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          [ "$TAG" = "v$version" ] || { echo "tag $TAG, version $version"; exit 1; }
+          [ -f "docs/release-notes/$TAG.md" ] || { echo "no docs/release-notes/$TAG.md"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      # CI builds a pull request merged into main as main was then. That is the pull request's own tree
+      # when its branch already held main, which the ancestor check makes sure of.
+      - name: The tagged commit has the files that were built and tested
+        run: |
+          sha="$(git rev-parse HEAD)"
+          head="$(gh api "repos/$GH_REPO/commits/$sha/pulls" --jq "[.[] | select(.merge_commit_sha == \"$sha\")][0].head.sha // empty")"
+          [ -n "$head" ] || { echo "$sha isn't the merge of a pull request"; exit 1; }
+          git fetch -q origin "$head"
+          git merge-base --is-ancestor "$sha^1" "$head" || { echo "main moved on after $head was built"; exit 1; }
+          # Pages that are in neither package may change after the test.
+          git diff --stat --exit-code "$head" "$sha" -- . ':!docs/release-notes' ':!docs/RELEASE.md' \
+            ':!docs/DECISIONS.md' ':!docs/PLAN.md' ':!docs/WINDOWS-GATE.md' ':!docs/progress' ':!docs/postmortem' \
+            || { echo "these files differ from what was built and tested"; exit 1; }
+          run="$(gh run list --workflow ci.yml --event pull_request --commit "$head" --status success --json databaseId --jq '.[0].databaseId')"
+          [ -n "$run" ] || { echo "no passed CI run for $head"; exit 1; }
+          echo "CI run $run of $head"
+          gh run download "$run" --name displaycaps-windows-x86_64 --dir dist
+          gh run download "$run" --name displaycaps-linux-x86_64 --dir dist
+      - name: Check the packages
+        run: |
+          cd dist
+          win="displaycaps-$VERSION-windows-x86_64.zip"; lin="displaycaps-$VERSION-linux-x86_64.tar.gz"
+          [ "$(ls | sort | tr '\n' ' ')" = "$lin $lin.sha256 $win $win.sha256 " ] || { ls; exit 1; }
+          sha256sum -c "$win.sha256" "$lin.sha256"
+          for f in "$win" "$lin"; do
+            grep -q "$(sha256sum "$f" | cut -d' ' -f1)" "../docs/release-notes/$TAG.md" || { echo "the notes don't name $f's SHA-256"; exit 1; }
+          done
+          unzip -tq "$win"
+          unzip -Z1 "$win" | grep -x "displaycaps-$VERSION-windows-x86_64/bin/displaycaps.exe"
+          tar -tzf "$lin" > ../files.txt
+          grep -x "displaycaps-$VERSION-linux-x86_64/bin/displaycaps" ../files.txt
+      - name: Publish
+        run: gh release create "$TAG" dist/* --verify-tag --title "DisplayCaps $VERSION" --notes-file "docs/release-notes/$TAG.md"

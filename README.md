@@ -17,7 +17,7 @@ It is one of three libraries a project can choose from:
 | Library | For apps that need |
 | --- | --- |
 | [AudioCaps](https://github.com/Stealthx3/audiocaps) | What audio the system can deliver (1.0.0 released) |
-| **DisplayCaps** (this repo) | What the display path can show (1.1.0 released) |
+| **DisplayCaps** (this repo) | What the display path can show (1.2.0 released) |
 | Combined library (planned) | Both in one bundle, plus audio-video checks such as lip sync |
 
 ## The problem
@@ -65,9 +65,8 @@ on screen: no modesets, no forced connector probes, no DDC/CI writes.
 ## Features
 
 The Linux 1.0 roadmap is complete; the progress page above tracks it.
-[Version 1.1.0](https://github.com/Stealthx3/displaycaps/releases/tag/v1.1.0) is the current release:
-the refinement fixes from the first review across the Caps libraries (see the
-[changelog](docs/CHANGELOG.md)).
+[Version 1.2.0](https://github.com/Stealthx3/displaycaps/releases/tag/v1.2.0) is the current release:
+the first one for Windows (see the [changelog](docs/CHANGELOG.md)).
 
 - Scoped probing with immutable, lock-free snapshots and change events
 - Endpoints for HDMI, DisplayPort, USB-C, eDP panels and virtual outputs, through adapters, docks and MST hubs
@@ -83,17 +82,23 @@ the refinement fixes from the first review across the Caps libraries (see the
 - Stable C ABI (`dc_` prefix) with content queries, versioned JSON export with redaction, a CLI, consumer examples in C, C++, Python and .NET, mpv and SDL3 mapping guides, and Flatpak/Snap packaging templates
 - Passive capture tool that saves a redacted system snapshot for bug reports and tests
 
-Windows and macOS backends follow Linux 1.0 on the same OS-neutral core.
+On Windows, DisplayCaps reads the displays, the desktop's HDR state and the driver through DXGI and the Windows display
+APIs, with the same C ABI and JSON: see [DisplayCaps for Windows](docs/WINDOWS.md). A macOS backend may follow on the same
+OS-neutral core.
 
 ## Download
 
-[DisplayCaps 1.1.0](https://github.com/Stealthx3/displaycaps/releases/tag/v1.1.0)
-for Linux x86_64: `displaycaps-1.1.0-linux-x86_64.tar.gz` holds the library, C header, CLI, schema
-and documentation. It needs glibc 2.39 or later. With the `.sha256` file next to it, check the
-download with:
+[DisplayCaps 1.2.0](https://github.com/Stealthx3/displaycaps/releases/tag/v1.2.0) comes as two files, each with the
+library, C header, CLI, schema and documentation:
+
+- **Linux x86_64:** `displaycaps-1.2.0-linux-x86_64.tar.gz`. It needs glibc 2.39 or later.
+- **Windows 10 and 11, 64-bit:** `displaycaps-1.2.0-windows-x86_64.zip`. There is nothing to install;
+  `bin\displaycaps.exe` also runs on its own.
+
+With the `.sha256` file next to it, check the Linux download with:
 
 ```bash
-sha256sum -c displaycaps-1.1.0-linux-x86_64.tar.gz.sha256
+sha256sum -c displaycaps-1.2.0-linux-x86_64.tar.gz.sha256
 ```
 
 Bundle the library with your app: see [Using DisplayCaps from your application](docs/consumers.md).

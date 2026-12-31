@@ -1,9 +1,8 @@
 # DisplayCaps for Windows (WS4, release 1.2)
 
-Status: **phase 10 done on 31 Dec 2026; not released.** The checks on real hardware are still open
-([WINDOWS-GATE.md](WINDOWS-GATE.md)). The library and the command-line tool build and run on Windows, and
+Status: **part of 1.2.0.** What it was tested on, and what not, is under [Tested so far](#tested-so-far). The library and the command-line tool build and run on Windows, and
 `displaycaps windows-facts` reads the displays. Snapshots list one endpoint per active display, with the sink chain,
-host hardware, driver, link and compositor (DWM) layers, and an effective set and path report for each of Windows' presentation paths. Nothing is released. Tasks are in [PLAN.md](PLAN.md) (Phase 10).
+host hardware, driver, link and compositor (DWM) layers, and an effective set and path report for each of Windows' presentation paths. Tasks are in [PLAN.md](PLAN.md) (Phase 10).
 
 ## What works now
 
@@ -72,7 +71,7 @@ Limits:
 
 ## Presentation paths
 
-These values are additive in schema 1.2.0, and the owner can still veto them until 1.2 ships. A Windows endpoint gets one effective set for each of them, and none for the Linux paths. Each value describes how an application's frames reach the display, and the effective set (what survives every layer) is worked out per value, as on Linux.
+These values are additive in schema 1.2.0. A Windows endpoint gets one effective set for each of them, and none for the Linux paths. Each value describes how an application's frames reach the display, and the effective set (what survives every layer) is worked out per value, as on Linux.
 
 | Value | How the app presents | Effective set |
 | --- | --- | --- |
@@ -119,8 +118,7 @@ DisplayCaps can't see from outside an app which way it presents, and for OpenGL 
 
 `scripts/hardware-test/` is a folder for someone who wants to help: `run-test.cmd` asks simple questions, makes captures
 while HDR is switched, a cable is unplugged or a second screen connected, and leaves one file to send back. To hand it
-out, rename the two files to "Run test.cmd" and "START HERE.txt", and add `files/displaycaps.exe` from CI's package of
-`main` with its SHA-256 as `files/displaycaps.exe.sha256`. CI runs
+out, `scripts/hardware-test/make-bundle.sh` makes one zip from CI's Windows package. CI runs
 it without questions on every pull request.
 
 ## Tested so far

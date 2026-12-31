@@ -6,8 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-First steps on Windows (WS4, [WINDOWS.md](WINDOWS.md)). No change to what Linux reports, apart from
-the schema version.
+## [1.2.0] - 2026-12-31
+
+DisplayCaps for Windows ([WINDOWS.md](WINDOWS.md)). No change to what Linux reports, apart from the schema version. The
+C ABI stays 1, and the snapshot schema moves to 1.2.0 (additive).
 
 ### Added
 
@@ -21,7 +23,7 @@ the schema version.
   states, are reported as measured; DisplayPort link rates stay unknown, and so does the link of a
   connector Windows names only "internal" or "other" (often a laptop's own panel). The driver layer
   names the adapter's driver service and version from SetupAPI, with the modes Windows offers (source `os`, exact
-  refresh rates) apart from the EDID's modes in the sink chain; Windows states no VRR range, so that stays the EDID's, KMS is `not_exposed`, and the compositor and decode layers aren't read there yet.
+  refresh rates) apart from the EDID's modes in the sink chain; Windows states no VRR range, so that stays the EDID's, and KMS is `not_exposed`.
 - Snapshot schema 1.2.0, additive. `DriverDetail` gains an optional `version` (filled on Windows) and `ModeSource` gains `os`. The new values appear only on Windows: `DistroFamily` `windows`,
   `SessionKind` `windows` and `Sandbox` `app_container`.
 - Windows: a watch re-probes on `WM_DISPLAYCHANGE`, on DXGI's factory going stale (an output
@@ -53,17 +55,27 @@ the schema version.
 
 ### Fixed
 
-- Captures number serials, Windows container ids and MAC addresses (`redacted-serial-1`, `container1`) instead of hashing
-  them, on Linux too: a hash is the same in every capture, so it linked two captures of one monitor. Live snapshots keep
-  the hash.
-- Linux: a capture no longer holds a monitor's serial in the saved output of Mutter, `xrandr --verbose` (inside the EDID's
-  hex), `wayland-info` or `wlr-randr`. Captures made by 1.0 and 1.1 can.
-- A capture masks a network address after a word that ends in hex digits (`Pad_…`), and searches every file once more
-  before it is written: one that still holds something is left out, with the reason in the manifest.
-- Masking leaves ordinary numbers alone: a monitor's serial made of digits can equal a clock or a time stamp. A serial
-  given as a JSON number is masked too.
-- The Windows files hold no path of the machine that built them, and CI builds the Linux tarball too and searches both
+- Everything in 1.1.1, on Windows too: Windows container ids are numbered per capture (`container1`), as serials are.
+- The Windows files hold no path of the machine that built them. CI builds the Linux tarball too and searches both
   release files with `icesuite pii archive`.
+
+## [1.1.1] - 2026-12-31
+
+Privacy fixes for `displaycaps capture` on Linux. The library's C ABI and the snapshot schema are
+unchanged.
+
+### Fixed
+
+- A capture no longer holds a monitor's serial in the saved output of Mutter, `xrandr --verbose`
+  (inside the EDID's hex), `wayland-info` or `wlr-randr`. Captures made by 1.0 and 1.1.0 can.
+- Captures number serials and MAC addresses (`redacted-serial-1`) instead of hashing them. A hash is
+  the same in every capture, so it linked two captures of one monitor. Live snapshots keep the hash, and
+  replaying a capture passes its numbers on.
+- A network address after a word that ends in hex digits (`Pad_…`) is masked.
+- Every file is searched once more before it is written. One that still holds something is left out,
+  with the reason in the manifest.
+- Masking leaves ordinary numbers alone: a monitor's serial made of digits can equal a clock or a time
+  stamp. A serial given as a JSON number is masked too.
 
 ## [1.1.0] - 2026-12-30
 
