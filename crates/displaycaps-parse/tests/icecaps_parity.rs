@@ -205,10 +205,11 @@ fn manifest(dir: &Path) -> Value {
     let m: Value =
         serde_json::from_slice(&read(&dir.join("manifest.json"))).expect("manifest.json");
     assert_eq!(m["set"], "icecaps-parity-edid");
-    // Versions 1 and 1.1 share the facts schema; 1.1 adds synthetic vectors (latency, malformed blocks).
+    // Versions 1 to 1.2 share the facts schema: 1.1 adds synthetic vectors (latency, malformed
+    // blocks), 1.2 the edges of the latency range.
     assert!(
-        m["version"] == 1 || m["version"] == "1.1",
-        "this runner reads set versions 1 and 1.1, got {}",
+        m["version"] == 1 || m["version"] == "1.1" || m["version"] == "1.2",
+        "this runner reads set versions 1 to 1.2, got {}",
         m["version"]
     );
     assert_eq!(m["schema"], SCHEMA);
@@ -220,7 +221,7 @@ fn vectors_match_the_manifest() {
     let dir = set_dir();
     let m = manifest(&dir);
     let vectors = m["vectors"].as_array().expect("vectors");
-    assert!(vectors.len() >= 21, "set 1.1 has 21 vectors");
+    assert!(vectors.len() >= 23, "set 1.2 has 23 vectors");
     for v in vectors {
         let name = v["name"].as_str().expect("name");
         let raw = read(&dir.join(v["edid"].as_str().expect("edid")));

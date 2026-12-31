@@ -34,6 +34,16 @@ a truncated CTA data block collection, a missing extension block, and the `too_s
 named `synthetic-…`, and its manifest entry gives `"synthetic": true`, its `base` and the transform.
 Their values are made up.
 
+**Set version 1.2** (31 Dec, refinement C-06) adds the edges of the HDMI latency range, where both
+libraries once turned reserved values into 502 to 506 ms: `synthetic-latency-limits` (raw 251, the
+largest defined value, and raw 1, which states 0 ms) and `synthetic-latency-reserved` (raw 252 and 254,
+which give no latency). No earlier vector changes. Their expected latencies are written by hand under
+`expect` in `tools/parity/sources.json`, and `build.py` stops if the reference decoder gives others.
+The range (0 not given, 1 to 251, 252 to 254 reserved, 255 not supported) comes from AudioCaps' 1.1.4
+notes, not from the text of HDMI 1.4b itself, which was not at hand. `edid-decode` agrees at the edges:
+its conformity check accepts 251 and calls 252 and 254 invalid. It prints a number for those two all
+the same (505 and 509 ms), so `oracle-check.sh` reads its verdict as well as the number.
+
 ## Where the expected answers come from
 
 `tools/parity/edid_facts.py` is a reference decoder written from VESA E-EDID 1.4, CTA-861-H and the
@@ -53,6 +63,11 @@ for every field it prints.
   allocation.
 - `hdmi` and `hdmi_forum`: CEC physical address, AI, TMDS limit, video and audio latency; HDMI Forum
   version, TMDS limit, SCDC and FRL rate.
+
+**Interlaced latency is left out on purpose.** The HDMI block can carry a second pair for interlaced
+video. Neither library reports it, the facts have no field for it, and `synthetic-latency-interlaced`
+only checks that a parser still reads the progressive pair when both are there. The audio-video sync
+answer is therefore for progressive output; an app that outputs interlaced video must not use it.
 
 Video timings, colour and HDR are not in version 1: DisplayCaps' video additions reach AudioCaps
 only with the back-port (AudioCaps 1.3, P1), and the vectors that back-port must pass are added as

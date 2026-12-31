@@ -1,10 +1,10 @@
 # Vendored test data
 
-## `icecaps-edid/`: IceCaps' shared EDID parity set, version 1.1
+## `icecaps-edid/`: IceCaps' shared EDID parity set, version 1.2
 
 - **Source:** the `parity/` folder of IceCaps (`Stealthx3/icecaps`, LGPL-2.1-or-later), copied
-  unchanged at commit `3bca7745ec34cfee2839a795785a78bc911734c3` (set 1.1: 21 vectors, 7 of them
-  synthetic). AudioCaps carries the same set at the same commit.
+  unchanged at commit `a421b820219204f90de1b09867a8bcbcae3dccee` (set 1.2: 23 vectors; 1.2 adds the
+  edges of the HDMI latency range, raw 1, 251, 252 and 254).
 - **What it checks:** AudioCaps and DisplayCaps each carry their own copy of AudioCaps' EDID parser.
   These vectors keep the copies reading every EDID the same way, the sink key included, so the
   bundle can join a display and its HDMI audio sink. The folder's own `README.md` describes the set.
