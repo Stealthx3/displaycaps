@@ -593,10 +593,7 @@ pub fn effective_sets(s: &Snapshot, e: &Endpoint) -> Vec<EffectiveSet> {
     } else {
         PresentationPath::LINUX
     };
-    paths
-        .iter()
-        .map(|&p| effective(s, e, p))
-        .collect()
+    paths.iter().map(|&p| effective(s, e, p)).collect()
 }
 
 /// The path an application would use by default on this endpoint: the colour-managed Wayland path
