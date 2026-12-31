@@ -54,10 +54,40 @@ Limits:
   maths, and its link rate is still in the DPCD. Whether another passive source tells eDP apart reliably
   (WMI's monitor connection parameters, the EDID's interface field) is a later item; nothing is guessed now.
 
+## Presentation paths (planned)
+
+These schema values are agreed but not built yet. They are additive in schema 1.2.0, and the owner can still veto them until 1.2 ships. Each value describes how an application's frames reach the display, and the effective set (what survives every layer) is worked out per value, as on Linux.
+
+| Value | How the app presents | Effective set |
+| --- | --- | --- |
+| `dxgi_flip_hdr` | A DXGI flip-model swap chain with an HDR colour space: FP16 scRGB, or R10G10B10A2 with `DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020` (HDR10) | HDR10 and wide colour when Windows HDR is on for the display. When it is off, DWM clips the content to SDR, as Microsoft documents. The set is then SDR, with the finding `HDR_AVAILABLE_NOT_ENABLED`, the code Linux uses for the same case: an HDR sink with the compositor's HDR off |
+| `dxgi_flip` | A DXGI flip-model swap chain in sRGB (SDR), windowed or borderless. DWM composes it or flips it directly (independent flip, overlay planes), and the picture is the same either way | SDR, 8 bits, the desktop's mode |
+| `dxgi_exclusive_fullscreen` | Legacy exclusive fullscreen (`SetFullscreenState`): the app takes the output and sets the mode itself, like `direct_kms` | The modes Windows offers (driver layer, source `os`). HDR only if the app sets an HDR colour space itself |
+| `gdi` | GDI or blt-model presentation: legacy windows, and DXGI's blt swap effects | SDR, 8 bits. Microsoft documents that HDR formats and colour spaces need the flip model, and are otherwise composed and clipped to SDR |
+
+Also agreed:
+- `CompositorKind` gains `dwm`, and Windows reuses the compositor layer for DWM's state.
+- Path reports get a new hop, `display_driver`: the kernel display driver without KMS (WDDM). Linux keeps `kms_driver`.
+
+### OpenGL and Vulkan
+
+DisplayCaps can't see from outside an app which way it presents, and for OpenGL and Vulkan the documentation doesn't settle it:
+- Microsoft documents the DXGI flip and blt models only.
+- How an OpenGL (WGL `SwapBuffers`) or Vulkan swap chain reaches DWM is up to the GPU driver. NVIDIA's driver has a "Vulkan/OpenGL present method" setting (native, or layered on a DXGI swap chain). NVAPI's settings header confirms the setting by name, but no NVIDIA document says what each choice does.
+- An OpenGL or Vulkan app therefore has to state its path when it asks. DisplayCaps doesn't guess it.
+
+| The app presents with | Path to state |
+| --- | --- |
+| OpenGL through WGL (`SwapBuffers`) | `gdi`: there is no documented HDR path for WGL on Windows. An app that needs HDR presents through a DXGI swap chain instead (for example by sharing its GL frames with D3D through `WGL_NV_DX_interop2`) and states `dxgi_flip_hdr` |
+| Vulkan, SDR swap chain (`VK_COLOR_SPACE_SRGB_NONLINEAR_KHR`) | `dxgi_flip`, if the driver's swap chain is composed like a flip-model one. That depends on the driver, so the app should say which path it relies on |
+| Vulkan, HDR colour space (`VK_EXT_swapchain_colorspace`: `HDR10_ST2084` or `EXTENDED_SRGB_LINEAR`) | `dxgi_flip_hdr`: the same colour spaces as DXGI's HDR path, with the same SDR fallback when Windows HDR is off |
+| Vulkan exclusive fullscreen (`VK_EXT_full_screen_exclusive`) | `dxgi_exclusive_fullscreen` |
+
+**For IceFin Player (libmpv in Qt Quick through OpenGL):** OpenGL through WGL has no documented HDR path on Windows. HDR needs a DXGI swap chain. Two ways to get one: mpv's own D3D11 output (`--gpu-api=d3d11`, with mpv drawing into its own window), or GL frames shared into a D3D11 flip-model swap chain through `WGL_NV_DX_interop2`. libmpv's render API in Qt Quick draws through OpenGL, so a Qt Quick D3D11 scene alone doesn't change mpv's path. With OpenGL, IceFin Player is on `gdi`, and that path is SDR.
+
 ## Next steps
 
-1. The desktop compositor's
-   layer (DWM) and Windows' presentation paths need new schema values; the Linux ones don't fit.
+1. The DWM compositor layer and the presentation paths above.
 2. `displaycaps capture`, with redaction, and Windows fixtures that replay on every OS.
 3. Decode through DXVA, opt-in.
 4. A run on real displays: SDR, HDR10, two monitors, a laptop's built-in panel and a hybrid laptop;
