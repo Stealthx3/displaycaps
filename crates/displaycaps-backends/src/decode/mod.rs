@@ -45,6 +45,8 @@ use facts::{D3dProfile, DecodeFacts, DriverEnv, Read, RenderNode, VaInfo, VkDevi
 pub const CAPTURED: &str = "displaycaps-decode";
 
 /// What the decode backend produced.
+// One per probe, so its size doesn't matter.
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum DecRead {
     /// Facts (each API may still have failed).
     Facts(DecodeFacts),

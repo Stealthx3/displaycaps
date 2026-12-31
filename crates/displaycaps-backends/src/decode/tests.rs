@@ -114,6 +114,7 @@ fn host() -> DecodeFacts {
                 },
             ],
         })),
+        d3d11: None,
         drivers: DriverEnv {
             va_dirs: vec!["/usr/lib/x86_64-linux-gnu/dri".into()],
             va_drivers: vec!["radeonsi".into()],
@@ -305,6 +306,7 @@ fn missing_libraries_are_unknown_not_unsupported() {
             UnknownReason::LibraryMissing,
             "Vulkan loader: not found",
         )),
+        d3d11: None,
         drivers: DriverEnv::default(),
     };
     let mut eps = vec![ep("card1-DP-1")];
