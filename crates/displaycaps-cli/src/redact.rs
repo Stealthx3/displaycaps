@@ -12,6 +12,7 @@
 //! - The host name and user name of the capturing machine → `redacted-host`, `redacted-user`
 //! - JSON keys containing `serial` → `redacted-serial-<hash>`; machine/session ids → `redacted`
 //! - EDID serial number fields (see `displaycaps_parse::edid::redact_serials`)
+//! - Windows captures: see [`crate::windows`]
 
 use std::sync::LazyLock;
 
@@ -38,6 +39,13 @@ static SUBSYS_ID: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"PCI_SUBSYS_ID=[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}").expect("regex"));
 static MODALIAS_SUBSYS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"sv[0-9A-Fa-f]{8}sd[0-9A-Fa-f]{8}").expect("regex"));
+
+/// The last part of a Windows device instance id as Plug and Play makes it up
+/// (`5&11583659&0&UID4353`), after `\` or, in a device path, `#`.
+static PNP_INSTANCE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)[\\#][0-9a-f]+&[0-9a-f]{4,8}&[0-9a-f]+").expect("regex"));
+static PNP_SUBSYS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)SUBSYS_[0-9a-f]{8}").expect("regex"));
 
 /// Whether the dotted number at `start` follows a `…version` key on its line.
 fn is_version(s: &str, start: usize) -> bool {
@@ -71,6 +79,8 @@ fn mac_spans(s: &str) -> Vec<(usize, usize)> {
 pub struct Redactor {
     host: Option<Regex>,
     user: Option<Regex>,
+    /// More names of the user (a Windows profile folder can differ from the account name).
+    more: Vec<Regex>,
     /// Leave `02:…` pseudo addresses alone (when re-redacting an already redacted fixture).
     keep_pseudo: bool,
 }
@@ -103,7 +113,57 @@ impl Redactor {
         Self {
             host: host.and_then(word),
             user: user.and_then(word),
+            more: vec![],
             keep_pseudo: false,
+        }
+    }
+
+    /// A redactor for this Windows computer and the names of its user, in any case: Windows
+    /// writes names in different cases.
+    pub fn for_windows(computer: Option<&str>, users: &[String]) -> Self {
+        let word = |s: &str| {
+            let s = s.trim();
+            (s.len() >= 2).then(|| {
+                // `\b` needs a word character beside it, which a name needn't start or end with.
+                Regex::new(&format!(r"(?i)(?:\b|_){}(?:\b|_)", regex::escape(s))).expect("regex")
+            })
+        };
+        Self {
+            host: computer.and_then(word),
+            more: users.iter().filter_map(|u| word(u)).collect(),
+            ..Self::default()
+        }
+    }
+
+    /// Replaces the computer's and the user's names.
+    fn names(&self, s: String) -> String {
+        let mut out = s;
+        if let Some(h) = &self.host {
+            out = h.replace_all(&out, "redacted-host").into_owned();
+        }
+        for u in self.user.iter().chain(&self.more) {
+            out = u.replace_all(&out, "redacted-user").into_owned();
+        }
+        out
+    }
+
+    /// Redacts the values of a document whose keys are fixed names (this library's own facts).
+    /// Under a `…version` key a dotted number is a version, not an address.
+    pub fn values(&self, v: &mut Json) {
+        match v {
+            Json::String(s) => *s = self.text(s),
+            Json::Array(a) => a.iter_mut().for_each(|x| self.values(x)),
+            Json::Object(map) => {
+                for (k, val) in map.iter_mut() {
+                    match val {
+                        Json::String(s) if k.contains("version") => {
+                            *s = self.names(std::mem::take(s));
+                        }
+                        _ => self.values(val),
+                    }
+                }
+            }
+            _ => {}
         }
     }
 
@@ -168,13 +228,7 @@ impl Redactor {
                 _ => "redacted-ipv6".to_string(),
             })
             .into_owned();
-        if let Some(h) = &self.host {
-            out = h.replace_all(&out, "redacted-host").into_owned();
-        }
-        if let Some(u) = &self.user {
-            out = u.replace_all(&out, "redacted-user").into_owned();
-        }
-        out
+        self.names(out)
     }
 
     /// Redacts a JSON document in place.
@@ -239,6 +293,18 @@ pub fn leaks(text: &str) -> Vec<String> {
             .find_iter(text)
             .map(|m| m.as_str())
             .filter(|m| *m != "PCI_SUBSYS_ID=0000:0000")
+            .map(|m| format!("pci-subsystem {m}")),
+    );
+    out.extend(
+        PNP_INSTANCE
+            .find_iter(text)
+            .map(|m| format!("device instance {}", m.as_str())),
+    );
+    out.extend(
+        PNP_SUBSYS
+            .find_iter(text)
+            .map(|m| m.as_str())
+            .filter(|m| !m.ends_with("_00000000"))
             .map(|m| format!("pci-subsystem {m}")),
     );
     out

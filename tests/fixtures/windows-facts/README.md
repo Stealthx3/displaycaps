@@ -6,3 +6,5 @@
   Display adapter drives one virtual display with one mode and no EDID. Its signal timing holds Windows' "not
   specified" marker (4294967294) as sent. Changed afterwards: the monitor's container id is made up, and the
   `ROOT\BASICDISPLAY\0000` driver entry was added by hand in the form the reader now gives (the run didn't list it).
+
+The same display as a masked capture that replays: `../windows-capture/basic-display`.

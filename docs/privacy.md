@@ -66,6 +66,9 @@ them should turn CEC on in at most one library per probe.
 recorded in each capture's `manifest.json`: MAC addresses become stable pseudo addresses (`02:`
 and five hash bytes); IPv4, IPv6, the host name and the user name are replaced; values under JSON
 keys containing `serial` are hashed; UUIDs and PCI subsystem ids are zeroed; and EDID serials are
-cleared with the checksums fixed. `displaycaps import` and `displaycaps check` scan for addresses
+cleared with the checksums fixed. A Windows capture also has its device instance ids replaced by
+numbers that are new in every capture, board ids zeroed, monitor container ids hashed, and the
+computer, account and profile folder names replaced in any case. Monitor and GPU models stay, as on
+Linux. `displaycaps import` and `displaycaps check` scan for addresses
 that weren't replaced. Anything further, for a capture that leaves the machine, is icereport's to
 censor.

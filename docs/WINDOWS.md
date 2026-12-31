@@ -12,11 +12,12 @@ host hardware, driver, link and compositor (DWM) layers, and an effective set an
 | `displaycaps windows-facts` | For each active display: name, adapter, connector, resolution, exact refresh rate, bits per channel, signal encoding, whether HDR is on, whether it can be, SDR white level, peak luminance, and whether an EDID was found. Then the sources behind it |
 | `displaycaps probe` | A snapshot with the environment (`windows`, the build, AppContainer) and one endpoint per active display, id `win:` and the monitor's Plug and Play instance. The sink chain comes from the EDID (the same parser and sink key as Linux) and host hardware from the DXGI adapter. The link is worked out with the Linux link maths from the signal timing Windows sends; the signal's colour encoding and bit depth come from Windows and are measured, and a DisplayPort link rate stays unknown (it is in the DPCD, as on Linux). The driver layer names the adapter's kernel driver service and its version (SetupAPI); Windows display drivers have no module parameters, so those are `not_exposed`. The driver layer also carries the modes Windows offers (source `os`, exact refresh rates such as 59.940 Hz), apart from the sink chain's modes, which are what the display supports (from the EDID); Windows states no VRR range for a display, so the driver layer's `vrr` is `not_exposed` and the EDID's range stays in the sink chain. KMS is `not_exposed`, the compositor layer is DWM's state, and the decode layer isn't read yet. Only the layers in scope are read: without the sink chain or the link no EDID is opened, and without the driver layer no driver key |
 | `displaycaps sink <edid-file>`, `link`, `replay`, `schema` | As on Linux; they only compute |
+| `displaycaps capture`, `import`, `replay` | A capture holds the display facts, masked before they are written: device instance ids become `id1`, `id2`, … (new numbers in every capture), board ids are zeroed, container ids hashed, EDID serials cleared, and the computer's and the user's names replaced. It replays on every OS |
 | `displaycaps.dll` | The same C ABI (ABI 1) and header. In dispatch mode `dc_watch_fd` is an auto-reset event handle cast to `int` |
 | `displaycaps watch`, `dc_watch_*` | A watch re-probes when Windows announces a display change (`WM_DISPLAYCHANGE`: resolution or the set of displays) or a device comes or goes (`WM_DEVICECHANGE`), heard by a hidden window, or DXGI's factory goes stale (`IDXGIFactory1::IsCurrent`, Microsoft's sign that an output changed, which covers switching HDR), that is never shown, besides the app's trigger and the timer. The causes are `DisplayChange` and `Hotplug` |
 | Vulkan Video (`--decode`) | The Vulkan reader builds on Windows; the decode layer isn't attached there yet |
 
-What isn't there: the decode layer in snapshots, `displaycaps capture`, DDC/CI, and decode through DXVA.
+What isn't there: the decode layer in snapshots, DDC/CI, and decode through DXVA.
 
 ## Sources
 
@@ -105,12 +106,11 @@ DisplayCaps can't see from outside an app which way it presents, and for OpenGL 
 
 ## Next steps
 
-1. `displaycaps capture`, with redaction, and Windows fixtures that replay on every OS.
-2. Decode through DXVA, opt-in.
-3. A run on real displays: SDR, HDR10, two monitors, a laptop's built-in panel and a hybrid laptop;
+1. Decode through DXVA, opt-in.
+2. A run on real displays: SDR, HDR10, two monitors, a laptop's built-in panel and a hybrid laptop;
    plugging and unplugging a display and switching HDR during a watch (each should give one event);
    and whether a monitor, its HDMI audio and its USB hub share a `pnp_container`, and two monitors of one model don't.
-4. Telling a laptop's eDP panel apart when Windows says only "internal", if a passive source does so reliably.
+3. Telling a laptop's eDP panel apart when Windows says only "internal", if a passive source does so reliably.
 
 ## Tested so far
 

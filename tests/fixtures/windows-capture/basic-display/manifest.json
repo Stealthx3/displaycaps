@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "tool_version": "1.2.0-dev",
+  "captured_at_ms": 1798689701267,
+  "sandbox": {
+    "snap": false,
+    "flatpak": false
+  },
+  "file_count": 0,
+  "commands": [
+    {
+      "name": "displaycaps-windows",
+      "argv": [
+        "(in-process)"
+      ],
+      "exit_code": 0,
+      "output_file": "displaycaps-windows.json"
+    }
+  ],
+  "redaction": [
+    "see docs/privacy.md"
+  ],
+  "notes": [
+    "Hand-made from the lab guest's facts (../../windows-facts/basic-display.json), in the form a capture has"
+  ]
+}

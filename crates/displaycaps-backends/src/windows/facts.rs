@@ -54,10 +54,10 @@ impl WindowsFacts {
     pub fn redact(&mut self) {
         use crate::compositor::facts::{from_hex, to_hex};
         for m in &mut self.monitors {
-            m.container_id = m
-                .container_id
-                .as_deref()
-                .map(displaycaps_model::redact::stable_hash);
+            // The null container stands for no unit, so it stays readable.
+            if let Some(hash) = m.container().map(displaycaps_model::redact::stable_hash) {
+                m.container_id = Some(hash);
+            }
             let Some(h) = m.edid_hex.as_deref() else {
                 continue;
             };
@@ -653,6 +653,12 @@ pub(crate) mod tests {
         f.redact();
         let shown = f.monitors[0].container_id.as_deref().unwrap();
         assert_eq!(shown, displaycaps_model::redact::stable_hash(&guid));
+        let mut f = WindowsFacts {
+            monitors: vec![m(NULL_CONTAINER)],
+            ..WindowsFacts::default()
+        };
+        f.redact();
+        assert_eq!(f.monitors[0].container(), None);
     }
 
     #[test]

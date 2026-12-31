@@ -1,0 +1,120 @@
+{
+  "os": {
+    "build": "26200",
+    "display_version": "25H2"
+  },
+  "app_container": false,
+  "allow_tearing": true,
+  "adapters": [
+    {
+      "luid": "0:9199",
+      "description": "Microsoft Basic Render Driver",
+      "vendor_id": 5140,
+      "device_id": 140,
+      "software": false,
+      "outputs": [
+        {
+          "device_name": "\\\\.\\DISPLAY1",
+          "attached_to_desktop": true,
+          "desktop_size": [
+            1280,
+            800
+          ],
+          "bits_per_color": 8,
+          "color_space": 0,
+          "chromaticities": null,
+          "min_luminance": null,
+          "max_luminance": null,
+          "max_full_frame_luminance": null,
+          "modes": [
+            {
+              "size": [
+                1280,
+                800
+              ],
+              "refresh": {
+                "numerator": 64,
+                "denominator": 1
+              },
+              "bits": [
+                8,
+                10
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "luid": "0:91d3",
+      "description": "Microsoft Basic Render Driver",
+      "vendor_id": 5140,
+      "device_id": 140,
+      "software": true,
+      "outputs": []
+    }
+  ],
+  "paths": [
+    {
+      "adapter_luid": "0:9199",
+      "adapter_path": "\\\\?\\ROOT#BasicDisplay#id1#{00000000-0000-0000-0000-000000000000}",
+      "source_name": "\\\\.\\DISPLAY1",
+      "source_size": [
+        1280,
+        800
+      ],
+      "monitor_name": null,
+      "monitor_path": "\\\\?\\DISPLAY#Default_Monitor#id2#{00000000-0000-0000-0000-000000000000}",
+      "output_technology": -1,
+      "refresh": {
+        "numerator": 64,
+        "denominator": 1
+      },
+      "signal": {
+        "pixel_rate": 4294967294,
+        "active": [
+          1280,
+          800
+        ],
+        "total": [
+          1280,
+          800
+        ],
+        "refresh": {
+          "numerator": 4294967294,
+          "denominator": 4294967294
+        },
+        "interlaced": false
+      },
+      "advanced_color": {
+        "supported": false,
+        "enabled": false,
+        "force_disabled": false,
+        "color_encoding": 0,
+        "bits_per_channel": 8
+      },
+      "sdr_white_level": 1000
+    }
+  ],
+  "drivers": [
+    {
+      "instance_id": "PCI\\VEN_1B36&DEV_0100&SUBSYS_00000000&REV_05\\id3",
+      "service": "QxlDod",
+      "version": "10.0.0.21000",
+      "provider": "Red Hat, Inc.",
+      "date": "11-20-2020"
+    },
+    {
+      "instance_id": "ROOT\\BASICDISPLAY\\id1",
+      "service": "BasicDisplay"
+    }
+  ],
+  "monitors": [
+    {
+      "instance_id": "DISPLAY\\DEFAULT_MONITOR\\id2",
+      "edid_hex": null,
+      "error": "RegQueryValueEx(EDID): 2",
+      "container_id": "sha256:0123456789abcdef"
+    }
+  ]
+}

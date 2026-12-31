@@ -21,7 +21,24 @@ use displaycaps_model::{
     Sandbox, SessionInfo, SessionKind, Source, UnknownReason, Value,
 };
 
-use facts::OsFacts;
+use facts::{OsFacts, WindowsFacts};
+
+use crate::root::SystemRoot;
+
+/// The capture entry (`commands/<name>.json`) that holds [`WindowsFacts`].
+pub const CAPTURED: &str = "displaycaps-windows";
+
+/// The display facts of a Windows capture, or why they can't be used; `None` for the live system
+/// and for captures of other systems. Plain data, so a Windows capture replays on every OS.
+pub(crate) fn captured(root: &SystemRoot) -> Option<Result<WindowsFacts, String>> {
+    let (cmd, out) = root.captured_command(CAPTURED)?;
+    Some(match out {
+        Some(b) => serde_json::from_slice(&b).map_err(|e| format!("{CAPTURED}.json: {e}")),
+        None => Err(cmd
+            .skipped
+            .unwrap_or_else(|| "the capture has no display facts".into())),
+    })
+}
 
 /// The environment layer on Windows.
 #[cfg_attr(not(windows), allow(dead_code))] // tested everywhere, used on Windows
