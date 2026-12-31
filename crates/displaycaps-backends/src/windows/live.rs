@@ -237,7 +237,10 @@ fn query() -> Result<Query, (String, Option<u32>)> {
             return Err((format!("QueryDisplayConfig: {}", r.0), Some(r.0)));
         }
     }
-    Err(("QueryDisplayConfig: the configuration kept changing".into(), None))
+    Err((
+        "QueryDisplayConfig: the configuration kept changing".into(),
+        None,
+    ))
 }
 
 /// Asks for one device information packet. `T` starts with the header (`#[repr(C)]`).

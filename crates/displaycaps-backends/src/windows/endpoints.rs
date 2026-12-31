@@ -456,7 +456,10 @@ mod tests {
             reason("GetDisplayConfigBufferSizes: 5", 5),
             UnknownReason::NoSession
         );
-        assert_eq!(reason("QueryDisplayConfig: 87", 87), UnknownReason::ReadError);
+        assert_eq!(
+            reason("QueryDisplayConfig: 87", 87),
+            UnknownReason::ReadError
+        );
     }
 
     #[test]
