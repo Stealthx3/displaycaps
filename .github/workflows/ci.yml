@@ -56,6 +56,13 @@ jobs:
             !*:*
       - name: Toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
+      # The next step, the search after the release build and the job "release-files" come from AudioCaps
+      # (audiocaps#53). rustc writes the full path of each dependency's source into the binaries; this
+      # shortens the runner's home directory in them. It adds to .cargo/config.toml's flags (crt-static);
+      # RUSTFLAGS would replace them.
+      - name: Keep the build machine's paths out of the binaries
+        shell: powershell
+        run: Add-Content $env:GITHUB_ENV "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=--remap-path-prefix=$env:USERPROFILE=\build"
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
@@ -76,11 +83,22 @@ jobs:
         run: |
           cargo build --release --locked -p displaycaps-cli
           cargo build --release --locked -p displaycaps-ffi
+      # Neither file may hold a home directory, as ASCII or UTF-16.
+      - name: No home directory in the binaries
+        shell: powershell
+        run: |
+          foreach ($f in 'displaycaps.exe', 'displaycaps.dll') {
+            $bytes = [IO.File]::ReadAllBytes("$PWD\target\release\$f")
+            $found = foreach ($e in [Text.Encoding]::GetEncoding(28591), [Text.Encoding]::Unicode) {
+              foreach ($skip in 0, 1) { [regex]::Matches($e.GetString($bytes, $skip, $bytes.Length - $skip), '(?i)[a-z]:[\\/]+users[\\/]+[\w.-]+') }
+            }
+            "$f`: $(@($found).Count) home directories"
+            if (@($found).Count) { @($found).Value | Sort-Object -Unique | Select-Object -First 5; exit 1 }
+          }
       # The zip, checked: no Visual C++ runtime needed, the CLI alone from Command Prompt and
       # PowerShell, and the C example built with MSVC against the package.
       - name: Package
         run: powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1
-      # The runner's display is the only live one the Windows tests see: name its connector.
       # The folder a person gets to test on real hardware, run without questions. The file they send
       # back must exist, hold a capture, and name neither the machine nor its user.
       - name: Hardware test kit
@@ -107,6 +125,7 @@ jobs:
       - name: Decode facts
         shell: pwsh
         run: target\release\displaycaps.exe decode-facts
+      # The runner's display is the only live one the Windows tests see: name its connector.
       - name: Live display connector
         shell: pwsh
         run: |
@@ -127,3 +146,42 @@ jobs:
           path: |
             target/dist/*.zip
             target/dist/*.zip.sha256
+  linux-package:
+    name: Linux release tarball
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # As in the lab: built in an Ubuntu 24.04 container (glibc 2.39), then checked from a clean folder.
+      - name: Portable build
+        run: bash scripts/build-portable.sh
+      - name: Package
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libdrm2 libwayland-client0 libdbus-1-3 libxcb1
+          bash scripts/package-release.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: displaycaps-linux-x86_64
+          path: |
+            target/dist/*.tar.gz
+            target/dist/*.tar.gz.sha256
+  release-files:
+    name: No personal data in the release files
+    needs: [windows, linux-package]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: Stealthx3/icesuite-devkit
+          ref: 49d1d758e7fc47155e865c56beac890e61859acc # icesuite-devkit#50; the first release with `pii archive` replaces it
+          path: target/devkit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: displaycaps-*
+          path: target/release-files
+          merge-multiple: true
+      # Unpacks both files and reads everything in them, compiled files too. Fails on a home directory and on
+      # anything it can't read. .pii-redaction.json's `allow` list applies.
+      - name: Search the release files
+        run: node target/devkit/bin/icesuite.mjs pii archive target/release-files/*.zip target/release-files/*.tar.gz
