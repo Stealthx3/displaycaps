@@ -86,7 +86,7 @@ Open items (not phase tasks):
 - [x] **10.1** Builds on Windows: Linux readers behind `cfg(target_os = "linux")`, schema 1.2.0 enum values, static runtime, a Windows CI job and package
 - [x] **10.2** Passive reader for `displaycaps windows-facts`: DXGI, display paths, Advanced Color, monitor EDIDs
 - [ ] **10.3** Endpoints in snapshots: sink chain, host hardware, driver and link layers; Windows presentation paths
-- [ ] **10.4** Mode lists and VRR from the EDID
+- [x] **10.4** Mode lists and VRR from the EDID
 - [ ] **10.5** Watch on display and device changes
 - [ ] **10.6** Capture with redaction; Windows fixtures that replay on every OS
 - [ ] **10.7** Decode through DXVA (opt-in)
