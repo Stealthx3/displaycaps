@@ -119,9 +119,8 @@ fn windows_facts_and_the_snapshot_name_the_same_build() {
     assert!(facts["displays"].is_array());
     // Nothing Linux-only is claimed to be missing: each display layer is read, says it isn't
     // read on Windows yet, or (run outside the desktop, as over SSH) that there is no session.
-    let no_desktop = facts["errors"]
-        .as_array()
-        .is_some_and(|e| e.iter().any(|e| e == "QueryDisplayConfig: 5"));
+    // Access denied (5) from either display-config call.
+    let no_desktop = facts["paths_error_code"] == 5;
     for l in snap["layers"].as_array().unwrap() {
         let state = &l["availability"]["state"];
         let reason = l["availability"]["reason"].as_str().unwrap_or("");

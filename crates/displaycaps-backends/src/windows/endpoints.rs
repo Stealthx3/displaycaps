@@ -108,11 +108,10 @@ pub(crate) fn endpoints(
     if facts.paths.is_empty() && !facts.errors.is_empty() {
         // The display paths weren't readable: nothing to list. Access denied (5) is a process
         // outside the interactive desktop, e.g. a service or an SSH session.
-        let no_desktop = facts.errors.iter().any(|e| e == "QueryDisplayConfig: 5");
-        let (reason, detail) = if no_desktop {
+        let (reason, detail) = if facts.no_desktop() {
             (
                 UnknownReason::NoSession,
-                "no interactive desktop: QueryDisplayConfig was denied (5)".to_string(),
+                format!("no interactive desktop: {}", facts.errors.join("; ")),
             )
         } else {
             (UnknownReason::ReadError, facts.errors.join("; "))
@@ -131,6 +130,8 @@ pub(crate) fn endpoints(
     let qdc = "QueryDisplayConfig (QDC_ONLY_ACTIVE_PATHS)";
     let mut out = vec![];
     let mut edid_trouble = false;
+    // An endpoint whose adapter DXGI doesn't list.
+    let mut adapter_missing = false;
     for (i, p) in facts.paths.iter().enumerate() {
         let ctype = connector_type(p.output_technology);
         let class = class(p.output_technology, &ctype);
@@ -216,6 +217,7 @@ pub(crate) fn endpoints(
             ep.layers.push(layer);
         }
         if lay(LayerKind::HostHardware) {
+            adapter_missing |= adapter.is_none();
             let detail = field(FieldGroup::Hardware).then(|| {
                 LayerDetail::HostHardware(HostDetail {
                     gpu: match adapter {
@@ -291,6 +293,7 @@ pub(crate) fn endpoints(
     for l in LAYERS.iter().filter(|l| lay(**l)) {
         let a = match l {
             LayerKind::SinkChain if edid_trouble => Availability::Partial,
+            LayerKind::HostHardware if adapter_missing => Availability::Partial,
             LayerKind::SinkChain | LayerKind::HostHardware => Availability::Read,
             LayerKind::Kms => Availability::Unknown {
                 reason: UnknownReason::NotExposed,
@@ -435,9 +438,10 @@ mod tests {
 
     #[test]
     fn unreadable_paths_make_the_layers_unknown() {
-        let reason = |err: &str| {
+        let reason = |err: &str, code: u32| {
             let f = WindowsFacts {
                 errors: vec![err.into()],
+                paths_error_code: Some(code),
                 ..WindowsFacts::default()
             };
             let (eps, avail) = endpoints(&f, &ProbeScope::everything(), &QuirkSet::default(), 7);
@@ -447,8 +451,23 @@ mod tests {
                 a => panic!("{a:?}"),
             }
         };
-        assert_eq!(reason("QueryDisplayConfig: 5"), UnknownReason::NoSession);
-        assert_eq!(reason("QueryDisplayConfig: 87"), UnknownReason::ReadError);
+        assert_eq!(reason("QueryDisplayConfig: 5", 5), UnknownReason::NoSession);
+        assert_eq!(
+            reason("GetDisplayConfigBufferSizes: 5", 5),
+            UnknownReason::NoSession
+        );
+        assert_eq!(
+            reason("QueryDisplayConfig: 87", 87),
+            UnknownReason::ReadError
+        );
+    }
+
+    #[test]
+    fn an_unlisted_adapter_makes_host_hardware_partial() {
+        let mut f = facts();
+        f.paths[1].adapter_luid = "0:9".into();
+        let (_, avail) = endpoints(&f, &ProbeScope::everything(), &QuirkSet::default(), 7);
+        assert_eq!(avail[&LayerKind::HostHardware], Availability::Partial);
     }
 
     #[test]
