@@ -57,9 +57,15 @@ them should turn CEC on in at most one library per probe.
 ## Captures
 
 `displaycaps capture` saves a system snapshot for bug reports and tests. Its existing redaction is
-recorded in each capture's `manifest.json`: MAC addresses become stable pseudo addresses (`02:`
-and five hash bytes); IPv4, IPv6, the host name and the user name are replaced; values under JSON
-keys containing `serial` are hashed; UUIDs and PCI subsystem ids are zeroed; and EDID serials are
-cleared with the checksums fixed. `displaycaps import` and `displaycaps check` scan for addresses
+recorded in each capture's `manifest.json`: MAC addresses become pseudo addresses (`02:` and
+a number); IPv4, IPv6, the host name and the user name are replaced; serials become
+`redacted-serial-1`, … wherever a program printed them, the monitor's description included; UUIDs and
+PCI subsystem ids are zeroed; and EDID serials are cleared, in files and in printed hex, with the
+checksums fixed. The numbers count from 1 in every capture, so they link no two captures. Live
+snapshots keep the hash. Before a file goes into the archive it is searched for what the rules should
+have caught, and one that still holds something is left out with the reason.
+
+Captures made by 1.0 and 1.1.0 have hashes, and can hold a monitor's serial in the output of Mutter,
+`xrandr`, `wayland-info` or `wlr-randr`. Make a new one before attaching it in public. `displaycaps import` and `displaycaps check` scan for addresses
 that weren't replaced. Anything further, for a capture that leaves the machine, is icereport's to
 censor.

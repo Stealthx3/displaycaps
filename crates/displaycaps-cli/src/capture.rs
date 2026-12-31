@@ -75,7 +75,12 @@ fn in_process(
         Ok(mut text) => {
             text.push('\n');
             let file = format!("{name}.json");
-            match fs::write(st.dir.join("commands").join(&file), st.redactor.text(&text)) {
+            let text = st.redactor.text(&text);
+            if let Some(why) = st.left(&text) {
+                rec.skipped = Some(why);
+                return rec;
+            }
+            match fs::write(st.dir.join("commands").join(&file), text) {
                 Ok(()) => {
                     rec.exit_code = Some(0);
                     rec.output_file = Some(file);
@@ -100,6 +105,17 @@ struct Staging {
 }
 
 impl Staging {
+    /// Why a masked text must not be written: what the search after the masking still finds in it.
+    fn left(&self, text: &str) -> Option<String> {
+        let left = self.redactor.left(text);
+        (!left.is_empty()).then(|| {
+            format!(
+                "left out, the masking missed something in it ({})",
+                left.join(", ")
+            )
+        })
+    }
+
     fn dest(&self, live: &Path) -> PathBuf {
         self.dir
             .join("root")
@@ -145,7 +161,12 @@ impl Staging {
             edid::redact_serials(&mut buf);
             buf
         } else if let Ok(text) = std::str::from_utf8(&buf) {
-            self.redactor.text(text).into_bytes()
+            let text = self.redactor.text(text);
+            if let Some(why) = self.left(&text) {
+                self.notes.push(format!("{}: {why}", live.display()));
+                return;
+            }
+            text.into_bytes()
         } else {
             self.notes.push(format!(
                 "binary file not redacted, skipped: {}",
@@ -244,6 +265,10 @@ fn run_command(
                 }
                 Err(_) => (format!("{name}.txt"), st.redactor.text(&text)),
             };
+            if let Some(why) = st.left(&data) {
+                rec.skipped = Some(why);
+                return rec;
+            }
             if !data.trim().is_empty()
                 && fs::write(st.dir.join("commands").join(&file), data).is_ok()
             {
@@ -405,26 +430,15 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
         commands.push(rec);
     }
     // This library's own decode reader (render nodes only), for fixtures to replay.
-    let name = displaycaps_backends::decode::CAPTURED;
-    let file = format!("{name}.json");
-    let mut rec = CapturedCommand {
-        name: name.to_string(),
-        argv: vec!["(in-process)".into()],
-        exit_code: None,
-        output_file: None,
-        skipped: None,
-    };
-    let mut text = serde_json::to_string_pretty(&displaycaps_backends::decode::live_facts())
-        .map_err(io::Error::other)?;
-    text.push('\n');
-    match fs::write(st.dir.join("commands").join(&file), st.redactor.text(&text)) {
-        Ok(()) => {
-            rec.exit_code = Some(0);
-            rec.output_file = Some(file);
-        }
-        Err(e) => rec.skipped = Some(format!("could not write {file}: {e}")),
-    }
-    commands.push(rec);
+    commands.push(in_process(
+        &mut st,
+        displaycaps_backends::decode::CAPTURED,
+        None,
+        || {
+            serde_json::to_string_pretty(&displaycaps_backends::decode::live_facts())
+                .map_err(|e| e.to_string())
+        },
+    ));
 
     let ddc_req = displaycaps_backends::runtime::DdcRequest {
         codes: vec![],
@@ -465,7 +479,8 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
         file_count: st.files,
         commands,
         redaction: RULES.iter().map(|s| s.to_string()).collect(),
-        notes: st.notes.clone(),
+        // They name paths, and a path can hold an address.
+        notes: st.notes.iter().map(|n| st.redactor.text(n)).collect(),
     };
     let mut m = serde_json::to_string_pretty(&manifest).map_err(io::Error::other)?;
     m.push('\n');
@@ -543,6 +558,29 @@ mod tests {
             0,
             "checksum fixed"
         );
+        let _ = fs::remove_dir_all(&st.dir);
+    }
+
+    #[test]
+    fn a_file_the_masking_missed_something_in_is_left_out() {
+        let mut st = staging("left");
+        st.redactor.serial("QX7731Z9");
+        let src = st.dir.join("live");
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("a"), "id=ABQX7731Z9CD\n").unwrap();
+        fs::write(src.join("b"), "id=QX7731Z9\n").unwrap();
+        st.copy(&src.join("a"));
+        st.copy(&src.join("b"));
+        assert_eq!(st.files, 1);
+        assert!(!st.dest(&src.join("a")).exists());
+        assert!(
+            st.notes[0].contains("left out") && st.notes[0].contains("(serial)"),
+            "{:?}",
+            st.notes
+        );
+        assert!(!st.notes[0].contains("QX7731Z9"));
+        let rec = in_process(&mut st, "facts", None, || Ok("ABQX7731Z9CD".into()));
+        assert!(rec.output_file.is_none() && rec.skipped.is_some());
         let _ = fs::remove_dir_all(&st.dir);
     }
 

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Copied from AudioCaps v1.0.0 (commit 24ef6cd) crates/audiocaps-cli/src/redact.rs; the Bluetooth
 // and sound-server specifics are dropped, the address, host, user and serial rules are kept. Numbering
-// per capture instead of hashing comes back from InputCaps (inputcaps#33).
+// per capture instead of hashing comes back from InputCaps (inputcaps#33), as do `MAC` and `mac_spans`
+// (inputcaps commit 7be8bee).
 //! Redaction of captured text and JSON before anything is written to disk.
 //!
 //! Rules (also recorded in each capture's manifest):
@@ -19,7 +20,7 @@
 //! Numbers count from 1 in every capture, in order of appearance: the same thing keeps its number
 //! within a capture, and the numbers link no two captures. A hash would.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use displaycaps_parse::edid;
@@ -30,7 +31,9 @@ use serde_json::Value as Json;
 static MAC: LazyLock<Regex> = LazyLock::new(|| {
     // No \b: addresses often follow `_` (`dev_AA_BB_…`), which is a word character.
     // Boundaries are checked by hand in `mac_spans`.
-    Regex::new(r"(?i)[0-9a-f]{2}([:_-])[0-9a-f]{2}(?:[:_-][0-9a-f]{2}){4}").expect("regex")
+    // One kind of separator: in `Pad_00:00:…` the `ad_` isn't part of the address.
+    Regex::new(r"(?i)[0-9a-f]{2}(?:(?::[0-9a-f]{2}){5}|(?:_[0-9a-f]{2}){5}|(?:-[0-9a-f]{2}){5})")
+        .expect("regex")
 });
 static UUID: LazyLock<Regex> = LazyLock::new(|| {
     // Device, board and filesystem UUIDs identify one machine (e.g. vulkaninfo's deviceUUID).
@@ -74,14 +77,24 @@ static IPV6: LazyLock<Regex> = LazyLock::new(|| {
 fn mac_spans(s: &str) -> Vec<(usize, usize)> {
     let b = s.as_bytes();
     let edge = |c: u8| c.is_ascii_hexdigit() || c == b':';
-    MAC.find_iter(s)
-        .filter(|m| {
-            let before = m.start().checked_sub(1).map(|i| b[i]);
-            let after = b.get(m.end()).copied();
-            !before.is_some_and(edge) && !after.is_some_and(edge)
-        })
-        .map(|m| (m.start(), m.end()))
-        .collect()
+    let mut spans = vec![];
+    let mut from = 0;
+    while let Some(m) = MAC.find_at(s, from) {
+        let before = m.start().checked_sub(1).map(|i| b[i]);
+        let after = b.get(m.end()).copied();
+        // In `Pad_AA_BB_…` the address starts one pair later than the first match.
+        let later = before.is_some_and(|c| c.is_ascii_alphanumeric())
+            && MAC
+                .find_at(s, m.start() + 3)
+                .is_some_and(|n| n.start() == m.start() + 3);
+        if later || before.is_some_and(edge) || after.is_some_and(edge) {
+            from = m.start() + 1;
+        } else {
+            spans.push((m.start(), m.end()));
+            from = m.end();
+        }
+    }
+    spans
 }
 
 /// Identity of the capturing machine, replaced wherever it appears.
@@ -262,6 +275,37 @@ impl Redactor {
         for (id, n) in seen {
             out = replace_word(&out, &id, &format!("{SERIAL}{n}"));
         }
+        out
+    }
+
+    /// What is still in a masked text, by kind and never by value: what [`leaks`] finds, and serials
+    /// in places the masking leaves alone. Long ones are looked for inside longer words and as hex
+    /// too.
+    pub fn left(&self, text: &str) -> Vec<String> {
+        let mut out: Vec<String> = leaks(text)
+            .iter()
+            .map(|l| l.rsplit_once(' ').map_or("something", |(kind, _)| kind))
+            .map(String::from)
+            .collect();
+        let lower = text.to_ascii_lowercase();
+        let packed: String = lower.split_whitespace().collect();
+        let hex = |s: &str| -> String { s.bytes().map(|b| format!("{b:02x}")).collect() };
+        let seen = self.numbers.lock().unwrap_or_else(PoisonError::into_inner);
+        let serials = seen.keys().filter(|(k, id)| *k == "serial" && distinct(id));
+        for (_, id) in serials {
+            // One like `00000001` stands in many harmless numbers.
+            if id.chars().collect::<BTreeSet<_>>().len() < 4 {
+                continue;
+            }
+            let inside = id.len() >= 8 && lower.contains(id);
+            let as_hex = id.len() >= 6
+                && (packed.contains(&hex(id)) || packed.contains(&hex(&id.to_ascii_uppercase())));
+            if inside || as_hex {
+                out.push("serial".into());
+            }
+        }
+        out.sort();
+        out.dedup();
         out
     }
 
@@ -455,6 +499,18 @@ mod tests {
         assert!(!s.contains("00_00_5E"), "{s}");
         assert!(leaks(&s).is_empty());
         assert_eq!(leaks("path dev_00_00_5E_00_53_13").len(), 1);
+        // After a word that ends in hex digits.
+        for sep in [":", "_", "-"] {
+            let name = format!(
+                "Vendor_Pad_{}-event",
+                ["00", "00", "5E", "00", "53", "13"].join(sep)
+            );
+            assert_eq!(leaks(&name).len(), 1, "{name}");
+            let masked = Redactor::default().text(&name);
+            let pseudo = ["02", "00", "00", "00", "00", "01"].join(sep);
+            assert_eq!(masked, format!("Vendor_Pad_{pseudo}-event"));
+            assert!(leaks(&masked).is_empty(), "{masked}");
+        }
         // Not an address: part of a longer hex/colon run.
         assert!(leaks("00:00:5e:00:53:13:77").is_empty()); // pii-scan: allow (synthetic addresses in a redaction test)
     }
@@ -590,6 +646,21 @@ mod tests {
         assert!(t.ends_with("\tBad serial: redacted-serial-3\n"), "{t}");
         assert_eq!(t.lines().count(), dump.lines().count());
         assert_eq!(Redactor::default().text(&t), t);
+    }
+
+    #[test]
+    fn what_the_masking_leaves_is_found() {
+        let r = Redactor::default();
+        r.serial("QX7731Z9");
+        // Inside a longer word, and as the bytes of an EDID that isn't printed as one.
+        assert_eq!(r.left(&r.text("id=ABqx7731z9CD")), ["serial"]);
+        assert_eq!(r.left(&r.text("data: 51583737 33315a39")), ["serial"]);
+        assert!(r.left(&r.text("serial QX7731Z9, model QX77")).is_empty());
+        let generic = Redactor::default();
+        generic.serial("00000001");
+        assert!(generic.left("id 900000001").is_empty());
+        // By kind, never by value.
+        assert_eq!(r.left("gateway 192.0.2.7"), ["ipv4"]); // pii-scan: allow (synthetic address in a redaction test)
     }
 
     #[test]
