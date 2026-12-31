@@ -646,6 +646,7 @@ mod tests {
         let _ = fs::remove_dir_all(&st.dir);
     }
 
+    #[cfg(unix)] // only Linux captures copy files; `dest` places Unix paths
     #[test]
     fn a_file_the_masking_missed_something_in_is_left_out() {
         let mut st = staging("left");
