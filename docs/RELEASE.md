@@ -38,6 +38,7 @@ Vulkan loader are opened at run time, only for the decode opt-in.
 | `scripts/gate.sh`: fmt, clippy `-D warnings`, tests, cargo-deny (also for fuzz), fuzz targets build, SPDX and provenance headers | to run on the final commit |
 | `scripts/gate-examples.sh`: C, C++, Python and C# give identical output on five fixtures; header current; soname; exports; valgrind | to run on the final commit |
 | `scripts/gate-sandbox.sh check`: Flatpak on GNOME, Plasma and Sway; strict snap on Ubuntu 24.04 (results in `packaging/README.md`) | to run on the final commit |
+| `scripts/check-passive.sh`: a capture and a probe under strace in a GNOME, Plasma and Sway session change nothing on screen; the captures hold no serial | to run on the final commit |
 | `scripts/package-release.sh`: the tarball builds; the C example built against the shipped files matches the in-tree build | to run on the final commit |
 | CI (`.github/workflows/ci.yml`): fmt, clippy, tests, header check on ubuntu-latest | to run on the final commit |
 | PII scan of the tree and the redaction check of the fixtures | clean |
