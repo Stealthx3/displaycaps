@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Copied from AudioCaps v1.2.0 crates/audiocaps-ffi/src/notify.rs; renamed for DisplayCaps.
+// Copied from AudioCaps main (commit e7a7113) crates/audiocaps-ffi/src/notify.rs; renamed for
+// DisplayCaps.
 //! The dispatch-mode wake-up: a non-blocking pipe on Unix (`dc_watch_fd` is its read end), an
 //! auto-reset event on Windows (`dc_watch_fd` is the event handle cast to `int`; kernel handles are
 //! 32-bit-safe, so the cast loses nothing).

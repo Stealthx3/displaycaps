@@ -34,7 +34,7 @@ mod i2c {
 
     fn none<T>() -> io::Result<T> {
         Err(io::Error::new(
-            io::ErrorKind::Unsupported,
+            io::ErrorKind::NotFound,
             "I2C devices exist on Linux only",
         ))
     }

@@ -425,7 +425,8 @@ fn cmd_windows_facts() -> Result<(), String> {
         #[serde(flatten)]
         facts: displaycaps_backends::windows::facts::WindowsFacts,
     }
-    let facts = displaycaps_backends::windows::live::read();
+    let mut facts = displaycaps_backends::windows::live::read();
+    facts.redact();
     let out = Out {
         displays: facts.displays(),
         facts,

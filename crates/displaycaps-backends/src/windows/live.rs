@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// `monitors`, `reg_binary`, `reg_string` and `app_container` are adapted from AudioCaps v1.2.0
-// crates/audiocaps-backends/src/wasapi/live.rs.
+// `monitors`, `reg_binary`, `reg_string` and `app_container` are adapted from AudioCaps main
+// (commit e7a7113) crates/audiocaps-backends/src/wasapi/live.rs.
 //! The live Windows reader. Everything here only asks:
 //!
 //! - DXGI: a factory, its adapters and outputs, and their descriptions. No Direct3D device is
@@ -380,10 +380,9 @@ fn monitors() -> Result<Vec<MonitorFacts>, String> {
         } {
             Ok(key) => {
                 match reg_binary(key, w!("EDID")) {
-                    Ok(mut b) => {
-                        displaycaps_parse::edid::redact_serials(&mut b);
-                        m.edid_hex = Some(b.iter().map(|x| format!("{x:02x}")).collect());
-                    }
+                    // Kept as read: the sink key comes from the raw EDID, as on Linux.
+                    // `WindowsFacts::redact` clears the serials before anything is printed.
+                    Ok(b) => m.edid_hex = Some(crate::compositor::facts::to_hex(&b)),
                     Err(e) => m.error = Some(e),
                 }
                 // SAFETY: the key came from SetupDiOpenDevRegKey.

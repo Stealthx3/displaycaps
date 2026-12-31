@@ -123,6 +123,13 @@ fn relative(path: &str) -> io::Result<PathBuf> {
                     "path must be normalized",
                 ));
             }
+            // On Windows `\` and a drive prefix would escape the root when pushed.
+            x if !cfg!(unix) && (x.contains('\\') || x.contains(':')) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "path segments can't hold '\\' or ':'",
+                ));
+            }
             x => rel.push(x),
         }
     }

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Adapted from AudioCaps v1.2.0 scripts/package-windows.ps1.
+# Adapted from AudioCaps main (commit e7a7113) scripts/package-windows.ps1.
 # Packages the Windows release zip from a release build, then checks it: the CLI reports the right
 # version, neither binary needs the Visual C++ runtime, the CLI runs by itself from Command Prompt and
 # PowerShell, and the C example builds with MSVC against the shipped header and import library and runs

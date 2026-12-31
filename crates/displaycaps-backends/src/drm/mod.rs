@@ -21,7 +21,7 @@ mod kms_live {
 
     pub(crate) fn read_card(_: &super::CardPlan) -> io::Result<super::kms::KmsCard> {
         Err(io::Error::new(
-            io::ErrorKind::Unsupported,
+            io::ErrorKind::NotFound,
             "KMS exists on Linux only",
         ))
     }
