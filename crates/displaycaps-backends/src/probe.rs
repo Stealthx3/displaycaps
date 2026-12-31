@@ -697,7 +697,10 @@ fn windows_endpoints(
     if !crate::windows::endpoints::in_scope(scope) {
         return (vec![], BTreeMap::new());
     }
-    let facts = crate::windows::live::read_for(scope.layers.includes(&LayerKind::SinkChain));
+    let edids = [LayerKind::SinkChain, LayerKind::Link]
+        .iter()
+        .any(|l| scope.layers.includes(l));
+    let facts = crate::windows::live::read_for(edids);
     let quirks = drm::quirks(root, opts);
     crate::windows::endpoints::endpoints(&facts, scope, &quirks, now)
 }

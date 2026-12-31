@@ -6,7 +6,9 @@
 # from a clean folder, on this system.
 # Output: target\dist\displaycaps-<version>-windows-x86_64.zip and its .sha256.
 # Run in the Windows dev guest, from the repository root:
-#   cargo build --release --locked -p displaycaps-cli -p displaycaps-ffi
+#   cargo build --release --locked -p displaycaps-cli
+#   cargo build --release --locked -p displaycaps-ffi
+#   (one command each: displaycaps.exe and displaycaps.dll would write the same .pdb)
 #   powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1
 $ErrorActionPreference = 'Stop'
 $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches[0].Groups[1].Value

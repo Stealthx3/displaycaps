@@ -987,6 +987,7 @@ pub(crate) fn endpoints(
                     frl: frl.clone(),
                     source: None,
                     with_detail: field(FieldGroup::Link),
+                    basis: link::KMS_BASIS,
                     now,
                 }),
                 (other, None) => LayerCapabilities {
