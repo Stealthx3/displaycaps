@@ -75,8 +75,8 @@ library's capture says nothing about the same number in another's. Live snapshot
 which the caps libraries join a monitor to its other devices. Captures made by 1.0 and 1.1 (Linux)
 have hashes, and can hold a monitor's serial in the output of Mutter, `xrandr`, `wayland-info` or
 `wlr-randr`; make a new one before attaching it in public. The monitor's and the GPU's model stay on Linux
-and on Windows, because the report needs them. Before the archive is written, the Windows documents
-are searched for what the rules should have caught, and one that still holds something is left out with
+and on Windows, because the report needs them. Before a file goes into the archive it is
+searched for what the rules should have caught, and one that still holds something is left out with
 the reason. `displaycaps import` and `displaycaps check` scan for addresses
 that weren't replaced. Anything further, for a capture that leaves the machine, is icereport's to
 censor.
