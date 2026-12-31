@@ -24,6 +24,7 @@ use crate::drm::{self, KmsRead, SysRead};
 use crate::environment::{self, Env};
 use crate::root::SystemRoot;
 use crate::runtime::{self, Backend, ProbeOptions, Task};
+use crate::windows::facts::WindowsFacts;
 
 /// Probes `root` within `scope` with no deadlines (fixtures, tests, tools). Applications use
 /// [`crate::Runtime`], which applies per-backend deadlines.
@@ -437,8 +438,10 @@ pub(crate) fn probe_after(
     let now = root.now_ms();
     let env = Env::for_probe(root, opts);
     let mut res = Results::default();
-    // Live on Windows the endpoints come from Windows' own display facts, not the Linux readers.
-    let win = cfg!(windows) && matches!(root, SystemRoot::Live);
+    // Live on Windows, and for a Windows capture on any system, the endpoints come from Windows'
+    // own display facts, not the Linux readers.
+    let captured = crate::windows::captured(root);
+    let win = captured.is_some() || (cfg!(windows) && matches!(root, SystemRoot::Live));
     let mut tasks: Vec<Box<dyn Task<Results> + '_>> = Vec::new();
     if scope.layers.includes(&LayerKind::Environment) {
         tasks.push(Box::new(EnvTask {
@@ -545,7 +548,7 @@ pub(crate) fn probe_after(
 
     let mut edids: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     let (mut endpoints, mut drm_avail) = if win {
-        windows_endpoints(root, scope, opts, now)
+        windows_endpoints(root, scope, opts, captured, now)
     } else if drm::in_scope(scope) {
         let quirks = if scope.layers.includes(&LayerKind::SinkChain)
             || scope.layers.includes(&LayerKind::Link)
@@ -639,7 +642,7 @@ pub(crate) fn probe_after(
             availability: (win && crate::windows::endpoints::LAYERS.contains(&layer))
                 .then(|| drm_avail.remove(&layer))
                 .flatten()
-                .or_else(|| elsewhere(layer, root))
+                .or_else(|| elsewhere(layer, root, win))
                 .unwrap_or_else(|| {
                     drm_avail
                         .remove(&layer)
@@ -683,12 +686,12 @@ pub(crate) fn probe_after(
     snap
 }
 
-/// Live on Windows: the endpoints from Windows' display facts, read for the layers in scope.
-#[cfg(windows)]
+/// The endpoints from Windows' display facts: a capture's, or read live for the layers in scope.
 fn windows_endpoints(
     root: &SystemRoot,
     scope: &ProbeScope,
     opts: &ProbeOptions,
+    captured: Option<Result<WindowsFacts, String>>,
     now: u64,
 ) -> (
     Vec<displaycaps_model::Endpoint>,
@@ -697,37 +700,41 @@ fn windows_endpoints(
     if !crate::windows::endpoints::in_scope(scope) {
         return (vec![], BTreeMap::new());
     }
-    let edids = [LayerKind::SinkChain, LayerKind::Link]
-        .iter()
-        .any(|l| scope.layers.includes(l));
-    let facts = crate::windows::live::read_for(crate::windows::live::Want {
-        edids,
-        containers: scope.fields.includes(&FieldGroup::Identity),
-        drivers: scope.layers.includes(&LayerKind::KernelDriver),
-    });
+    let facts = match captured {
+        Some(Ok(f)) => f,
+        Some(Err(e)) => WindowsFacts {
+            errors: vec![e],
+            ..WindowsFacts::default()
+        },
+        None => live_windows_facts(scope),
+    };
     let quirks = drm::quirks(root, opts);
     crate::windows::endpoints::endpoints(&facts, scope, &quirks, now)
 }
 
-#[cfg(not(windows))]
-fn windows_endpoints(
-    _: &SystemRoot,
-    _: &ProbeScope,
-    _: &ProbeOptions,
-    _: u64,
-) -> (
-    Vec<displaycaps_model::Endpoint>,
-    BTreeMap<LayerKind, Availability>,
-) {
-    (vec![], BTreeMap::new())
+#[cfg(windows)]
+fn live_windows_facts(scope: &ProbeScope) -> WindowsFacts {
+    let edids = [LayerKind::SinkChain, LayerKind::Link]
+        .iter()
+        .any(|l| scope.layers.includes(l));
+    crate::windows::live::read_for(crate::windows::live::Want {
+        edids,
+        containers: scope.fields.includes(&FieldGroup::Identity),
+        drivers: scope.layers.includes(&LayerKind::KernelDriver),
+    })
 }
 
-/// The live display layers on a system other than Linux: not read yet, whatever the Linux readers
-/// found missing.
-fn elsewhere(layer: LayerKind, root: &SystemRoot) -> Option<Availability> {
-    let skip = cfg!(target_os = "linux")
-        || !matches!(root, SystemRoot::Live)
-        || layer == LayerKind::Environment;
+/// Never asked for off Windows: only a capture has Windows facts there.
+#[cfg(not(windows))]
+fn live_windows_facts(_: &ProbeScope) -> WindowsFacts {
+    WindowsFacts::default()
+}
+
+/// The display layers of a system other than Linux (`win`: Windows, live or captured): not read
+/// yet, whatever the Linux readers found missing.
+fn elsewhere(layer: LayerKind, root: &SystemRoot, win: bool) -> Option<Availability> {
+    let live_elsewhere = !cfg!(target_os = "linux") && matches!(root, SystemRoot::Live);
+    let skip = !(win || live_elsewhere) || layer == LayerKind::Environment;
     (!skip).then(|| Availability::Unknown {
         reason: UnknownReason::NotImplemented,
         detail: Some("not read on this system yet".into()),
@@ -775,6 +782,40 @@ mod tests {
 
     fn avail(s: &Snapshot, l: LayerKind) -> &Availability {
         &s.layers.iter().find(|x| x.layer == l).unwrap().availability
+    }
+
+    /// A Windows capture replays on every OS, from its display facts alone.
+    #[test]
+    fn a_windows_capture_replays_anywhere() {
+        let dir = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/windows-capture/basic-display"
+        );
+        let root = SystemRoot::fixture(dir).unwrap();
+        let s = probe(&root, &ProbeScope::everything());
+        let env = s.environment.as_ref().unwrap();
+        assert_eq!(env.os.known().unwrap().id, "windows");
+        assert_eq!(s.endpoints.len(), 1);
+        let e = &s.endpoints[0];
+        assert_eq!(e.id.0, r"win:DISPLAY\Default_Monitor\id2");
+        let state = |k| {
+            let l = s.layers.iter().find(|l| l.layer == k).unwrap();
+            l.availability.clone()
+        };
+        assert_eq!(state(LayerKind::KernelDriver), Availability::Read);
+        assert_eq!(state(LayerKind::Compositor), Availability::Read);
+        assert!(matches!(
+            state(LayerKind::Decode),
+            Availability::Unknown {
+                reason: UnknownReason::NotImplemented,
+                ..
+            }
+        ));
+        let codes: Vec<_> = s.findings.iter().map(|f| f.code.0.as_str()).collect();
+        assert_eq!(codes, ["EDID_MISSING"]);
+        // The capture's hash of the container is passed on, not hashed again.
+        let json = serde_json::to_string(&e.correlation).unwrap();
+        assert!(json.contains("sha256:0123456789abcdef"), "{json}");
     }
 
     #[test]

@@ -89,13 +89,73 @@ fn probe_rejects_unknown_options_and_layers() {
     );
 }
 
+/// Every file under `dir`, as lossy text.
+#[cfg(windows)]
+fn all_text(dir: &std::path::Path) -> String {
+    let mut out = String::new();
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        if e.path().is_dir() {
+            out += &all_text(&e.path());
+        } else {
+            out += &String::from_utf8_lossy(&std::fs::read(e.path()).unwrap());
+        }
+    }
+    out
+}
+
+/// A capture of this machine names neither it nor its user, and replays its displays.
 #[cfg(windows)]
 #[test]
-fn capture_says_it_is_not_there_yet() {
+fn windows_capture_is_masked_and_replays() {
     let t = temp("capture");
-    let out = bin().args(["capture", "--out"]).arg(&t).output().unwrap();
-    assert!(!out.status.success());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("windows-facts"));
+    let run = |args: &[&std::ffi::OsStr]| {
+        let out = bin().args(args).output().unwrap();
+        assert!(
+            out.status.success(),
+            "{args:?} {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let tarball = run(&["capture".as_ref(), "--out".as_ref(), t.as_ref()]);
+    let fixture = t.join("fixture");
+    // The import checks the masking too.
+    run(&["import".as_ref(), tarball.trim().as_ref(), fixture.as_ref()]);
+
+    let facts: serde_json::Value = serde_json::from_str(&run(&["windows-facts".as_ref()])).unwrap();
+    let mut originals: Vec<String> = ["COMPUTERNAME", "USERNAME"]
+        .iter()
+        .filter_map(|k| std::env::var(k).ok())
+        .collect();
+    for (list, key) in [("monitors", "instance_id"), ("drivers", "instance_id")] {
+        for d in facts[list].as_array().into_iter().flatten() {
+            let id = d[key].as_str().unwrap();
+            // `0000` and the like name nothing.
+            if let Some(tail) = id.rsplit('\\').next().filter(|x| x.len() > 4) {
+                originals.push(tail.to_string());
+            }
+        }
+    }
+    let text = all_text(&fixture).to_lowercase();
+    let words: Vec<&str> = text.split(|c: char| !c.is_alphanumeric()).collect();
+    for o in originals {
+        // A short account name (`lab`) can be part of an ordinary word.
+        let o = o.to_lowercase();
+        let found = if o.len() > 4 {
+            text.contains(&o)
+        } else {
+            words.contains(&o.as_str())
+        };
+        assert!(!found, "{o} is in the capture");
+    }
+
+    let replay: serde_json::Value =
+        serde_json::from_str(&run(&["replay".as_ref(), fixture.as_ref()])).unwrap();
+    assert_eq!(replay["environment"]["os"]["value"]["id"], "windows");
+    assert_eq!(
+        replay["endpoints"].as_array().map_or(0, Vec::len),
+        facts["displays"].as_array().map_or(0, Vec::len)
+    );
     let _ = std::fs::remove_dir_all(&t);
 }
 

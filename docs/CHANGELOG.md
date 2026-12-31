@@ -38,6 +38,8 @@ the schema version.
 - Windows, from the first run on a signed-in desktop: timing a driver leaves unspecified is unknown instead of a wrong rate;
   the driver layer finds Windows' Basic Display adapter and marks it (`fallback`, new in schema 1.2.0); a display
   without an EDID on a connector Windows can't name gives `EDID_MISSING` instead of advice about a cable.
+- Windows: `displaycaps capture` saves the display facts, masked before they are written (device instance ids, board
+  ids, serials, container ids, computer and user names), and a Windows capture replays on every OS.
 - `scripts/package-windows.ps1` and a Windows CI job.
 
 ## [1.1.0] - 2026-12-30

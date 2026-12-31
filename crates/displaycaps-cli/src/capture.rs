@@ -20,6 +20,9 @@
 //! `vulkaninfo --summary` and this library's own decode facts, `displaycaps-decode.json` (render
 //! nodes only: no device is created and nothing is decoded). A tool that isn't installed is recorded as skipped.
 //!
+//! On Windows it saves this library's own display facts instead (`displaycaps-windows.json`), masked
+//! by [`crate::windows`]. A Windows capture replays on every OS.
+//!
 //! Opt-in (`--ddc`, `--cec`): this library's DDC/CI facts (`displaycaps-ddc.json`: the default VCP
 //! features and the capabilities string of each connected monitor, read with Get VCP Feature
 //! only) and CEC facts (`displaycaps-cec.json`: query messages on configured adapters only). These
@@ -327,12 +330,6 @@ fn copy_gpu(st: &mut Staging, card: &Path) {
 
 /// Runs a capture and returns the tarball path.
 pub fn capture(opts: &Options) -> io::Result<PathBuf> {
-    if cfg!(windows) {
-        return Err(io::Error::new(
-            io::ErrorKind::Unsupported,
-            "capture isn't available on Windows yet; `displaycaps windows-facts` prints what is read",
-        ));
-    }
     let now_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -346,6 +343,18 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
     }
     fs::create_dir_all(dir.join("root"))?;
     fs::create_dir_all(dir.join("commands"))?;
+
+    if cfg!(windows) {
+        let mut st = Staging {
+            dir,
+            redactor: crate::windows::redactor(|k| std::env::var(k).ok()),
+            files: 0,
+            seen: BTreeSet::new(),
+            notes: vec![],
+        };
+        let commands = windows_commands(&mut st, opts);
+        return finish(opts, &st, &base, now_ms, commands, crate::windows::RULES);
+    }
 
     let host = fs::read_to_string("/proc/sys/kernel/hostname").ok();
     let user = std::env::var("USER")
@@ -495,6 +504,53 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
         },
     ));
 
+    finish(opts, &st, &base, now_ms, commands, &[])
+}
+
+/// What a Windows capture holds: this library's display facts, masked, for replay on every OS.
+fn windows_commands(st: &mut Staging, opts: &Options) -> Vec<CapturedCommand> {
+    let mut rec = CapturedCommand {
+        name: displaycaps_backends::windows::CAPTURED.to_string(),
+        argv: vec!["(in-process)".into()],
+        exit_code: None,
+        output_file: None,
+        skipped: None,
+    };
+    let file = format!("{}.json", rec.name);
+    let written = crate::windows::live()
+        .and_then(|f| crate::windows::document(f, &st.redactor))
+        .and_then(|t| {
+            fs::write(st.dir.join("commands").join(&file), t + "\n")
+                .map_err(|e| format!("could not write {file}: {e}"))
+        });
+    match written {
+        Ok(()) => {
+            rec.exit_code = Some(0);
+            rec.output_file = Some(file);
+        }
+        Err(e) => {
+            rec.exit_code = Some(1);
+            rec.skipped = Some(e);
+        }
+    }
+    for (asked, what) in [(opts.ddc, "--ddc"), (opts.cec, "--cec")] {
+        if asked {
+            st.notes
+                .push(format!("{what} was asked for: not read on Windows"));
+        }
+    }
+    vec![rec]
+}
+
+/// Writes the manifest (`rules`: the redaction rules besides the common ones) and the tarball.
+fn finish(
+    opts: &Options,
+    st: &Staging,
+    base: &str,
+    now_ms: u64,
+    commands: Vec<CapturedCommand>,
+    rules: &[&str],
+) -> io::Result<PathBuf> {
     let manifest = Manifest {
         format: CAPTURE_FORMAT,
         tool_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -506,16 +562,16 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
         },
         file_count: st.files,
         commands,
-        redaction: RULES.iter().map(|s| s.to_string()).collect(),
+        redaction: RULES.iter().chain(rules).map(|s| s.to_string()).collect(),
         notes: st.notes.clone(),
     };
     let mut m = serde_json::to_string_pretty(&manifest).map_err(io::Error::other)?;
     m.push('\n');
-    fs::write(dir.join("manifest.json"), m)?;
+    fs::write(st.dir.join("manifest.json"), m)?;
 
     let tarball = opts.out_dir.join(format!("{base}.tar.gz"));
-    crate::archive::write(&dir, &base, &tarball)?;
-    fs::remove_dir_all(&dir)?;
+    crate::archive::write(&st.dir, base, &tarball)?;
+    fs::remove_dir_all(&st.dir)?;
     Ok(tarball)
 }
 

@@ -72,6 +72,10 @@ pub(crate) fn environment(root: &SystemRoot, env: &Env, now: u64) -> Environment
         use crate::windows::{environment, live};
         return environment(live::os().as_ref(), live::app_container(), now);
     }
+    if let Some(facts) = crate::windows::captured(root) {
+        let f = facts.unwrap_or_default();
+        return crate::windows::environment(f.os.as_ref(), f.app_container, now);
+    }
     // Inside Flatpak, /etc/os-release describes the runtime; the host's is at /run/host.
     let candidates: &[&str] = if root.exists("/.flatpak-info") {
         &[

@@ -7,6 +7,7 @@ mod archive;
 mod capture;
 mod redact;
 mod timefmt;
+mod windows;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
