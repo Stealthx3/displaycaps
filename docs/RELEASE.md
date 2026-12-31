@@ -61,12 +61,15 @@ The files the maintainer tests are the files that ship, because two MSVC builds 
 5. A fix that comes out of the test, or any other change to a file in a package, means a new CI run, the gates again, a
    new bundle and a new test.
 6. After the test: the release notes say what it covered and on which build (commit and CI run) instead of "never been
-   tried", and name both packages' SHA-256. The gates' and the test's results go into the table above. These pages are in
-   neither package.
+   tried", and name both packages' SHA-256. `docs/release-notes/v1.2.0.build` names the tested build in two lines,
+   `commit <full sha>` and `run <CI run id>`. The gates' and the test's results go into the table above. These pages are
+   in neither package. CI builds this last commit too, but those new packages are not the ones that ship.
 7. The maintainer says yes to the release. The coordinating session merges the pull request, tags `v1.2.0` on that
    `main` commit and pushes the tag.
-8. `.github/workflows/release.yml` checks that the tagged commit has the files that were built, takes the two packages
-   from that run, checks them against the notes and publishes the release. It stops if anything differs.
+8. `.github/workflows/release.yml` runs `scripts/release-packages.sh`, which takes the two packages of the named run. It
+   stops unless that run passed for the named commit, the tagged commit has the same files apart from the pages above,
+   and the notes name both packages. Then the workflow publishes the release. The script can be tried before the merge,
+   with `PR_HEAD` set.
 
 **If the test takes longer than 90 days:** GitHub deletes the packages of a run after 90 days, and the workflow then stops.
 Running CI again makes new files, which nobody has tested. The copies kept next to the bundle can still be published by
