@@ -46,7 +46,7 @@ Three points that are easy to get wrong:
 
 ## Next steps
 
-1. The rest of the endpoint layers: `link` (from the signal timing) and `kernel_driver`. The desktop compositor's
+1. The driver layer (`kernel_driver`). The desktop compositor's
    layer (DWM) and Windows' presentation paths need new schema values; the Linux ones don't fit.
 2. The modes Windows itself offers (the EDID's modes and VRR range are already in the sink chain).
 3. Change events (`WM_DISPLAYCHANGE` and device arrival) for the watch.
