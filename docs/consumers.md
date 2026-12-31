@@ -96,7 +96,9 @@ preferred path for this session and content. On Windows the paths are `dxgi_flip
   that is a whole multiple of the frame rate, 1000/1001 rates included), `color_format` and
   `bit_depth` (what the driver would put on the link), `hdr` (the format to render for, absent for
   SDR), `target_peak_nits`, `compromises` (what it gives up) and `unverified` (what it couldn't
-  check, such as the GPU's link limits).
+  check, such as the GPU's link limits). On Windows, `changes_desktop_mode` is `true` when the mode isn't the
+  desktop's and the path is composed (`dxgi_flip_hdr`, `dxgi_flip`, `gdi`): your window alone can't use it, and
+  switching changes the desktop for every window. Ask the user first, and switch back afterwards.
 
 Both need the `effective` field group in the probe's scope. Passing your content in the probe
 options (`"content": {…}`) also adds a recommendation per endpoint and the content findings

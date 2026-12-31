@@ -439,12 +439,29 @@
             ]
           },
           {
-            "intersects": [
-              "e.session",
-              [
-                "wayland",
-                "windows"
-              ]
+            "any": [
+              {
+                "eq": [
+                  "e.session",
+                  "wayland"
+                ]
+              },
+              {
+                "all": [
+                  {
+                    "eq": [
+                      "e.session",
+                      "windows"
+                    ]
+                  },
+                  {
+                    "eq": [
+                      "e.compositor.hdr_available",
+                      true
+                    ]
+                  }
+                ]
+              }
             ]
           }
         ]

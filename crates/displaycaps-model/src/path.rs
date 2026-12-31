@@ -40,6 +40,17 @@ pub enum PresentationPath {
 }
 
 impl PresentationPath {
+    /// Every path, on any system.
+    pub const ALL: [PresentationPath; 8] = [
+        Self::WaylandColorManaged,
+        Self::Wayland,
+        Self::X11,
+        Self::DirectKms,
+        Self::DxgiFlipHdr,
+        Self::DxgiFlip,
+        Self::DxgiExclusiveFullscreen,
+        Self::Gdi,
+    ];
     /// The paths on Linux.
     pub const LINUX: [PresentationPath; 4] = [
         Self::WaylandColorManaged,
@@ -266,4 +277,8 @@ pub struct Recommendation {
     /// What could not be checked, e.g. the GPU's link limits (the sink's were assumed).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unverified: Vec<String>,
+    /// The mode isn't the desktop's and the path is composed, so using it means switching the
+    /// whole desktop, not just the application's window. Stated on Windows. Added in 1.2.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub changes_desktop_mode: bool,
 }

@@ -32,8 +32,9 @@ the schema version.
 - Windows: a display output that refuses the 10-bit mode list keeps its 8-bit modes.
 - Windows: the compositor layer is DWM's state (desktop mode, HDR, wide colour, SDR white, bit depth), and each
   endpoint has effective sets and path reports for `dxgi_flip_hdr`, `dxgi_flip`, `dxgi_exclusive_fullscreen` and
-  `gdi`. `HDR_AVAILABLE_NOT_ENABLED` now fires on Windows too. New in schema 1.2.0: those four presentation
-  paths, the hop `display_driver` and the compositor `dwm`.
+  `gdi`. `HDR_AVAILABLE_NOT_ENABLED` now fires on Windows too, when Windows offers HDR for the display. New in
+  schema 1.2.0: those four presentation paths, the hop `display_driver`, the compositor `dwm`, the compositor
+  layer's `hdr_available` and `composition_bit_depth`, and a recommendation's `changes_desktop_mode`.
 - `scripts/package-windows.ps1` and a Windows CI job.
 
 ## [1.1.0] - 2026-12-30

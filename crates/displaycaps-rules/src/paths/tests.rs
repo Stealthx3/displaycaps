@@ -194,7 +194,10 @@ fn windows(hdr_on: bool) -> Snapshot {
             c.mode = Some(Value::measured(desktop.clone(), p.clone()));
             c.hdr_enabled = Some(Value::measured(hdr_on, p.clone()));
             c.wide_color_enabled = Some(Value::measured(hdr_on, p.clone()));
-            c.max_bpc = Some(Value::measured(if hdr_on { 10 } else { 8 }, p.clone()));
+            c.max_bpc = Some(Value::measured(10, p.clone()));
+            c.hdr_available = Some(Value::measured(true, p.clone()));
+            c.composition_bit_depth =
+                Some(Value::inferred(if hdr_on { 16 } else { 8 }, p.clone()));
             c.image_description = None;
             c.hdr = hdr_on.then(|| {
                 Value::measured(
@@ -230,9 +233,11 @@ fn windows_endpoints_get_windows_paths() {
         assert_eq!(hdr(eff(e, p)), [HdrFormat::Hdr10], "{p:?}");
         assert_eq!(depths(eff(e, p)), [8, 10], "{p:?}");
     }
-    for p in [P::DxgiFlip, P::Gdi] {
+    // SDR paths: with Advanced Color on, DWM composes in FP16, so a 10-bit swap chain keeps its
+    // bits; GDI is 8 bits either way.
+    for (p, bits) in [(P::DxgiFlip, vec![8, 10]), (P::Gdi, vec![8])] {
         assert!(hdr(eff(e, p)).is_empty(), "{p:?}");
-        assert_eq!(depths(eff(e, p)), [8], "{p:?}");
+        assert_eq!(depths(eff(e, p)), bits, "{p:?}");
     }
     // The modes are the ones Windows offers.
     let x = eff(e, P::DxgiFlip);
@@ -255,6 +260,52 @@ fn windows_endpoints_get_windows_paths() {
             field: FieldGroup::Hdr
         }));
     }
+    // Advanced Color off: composed paths are 8 bits.
+    for p in [P::DxgiFlipHdr, P::DxgiFlip, P::Gdi] {
+        assert_eq!(depths(eff(e, p)), [8], "{p:?}");
+    }
+    assert_eq!(depths(eff(e, P::DxgiExclusiveFullscreen)), [8, 10]);
+
+    // Not known whether it is on: nothing is cut, and the set says it is partial.
+    let mut s = windows(false);
+    dwm(&mut s).composition_bit_depth = None;
+    let sets = effective_sets(&s, &s.endpoints[0]);
+    let x = sets
+        .iter()
+        .find(|x| x.presentation_path == P::DxgiFlip)
+        .unwrap();
+    assert_eq!(depths(x), [8, 10]);
+    assert_eq!(x.availability, Availability::Partial);
+}
+
+fn dwm(s: &mut Snapshot) -> &mut CompositorOutput {
+    s.endpoints[0]
+        .layers
+        .iter_mut()
+        .find_map(|l| match &mut l.detail {
+            Some(LayerDetail::Compositor(c)) => Some(c),
+            _ => None,
+        })
+        .unwrap()
+}
+
+#[test]
+fn another_mode_on_a_composed_windows_path_changes_the_desktop() {
+    use crate::recommend::best_mode_for;
+    let mut s = windows(false);
+    let c = ContentRequest::default();
+    let changes = |s: &Snapshot, p| {
+        best_mode_for(s, &s.endpoints[0].id, p, &c)
+            .unwrap()
+            .changes_desktop_mode
+    };
+    // The desktop runs the one mode Windows offers.
+    assert!(!changes(&s, PresentationPath::DxgiFlip));
+    if let Some(Value::Known { value: m, .. }) = &mut dwm(&mut s).mode {
+        m.refresh_millihz += 5_000;
+    }
+    assert!(changes(&s, PresentationPath::DxgiFlip));
+    assert!(!changes(&s, PresentationPath::DxgiExclusiveFullscreen));
 }
 
 #[test]
@@ -271,13 +322,13 @@ fn windows_reports_name_the_display_driver_and_hdr_off() {
     let r = report(&s, e, eff(e, path), Some(&c));
     let kinds: Vec<_> = r.hops.iter().map(|h| h.kind).collect();
     assert!(kinds.contains(&HopKind::DisplayDriver) && !kinds.contains(&HopKind::KmsDriver));
-    let dwm = r
+    let hop = r
         .hops
         .iter()
         .find(|h| h.kind == HopKind::Compositor)
         .unwrap();
     assert_eq!(
-        dwm.losses[0].finding.as_ref().map(|f| f.0.as_str()),
+        hop.losses[0].finding.as_ref().map(|f| f.0.as_str()),
         Some("HDR_AVAILABLE_NOT_ENABLED")
     );
     assert!(matches!(
@@ -287,6 +338,20 @@ fn windows_reports_name_the_display_driver_and_hdr_off() {
             ..
         }
     ));
+    // Windows offers no HDR switch for the display: no advice to turn on what isn't there.
+    let mut none = s.clone();
+    dwm(&mut none).hdr_available = Some(Value::measured(
+        false,
+        derived(LayerKind::Compositor, 7, "test"),
+    ));
+    let e2 = &none.endpoints[0];
+    let r = report(&none, e2, eff(e2, path), Some(&c));
+    let hop = r
+        .hops
+        .iter()
+        .find(|h| h.kind == HopKind::Compositor)
+        .unwrap();
+    assert_eq!(hop.losses[0].finding, None);
     // Exclusive fullscreen isn't composed.
     let x = eff(e, PresentationPath::DxgiExclusiveFullscreen);
     let r = report(&s, e, x, None);

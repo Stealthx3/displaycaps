@@ -191,7 +191,8 @@ fn path_state(
     }
 }
 
-fn is_compositor_path(p: PresentationPath) -> bool {
+/// Whether the compositor composes the path's surfaces into its own mode.
+pub(crate) fn is_compositor_path(p: PresentationPath) -> bool {
     !matches!(
         p,
         PresentationPath::DirectKms | PresentationPath::DxgiExclusiveFullscreen
@@ -482,10 +483,6 @@ fn effective(s: &Snapshot, e: &Endpoint, path: PresentationPath) -> EffectiveSet
             if acc.narrow_colorimetry() {
                 acc.limit(LayerKind::Compositor, FieldGroup::Colorimetry);
             }
-            // These paths are 8 bits on Windows.
-            if win && acc.cap_depth(8) {
-                acc.limit(LayerKind::Compositor, FieldGroup::ColorFormats);
-            }
         } else {
             let hdr_on = c.and_then(|c| known(&c.hdr_enabled)).copied();
             let wide_on = c
@@ -521,6 +518,23 @@ fn effective(s: &Snapshot, e: &Endpoint, path: PresentationPath) -> EffectiveSet
             }
             if wide_on == Some(false) && acc.narrow_colorimetry() {
                 acc.limit(LayerKind::Compositor, FieldGroup::Colorimetry);
+            }
+        }
+        // Windows: a window keeps no more bits than DWM composes in (8 without Advanced Color, FP16
+        // with it). GDI surfaces are 8 bits either way.
+        if win && composed {
+            let max = if path == PresentationPath::Gdi {
+                Some(8)
+            } else {
+                c.and_then(|c| known(&c.composition_bit_depth)).copied()
+            };
+            match max {
+                Some(max) => {
+                    if acc.cap_depth(max) {
+                        acc.limit(LayerKind::Compositor, FieldGroup::ColorFormats);
+                    }
+                }
+                None => acc.partial = true,
             }
         }
         if let Some(c) = c.filter(|_| composed) {
@@ -931,12 +945,19 @@ pub fn report(
                 .and_then(|s| known(&s.video.hdr))
                 .is_some_and(|h| !h.formats.is_empty())
         {
+            // Windows can offer no switch for a display that takes HDR (the port, the GPU, a
+            // switch in between, or battery power).
+            let there = !win || known(&c.hdr_available) == Some(&true);
             losses.push(Loss {
                 kind: LossKind::Hdr,
-                detail: "the compositor's HDR mode is off".into(),
-                finding: Some(displaycaps_model::FindingCode(
-                    "HDR_AVAILABLE_NOT_ENABLED".into(),
-                )),
+                detail: if there {
+                    "the compositor's HDR mode is off".into()
+                } else {
+                    "HDR is off, and Windows doesn't offer it for this display".into()
+                },
+                finding: there.then(|| {
+                    displaycaps_model::FindingCode("HDR_AVAILABLE_NOT_ENABLED".into())
+                }),
             });
         }
         if let (Some(want), Some(max)) = (

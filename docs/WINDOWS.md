@@ -69,15 +69,19 @@ These values are additive in schema 1.2.0, and the owner can still veto them unt
 | Value | How the app presents | Effective set |
 | --- | --- | --- |
 | `dxgi_flip_hdr` | A DXGI flip-model swap chain with an HDR colour space: FP16 scRGB, or R10G10B10A2 with `DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020` (HDR10) | HDR10 and wide colour when Windows HDR is on for the display. When it is off, DWM clips the content to SDR, as Microsoft documents. The set is then SDR, with the finding `HDR_AVAILABLE_NOT_ENABLED`, the code Linux uses for the same case: an HDR sink with the compositor's HDR off |
-| `dxgi_flip` | A DXGI flip-model swap chain in sRGB (SDR), windowed or borderless. DWM composes it or flips it directly (independent flip, overlay planes), and the picture is the same either way | SDR, 8 bits |
-| `dxgi_exclusive_fullscreen` | Legacy exclusive fullscreen (`SetFullscreenState`): the app takes the output and sets the mode itself, like `direct_kms` | HDR only if the app sets an HDR colour space itself, and only with Windows HDR on |
+| `dxgi_flip` | A DXGI flip-model swap chain in sRGB (SDR), windowed or borderless. DWM composes it or flips it directly (independent flip, overlay planes), and the picture is the same either way | SDR. 8 bits while Advanced Color is off, because DWM then composes in 8 bits. With HDR or automatic colour management on it composes in FP16, so a 10-bit swap chain keeps its bits. If Windows doesn't say which, nothing is cut and the set is `partial` |
+| `dxgi_exclusive_fullscreen` | Legacy exclusive fullscreen (`SetFullscreenState`) with a flip-model swap chain: the app takes the output and sets the mode itself, like `direct_kms` | HDR only if the app sets an HDR colour space itself, and only with Windows HDR on |
 | `gdi` | GDI or blt-model presentation: legacy windows, and DXGI's blt swap effects | SDR, 8 bits. Microsoft documents that HDR formats and colour spaces need the flip model, and are otherwise composed and clipped to SDR |
 
 How the sets are worked out:
+- **Another mode switches the whole desktop.** On the composed paths (all but exclusive fullscreen) every mode Windows offers is listed, but the window is shown in the desktop's mode. Using another one means changing the desktop for every window, so a player shouldn't treat 23.976 Hz as simply being there. A recommendation for such a mode has `changes_desktop_mode` set.
+- **HDR may have no switch.** Windows can refuse HDR for a display that takes it (an older HDMI port, a KVM, an older GPU, battery power). `hdr_available` in the compositor layer says whether Windows offers it, and `HDR_AVAILABLE_NOT_ENABLED` fires only when it does.
 - **Modes** are the ones Windows offers (driver layer, source `os`) on every path, as Linux uses KMS' list. The mode the desktop runs is in the compositor layer.
 - **The compositor layer** is DWM's state (`CompositorKind` `dwm`): the desktop mode, HDR (a PQ desktop colour space), wide colour, SDR white, bit depth and luminance.
 - **Path reports** have the hop `display_driver`, the kernel display driver without KMS (WDDM). Linux keeps `kms_driver`. Past DWM the mode is inferred, because the GPU can scale the desktop to another signal.
 - **HDR10+ and Dolby Vision** are left out of the sets, and a content question about them is answered `unknown`: nothing Windows states says whether their dynamic metadata reaches the display.
+- **HLG** isn't in the HDR sets: Windows signals HDR as PQ.
+- **Not modelled:** a GPU maker's own interface may switch HDR separately in exclusive fullscreen (not verified), and a hybrid laptop, where one GPU draws and another drives the display.
 - **Sets are often `partial`:** Windows doesn't say whether variable refresh is on, and a DisplayPort link's rate isn't readable.
 
 ### OpenGL and Vulkan

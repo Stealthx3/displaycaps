@@ -6493,6 +6493,28 @@
               "type": "null"
             }
           ]
+        },
+        "hdr_available": {
+          "description": "Whether the compositor offers a switch for HDR on this output (Windows: Advanced Color is\nsupported and not forced off). Added in 1.2.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Value24"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "composition_bit_depth": {
+          "description": "Bits per component the compositor composes in (Windows: 8, or 16 with Advanced Color on).\nAdded in 1.2.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Value26"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -7205,6 +7227,10 @@
           "items": {
             "type": "string"
           }
+        },
+        "changes_desktop_mode": {
+          "description": "The mode isn't the desktop's and the path is composed, so using it means switching the\nwhole desktop, not just the application's window. Stated on Windows. Added in 1.2.",
+          "type": "boolean"
         }
       },
       "required": [

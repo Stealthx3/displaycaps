@@ -304,6 +304,13 @@ fn dwm_layer(
         (Some(false), Some(_)) => Some(Value::measured(false, prov(c, ADVANCED_COLOR, now))),
         _ => None,
     };
+    // DWM composes in FP16 with Advanced Color on, as HDR or automatic colour management, and in
+    // 8 bits without ("Use DirectX with Advanced Color on high/standard dynamic range displays").
+    let advanced = if hdr_on == Some(true) {
+        Some(true)
+    } else {
+        p.advanced_color.map(|a| a.enabled)
+    };
     let mode = match (p.source_size, p.refresh.millihertz()) {
         (Some((w, h)), Some(refresh_millihz)) => {
             let px = |v: u32| u16::try_from(v).unwrap_or(u16::MAX);
@@ -378,6 +385,14 @@ fn dwm_layer(
                     prov(c, desc, now),
                 )
             }),
+            hdr_available: p.advanced_color.map(|a| {
+                Value::measured(
+                    hdr_on == Some(true) || (a.supported && !a.force_disabled),
+                    prov(c, ADVANCED_COLOR, now),
+                )
+            }),
+            composition_bit_depth: advanced
+                .map(|on| Value::inferred(if on { 16 } else { 8 }, prov(c, ADVANCED_COLOR, now))),
         })
     });
     LayerCapabilities {
@@ -876,10 +891,17 @@ mod tests {
             (known(&c.hdr_enabled), known(&c.wide_color_enabled)),
             (Some(true), Some(true))
         );
-        assert_eq!(c.sdr_brightness_nits.unwrap().known(), Some(&200.0));
-        let hdr = c.hdr.unwrap().known().cloned().unwrap();
+        assert_eq!(c.sdr_brightness_nits.as_ref().unwrap().known(), Some(&200.0));
+        let hdr = c.hdr.as_ref().unwrap().known().cloned().unwrap();
         assert_eq!(hdr.formats, [HdrFormat::Hdr10]);
         assert_eq!(hdr.max_luminance_nits, Some(800.0));
+        let bits = |c: &CompositorOutput| {
+            c.composition_bit_depth
+                .as_ref()
+                .and_then(|v| v.known())
+                .copied()
+        };
+        assert_eq!((known(&c.hdr_available), bits(&c)), (Some(true), Some(16)));
         let mode = c.mode.unwrap().known().cloned().unwrap();
         assert_eq!((mode.width, mode.refresh_millihz), (3840, 60_000));
         // Automatic colour management is Advanced Color without HDR.
@@ -887,14 +909,22 @@ mod tests {
         assert_eq!(known(&c.hdr_enabled), Some(false));
         assert!(matches!(c.wide_color_enabled, Some(Value::Unknown { .. })));
         assert!(c.sdr_brightness_nits.is_none() && c.hdr.is_none());
+        assert_eq!(bits(&c), Some(16));
         // Plain SDR.
         let (_, c) = state(Some(0), Some(AdvancedColorFacts::from_bits(0, 0, 8)));
         assert_eq!(
             (known(&c.hdr_enabled), known(&c.wide_color_enabled)),
             (Some(false), Some(false))
         );
+        assert_eq!((known(&c.hdr_available), bits(&c)), (Some(false), Some(8)));
+        // An HDR switch that is there and off, then one that Windows forces off.
+        for (ac, there) in [(0b1, true), (0b1001, false)] {
+            let (_, c) = state(Some(0), Some(AdvancedColorFacts::from_bits(ac, 0, 8)));
+            assert_eq!(known(&c.hdr_available), Some(there));
+        }
         // Not stated.
         let (a, c) = state(None, None);
+        assert_eq!((known(&c.hdr_available), bits(&c)), (None, None));
         assert_eq!(a, Availability::Partial);
         assert_eq!(known(&c.hdr_enabled), None);
     }

@@ -515,6 +515,9 @@ fn compositor_facts(f: &mut Facts, s: &Snapshot, e: &Endpoint) {
     if let Some(v) = &c.hdr_enabled {
         f.set_value("e.compositor.hdr_enabled", v, |b| json!(b));
     }
+    if let Some(v) = &c.hdr_available {
+        f.set_value("e.compositor.hdr_available", v, |b| json!(b));
+    }
     if let Some(v) = &c.wide_color_enabled {
         f.set_value("e.compositor.wide_color_enabled", v, |b| json!(b));
     }

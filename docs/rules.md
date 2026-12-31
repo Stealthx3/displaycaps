@@ -90,7 +90,7 @@ Rules compare facts. An absent fact never matches, and a hint shows it as `unkno
 | `e.mode.ce`, `e.mode.refresh_hz` | the active mode is a CTA (TV) mode; its refresh |
 | `e.link.signal`, `e.link.color_format`, `e.link.bit_depth`, `e.link.chroma_subsampled`, `e.link.range`, `e.link.tmds_capped`, `e.link.rejected` | the inferred link |
 | `e.driver.name`, `e.driver.frl` | driver and its HDMI FRL gate (`enabled`, `disabled_by_driver`, `unsupported`) |
-| `e.compositor.kind`, `e.compositor.hdr_enabled`, `e.compositor.wide_color_enabled`, `e.compositor.vrr_policy`, `e.compositor.rgb_range`, `e.compositor.color_managed` | compositor |
+| `e.compositor.kind`, `e.compositor.hdr_enabled`, `e.compositor.hdr_available`, `e.compositor.wide_color_enabled`, `e.compositor.vrr_policy`, `e.compositor.rgb_range`, `e.compositor.color_managed` | compositor |
 | `e.path.kind`, `e.path.partial`, `e.path.hdr_formats`, `e.path.dynamic_hdr`, `e.paths.dynamic_hdr` | the preferred path |
 | `e.path.can_show`, `e.path.blocked_at`, `e.path.blocked_reason`, `e.path.refresh_fits`, `e.path.fitting_mode_exists`, `e.path.fitting_mode`, `e.recommended` | content on the preferred path |
 
@@ -109,7 +109,7 @@ Rules compare facts. An absent fact never matches, and a hint shows it as `unkno
 | BIT_DEPTH_REDUCED | warning | content depth above the link's depth or `max bpc` |
 | RANGE_SETTING_INEFFECTIVE | info | Broadcast RGB set, link YCbCr |
 | RANGE_MISMATCH | warning | RGB link, sink ignores the signalled range, Full on a CE mode or Limited on an IT mode |
-| HDR_AVAILABLE_NOT_ENABLED | info | HDR sink, compositor HDR off, Wayland or Windows |
+| HDR_AVAILABLE_NOT_ENABLED | info | HDR sink, compositor HDR off, Wayland, or Windows when it offers HDR for the display |
 | HDR_WITHOUT_WIDE_COLOR | warning | HDR on, wide colour off |
 | HDR_LUMINANCE_UNKNOWN | info | HDR sink without a usable peak luminance |
 | DYNAMIC_HDR_NO_PATH | info | sink takes Dolby Vision or HDR10+, no path carries it |

@@ -19,7 +19,10 @@ use displaycaps_model::{
     Loss, LossKind, Mode, PresentationPath, Recommendation, Snapshot,
 };
 
-use crate::paths::{alternate_rate, at_rate, chroma_rank, compositor, driver, layer, rate_fits};
+use crate::paths::{
+    Session, active_mode, alternate_rate, at_rate, chroma_rank, compositor, driver,
+    is_compositor_path, layer, rate_fits, same_mode, session,
+};
 
 pub(crate) fn link_kind(e: &Endpoint) -> Option<LinkKind> {
     match e.connector.known()? {
@@ -316,6 +319,11 @@ pub fn best_mode_for(
         })
     });
 
+    // Another mode than the desktop's on a composed path switches the whole desktop.
+    let changes_desktop_mode = session(s, e) == Session::Windows
+        && is_compositor_path(path)
+        && active_mode(e).is_some_and(|m| !same_mode(m, mode));
+
     Ok(Recommendation {
         endpoint: e.id.clone(),
         presentation_path: path,
@@ -326,6 +334,7 @@ pub fn best_mode_for(
         target_peak_nits,
         compromises,
         unverified,
+        changes_desktop_mode,
     })
 }
 
