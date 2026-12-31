@@ -332,7 +332,7 @@
           "const": "link"
         },
         {
-          "description": "The compositor: HDR, wide colour, image description, VRR policy, scale (Wayland or X11).",
+          "description": "The compositor: HDR, wide colour, image description, VRR policy, scale (Wayland, X11 or\nWindows' DWM).",
           "type": "string",
           "const": "compositor"
         },
@@ -531,6 +531,26 @@
           "description": "Direct KMS: the app is DRM master (kiosk, Gamescope session) and sets modes itself.",
           "type": "string",
           "const": "direct_kms"
+        },
+        {
+          "description": "A DXGI flip-model swap chain with an HDR colour space (HDR10 or scRGB): the HDR path on\nWindows. Added in 1.2.",
+          "type": "string",
+          "const": "dxgi_flip_hdr"
+        },
+        {
+          "description": "A DXGI flip-model swap chain in sRGB (SDR), windowed or borderless. Added in 1.2.",
+          "type": "string",
+          "const": "dxgi_flip"
+        },
+        {
+          "description": "Legacy exclusive fullscreen on Windows (`SetFullscreenState`): the app takes the output and\nsets modes itself. Added in 1.2.",
+          "type": "string",
+          "const": "dxgi_exclusive_fullscreen"
+        },
+        {
+          "description": "GDI or blt-model windows on Windows (SDR; no HDR path for apps). Added in 1.2.",
+          "type": "string",
+          "const": "gdi"
         }
       ]
     },
@@ -1513,6 +1533,11 @@
           "description": "An X11 server (Xorg).",
           "type": "string",
           "const": "xorg"
+        },
+        {
+          "description": "Windows' Desktop Window Manager. Added in 1.2.",
+          "type": "string",
+          "const": "dwm"
         },
         {
           "description": "Another compositor, identified only by the protocols it offers.",
@@ -6849,7 +6874,7 @@
           "const": "renderer"
         },
         {
-          "description": "The compositor (Wayland or X11).",
+          "description": "The compositor (Wayland, X11 or Windows' DWM).",
           "type": "string",
           "const": "compositor"
         },
@@ -6857,6 +6882,11 @@
           "description": "KMS and the kernel driver.",
           "type": "string",
           "const": "kms_driver"
+        },
+        {
+          "description": "The kernel display driver without KMS (WDDM on Windows). Added in 1.2.",
+          "type": "string",
+          "const": "display_driver"
         },
         {
           "description": "The HDMI/DP link.",

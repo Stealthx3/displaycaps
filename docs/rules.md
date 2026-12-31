@@ -20,6 +20,9 @@ Every endpoint with a sink gets one effective set per path.
 | `x11` | X11 session; in a Wayland session through Xwayland (`partial`) | `unknown` |
 | `direct_kms` | no display session (kiosk, VT, a Gamescope session of its own) | `unknown`: a compositor is DRM master |
 
+A Windows endpoint gets Windows' paths instead: `dxgi_flip_hdr`, `dxgi_flip`, `dxgi_exclusive_fullscreen` and `gdi`
+(see [WINDOWS.md](WINDOWS.md#presentation-paths)).
+
 The session comes from the environment layer, or from the compositor that reported the output
 (Xorg means X11). When neither is known, every path is evaluated and `partial`.
 
@@ -106,7 +109,7 @@ Rules compare facts. An absent fact never matches, and a hint shows it as `unkno
 | BIT_DEPTH_REDUCED | warning | content depth above the link's depth or `max bpc` |
 | RANGE_SETTING_INEFFECTIVE | info | Broadcast RGB set, link YCbCr |
 | RANGE_MISMATCH | warning | RGB link, sink ignores the signalled range, Full on a CE mode or Limited on an IT mode |
-| HDR_AVAILABLE_NOT_ENABLED | info | HDR sink, compositor HDR off, Wayland |
+| HDR_AVAILABLE_NOT_ENABLED | info | HDR sink, compositor HDR off, Wayland or Windows |
 | HDR_WITHOUT_WIDE_COLOR | warning | HDR on, wide colour off |
 | HDR_LUMINANCE_UNKNOWN | info | HDR sink without a usable peak luminance |
 | DYNAMIC_HDR_NO_PATH | info | sink takes Dolby Vision or HDR10+, no path carries it |

@@ -83,10 +83,12 @@ dc_snapshot_free(snap); dc_context_free(ctx);
 The `path` argument is a presentation path: `wayland_color_managed` (a Wayland surface with a
 color-management-v1 image description, the HDR path on Wayland), `wayland`, `x11` or `direct_kms`
 (your app is DRM master: kiosk, VT, its own Gamescope session). `NULL` picks the endpoint's
-preferred path for this session and content.
+preferred path for this session and content. On Windows the paths are `dxgi_flip_hdr`, `dxgi_flip`,
+`dxgi_exclusive_fullscreen` and `gdi`; an app that draws with OpenGL or Vulkan has to say which one it uses
+(see [WINDOWS.md](WINDOWS.md#opengl-and-vulkan)).
 
 - `dc_snapshot_can_show` returns `{"path":…,"answer":"yes"}`, `{"path":…,"answer":"no","hop":…,
-  "reason":…}` (the hop that blocks it: `sink`, `link`, `kms_driver`, `compositor`, …) or
+  "reason":…}` (the hop that blocks it: `sink`, `link`, `kms_driver` (`display_driver` on Windows), `compositor`, …) or
   `{"path":…,"answer":"unknown","missing":…}`. Show the reason to the user rather than re-deriving
   it. It checks that one mode carries the size, rate, depth and chroma together over the link.
   Hardware decode isn't part of the answer: software decode still shows the content.

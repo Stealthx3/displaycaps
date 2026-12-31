@@ -407,6 +407,7 @@ fn compositor_name(c: CompositorKind) -> &'static str {
         CompositorKind::Gamescope => "gamescope",
         CompositorKind::Weston => "weston",
         CompositorKind::Xorg => "xorg",
+        CompositorKind::Dwm => "dwm",
         CompositorKind::Other => "other",
     }
 }
@@ -418,6 +419,7 @@ fn hop_layer(h: HopKind) -> displaycaps_model::LayerKind {
         HopKind::Decoder => L::Decode,
         HopKind::Renderer | HopKind::Compositor => L::Compositor,
         HopKind::KmsDriver => L::Kms,
+        HopKind::DisplayDriver => L::KernelDriver,
         HopKind::Link => L::Link,
         HopKind::Sink | HopKind::SinkChain => L::SinkChain,
     }

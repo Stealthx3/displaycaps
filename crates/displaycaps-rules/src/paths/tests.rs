@@ -147,3 +147,158 @@ fn rates() {
     assert!(!rate_fits(59_940, 30_000));
     assert!(!rate_fits(60_000, 0));
 }
+
+/// The Plasma golden's display as a Windows endpoint: DWM with HDR on or off, an HDR sink that
+/// also takes HLG and HDR10+, and the modes Windows offers in the driver layer.
+fn windows(hdr_on: bool) -> Snapshot {
+    let mut s = golden("lab-plasma");
+    s.environment = None;
+    s.endpoints.truncate(1);
+    let p = derived(LayerKind::Compositor, 7, "test");
+    let e = &mut s.endpoints[0];
+    e.id.0 = r"win:DISPLAY\TST0001\5&1&0&UID1".into();
+    e.layers.retain(|l| l.layer != LayerKind::Kms);
+    let sink = e.sink.as_mut().unwrap();
+    sink.video.hdr = Some(Value::measured(
+        HdrCapabilities {
+            eotfs: vec![Eotf::TraditionalSdr, Eotf::Pq, Eotf::Hlg],
+            formats: vec![HdrFormat::Hdr10, HdrFormat::Hlg, HdrFormat::Hdr10Plus],
+            ..HdrCapabilities::default()
+        },
+        p.clone(),
+    ));
+    sink.video.color_formats = Some(Value::measured(
+        vec![ColorFormatSupport {
+            format: ColorFormat::Rgb,
+            bit_depths: vec![8, 10],
+        }],
+        p.clone(),
+    ));
+    let mut offered = known(&sink.video.modes).unwrap().clone();
+    offered.truncate(1);
+    let desktop = offered[0].clone();
+    let mut driver = LayerCapabilities {
+        layer: LayerKind::KernelDriver,
+        availability: Availability::Read,
+        caps: CapabilitySet::default(),
+        detail: None,
+    };
+    driver.caps.modes = Some(Value::measured(offered, p.clone()));
+    e.layers.retain(|l| l.layer != LayerKind::KernelDriver);
+    e.layers.push(driver);
+    for l in &mut e.layers {
+        if let Some(LayerDetail::Compositor(c)) = &mut l.detail {
+            l.caps.modes = None;
+            l.availability = Availability::Read;
+            c.compositor = CompositorKind::Dwm;
+            c.mode = Some(Value::measured(desktop.clone(), p.clone()));
+            c.hdr_enabled = Some(Value::measured(hdr_on, p.clone()));
+            c.wide_color_enabled = Some(Value::measured(hdr_on, p.clone()));
+            c.max_bpc = Some(Value::measured(if hdr_on { 10 } else { 8 }, p.clone()));
+            c.image_description = None;
+            c.hdr = hdr_on.then(|| {
+                Value::measured(
+                    HdrCapabilities {
+                        eotfs: vec![Eotf::TraditionalSdr, Eotf::Pq],
+                        formats: vec![HdrFormat::Hdr10],
+                        ..HdrCapabilities::default()
+                    },
+                    p.clone(),
+                )
+            });
+        }
+    }
+    let sets = effective_sets(&s, &s.endpoints[0]);
+    s.endpoints[0].effective = sets;
+    s
+}
+
+#[test]
+fn windows_endpoints_get_windows_paths() {
+    use PresentationPath as P;
+    let depths = |x: &EffectiveSet| -> Vec<u8> {
+        known(&x.caps.color_formats).unwrap()[0].bit_depths.clone()
+    };
+    let hdr = |x: &EffectiveSet| hdr_formats(&x.caps);
+    let s = windows(true);
+    let e = &s.endpoints[0];
+    let kinds: Vec<_> = e.effective.iter().map(|x| x.presentation_path).collect();
+    assert_eq!(kinds, P::WINDOWS);
+    // HDR on: HDR10 on the flip model with an HDR colour space and in exclusive fullscreen. DWM
+    // sends PQ, so HLG goes; HDR10+ isn't vouched for.
+    for p in [P::DxgiFlipHdr, P::DxgiExclusiveFullscreen] {
+        assert_eq!(hdr(eff(e, p)), [HdrFormat::Hdr10], "{p:?}");
+        assert_eq!(depths(eff(e, p)), [8, 10], "{p:?}");
+    }
+    for p in [P::DxgiFlip, P::Gdi] {
+        assert!(hdr(eff(e, p)).is_empty(), "{p:?}");
+        assert_eq!(depths(eff(e, p)), [8], "{p:?}");
+    }
+    // The modes are the ones Windows offers.
+    let x = eff(e, P::DxgiFlip);
+    assert_eq!(known(&x.caps.modes).unwrap().len(), 1);
+    assert!(x.limited_by.contains(&Limit {
+        layer: LayerKind::KernelDriver,
+        field: FieldGroup::Modes
+    }));
+    assert_eq!(preferred_path(e, None), Some(P::DxgiFlipHdr));
+    let sdr = ContentRequest::default();
+    assert_eq!(preferred_path(e, Some(&sdr)), Some(P::DxgiFlip));
+
+    // HDR off: every path is SDR, and the compositor is what limits it.
+    let s = windows(false);
+    let e = &s.endpoints[0];
+    for x in &e.effective {
+        assert!(hdr(x).is_empty(), "{:?}", x.presentation_path);
+        assert!(x.limited_by.contains(&Limit {
+            layer: LayerKind::Compositor,
+            field: FieldGroup::Hdr
+        }));
+    }
+}
+
+#[test]
+fn windows_reports_name_the_display_driver_and_hdr_off() {
+    use crate::query::{Answer, can_show};
+    let want = |hdr| ContentRequest {
+        hdr: Some(hdr),
+        ..ContentRequest::default()
+    };
+    let path = PresentationPath::DxgiFlipHdr;
+    let s = windows(false);
+    let e = &s.endpoints[0];
+    let c = want(HdrFormat::Hdr10);
+    let r = report(&s, e, eff(e, path), Some(&c));
+    let kinds: Vec<_> = r.hops.iter().map(|h| h.kind).collect();
+    assert!(kinds.contains(&HopKind::DisplayDriver) && !kinds.contains(&HopKind::KmsDriver));
+    let dwm = r
+        .hops
+        .iter()
+        .find(|h| h.kind == HopKind::Compositor)
+        .unwrap();
+    assert_eq!(
+        dwm.losses[0].finding.as_ref().map(|f| f.0.as_str()),
+        Some("HDR_AVAILABLE_NOT_ENABLED")
+    );
+    assert!(matches!(
+        can_show(&s, &e.id, path, &c),
+        Answer::No {
+            hop: HopKind::Compositor,
+            ..
+        }
+    ));
+    // Exclusive fullscreen isn't composed.
+    let x = eff(e, PresentationPath::DxgiExclusiveFullscreen);
+    let r = report(&s, e, x, None);
+    assert!(r.hops.iter().all(|h| h.kind != HopKind::Compositor));
+
+    let s = windows(true);
+    let e = &s.endpoints[0];
+    assert_eq!(can_show(&s, &e.id, path, &c), Answer::Yes);
+    // Nothing states whether Windows passes HDR10+ on: unknown, not no.
+    let plus = want(HdrFormat::Hdr10Plus);
+    assert!(matches!(
+        can_show(&s, &e.id, path, &plus),
+        Answer::Unknown(_)
+    ));
+}

@@ -30,6 +30,10 @@ the schema version.
 - Windows: endpoints carry their monitor's Plug and Play container as the correlation key `pnp_container` (new in
   schema 1.2.0, the form InputCaps uses), sensitive like a serial number.
 - Windows: a display output that refuses the 10-bit mode list keeps its 8-bit modes.
+- Windows: the compositor layer is DWM's state (desktop mode, HDR, wide colour, SDR white, bit depth), and each
+  endpoint has effective sets and path reports for `dxgi_flip_hdr`, `dxgi_flip`, `dxgi_exclusive_fullscreen` and
+  `gdi`. `HDR_AVAILABLE_NOT_ENABLED` now fires on Windows too. New in schema 1.2.0: those four presentation
+  paths, the hop `display_driver` and the compositor `dwm`.
 - `scripts/package-windows.ps1` and a Windows CI job.
 
 ## [1.1.0] - 2026-12-30

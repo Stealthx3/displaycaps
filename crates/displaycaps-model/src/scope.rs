@@ -51,7 +51,8 @@ pub enum LayerKind {
     Kms,
     /// The HDMI/DP link, worked out from the layers above (always inferred).
     Link,
-    /// The compositor: HDR, wide colour, image description, VRR policy, scale (Wayland or X11).
+    /// The compositor: HDR, wide colour, image description, VRR policy, scale (Wayland, X11 or
+    /// Windows' DWM).
     Compositor,
     /// Hardware video decode (opt-in): VA-API and Vulkan Video profiles.
     Decode,

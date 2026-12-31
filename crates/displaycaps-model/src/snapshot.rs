@@ -238,6 +238,8 @@ pub enum CompositorKind {
     Weston,
     /// An X11 server (Xorg).
     Xorg,
+    /// Windows' Desktop Window Manager. Added in 1.2.
+    Dwm,
     /// Another compositor, identified only by the protocols it offers.
     Other,
 }

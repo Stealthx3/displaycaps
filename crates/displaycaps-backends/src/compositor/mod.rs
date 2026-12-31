@@ -419,6 +419,7 @@ fn name_of(kind: CompositorKind) -> &'static str {
         CompositorKind::Gamescope => "Gamescope",
         CompositorKind::Weston => "Weston",
         CompositorKind::Xorg => "X server",
+        CompositorKind::Dwm => "Desktop Window Manager",
         CompositorKind::Other => "unknown Wayland compositor",
     }
 }

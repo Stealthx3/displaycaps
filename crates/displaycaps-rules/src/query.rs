@@ -8,7 +8,7 @@
 //! still shows it); see `paths::hw_decode`. Pure, no I/O, no locks.
 
 use displaycaps_model::{
-    Availability, ColorFormat, ContentRequest, EndpointId, HdrFormat, HopKind, LayerKind,
+    Availability, ColorFormat, ContentRequest, Endpoint, EndpointId, HdrFormat, HopKind, LayerKind,
     PresentationPath, Snapshot,
 };
 
@@ -34,12 +34,23 @@ pub enum Answer {
 fn hop_of(l: LayerKind) -> HopKind {
     match l {
         LayerKind::SinkChain => HopKind::Sink,
-        LayerKind::HostHardware | LayerKind::KernelDriver | LayerKind::Kms => HopKind::KmsDriver,
+        LayerKind::HostHardware | LayerKind::Kms => HopKind::KmsDriver,
+        // Only Windows' own mode list limits a path from the driver layer.
+        LayerKind::KernelDriver => HopKind::DisplayDriver,
         LayerKind::Link => HopKind::Link,
         LayerKind::Compositor => HopKind::Compositor,
         LayerKind::Decode => HopKind::Decoder,
         LayerKind::Environment => HopKind::Environment,
     }
+}
+
+/// Whether the sink's EDID lists the HDR format.
+fn sink_takes(e: &Endpoint, f: HdrFormat) -> bool {
+    e.sink
+        .as_ref()
+        .and_then(|s| s.video.hdr.as_ref())
+        .and_then(|h| h.known())
+        .is_some_and(|h| h.formats.contains(&f))
 }
 
 /// Whether `endpoint` can show `content` via `path`. Needs effective sets in the snapshot (scope
@@ -109,17 +120,22 @@ pub fn can_show(
     if let Some(want) = content.hdr {
         match eff.caps.hdr.as_ref().and_then(|h| h.known()) {
             None => missing.push("hdr"),
+            // An HDR path on Windows: nothing states whether dynamic metadata is passed on.
+            Some(h)
+                if session(s, e) == Session::Windows
+                    && matches!(want, HdrFormat::DolbyVision | HdrFormat::Hdr10Plus)
+                    && h.formats.contains(&HdrFormat::Hdr10)
+                    && sink_takes(e, want) =>
+            {
+                missing.push("whether Windows passes dynamic HDR metadata on");
+            }
             Some(h) => {
                 if !h.formats.contains(&want) {
                     // Which layer removed this format: the sink never had it; dynamic HDR stops at
                     // KMS; anything else the sink takes was dropped by the compositor.
-                    let sink_has = e
-                        .sink
-                        .as_ref()
-                        .and_then(|s| s.video.hdr.as_ref())
-                        .and_then(|h| h.known())
-                        .is_some_and(|h| h.formats.contains(&want));
-                    let dynamic = matches!(want, HdrFormat::DolbyVision | HdrFormat::Hdr10Plus);
+                    let sink_has = sink_takes(e, want);
+                    let dynamic = matches!(want, HdrFormat::DolbyVision | HdrFormat::Hdr10Plus)
+                        && session(s, e) != Session::Windows;
                     let (hop, reason) = if !sink_has {
                         (HopKind::Sink, format!("the sink doesn't accept {want:?}"))
                     } else if dynamic {
@@ -253,8 +269,12 @@ pub fn can_show(
     if session(s, e) == Session::Unknown {
         missing.push("the session (so whether this path exists)");
     }
-    if path == PresentationPath::WaylandColorManaged
-        && content.hdr.is_some()
+    if matches!(
+        path,
+        PresentationPath::WaylandColorManaged
+            | PresentationPath::DxgiFlipHdr
+            | PresentationPath::DxgiExclusiveFullscreen
+    ) && content.hdr.is_some()
         && compositor(e)
             .and_then(|c| c.hdr_enabled.as_ref())
             .and_then(|v| v.known())

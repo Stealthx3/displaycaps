@@ -200,10 +200,14 @@ pub fn best_mode_for(
     // Each mode at its own rate and, for a CTA-861 mode, at its 1000/1001 rate, but only when the
     // driver's mode list is not known (when it is, it already lists those rates; anything else
     // can't be set).
-    let kms_listed = layer(e, displaycaps_model::LayerKind::Kms)
-        .and_then(|l| l.caps.modes.as_ref())
-        .and_then(|m| m.known())
-        .is_some();
+    // On Windows that list is in the driver layer.
+    let listed = |k| {
+        layer(e, k)
+            .and_then(|l| l.caps.modes.as_ref())
+            .is_some_and(|m| m.known().is_some())
+    };
+    let kms_listed = listed(displaycaps_model::LayerKind::Kms)
+        || listed(displaycaps_model::LayerKind::KernelDriver);
     let mut candidates: Vec<Mode> = vec![];
     for m in modes.iter().filter(|m| (m.width, m.height) == size) {
         candidates.push((*m).clone());

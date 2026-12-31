@@ -8,6 +8,8 @@
 //!   colour encoding and bit depth Windows states for the signal reported as measured.
 //! - The driver layer is the adapter's kernel driver service and version, from SetupAPI, with the
 //!   modes Windows offers (the DXGI output's list) beside the EDID's modes in the sink chain.
+//! - The compositor layer is DWM's state for the output: the desktop mode, HDR (a PQ desktop
+//!   colour space), wide colour, SDR white and bit depth.
 //! - KMS is Linux', and says so per endpoint.
 //!
 //! Everything here is plain data, so it is tested on every OS.
@@ -16,27 +18,27 @@
 use std::collections::BTreeMap;
 
 use displaycaps_model::{
-    Availability, CapabilitySet, ColorFormat, Confidence, ConnectionStatus, ConnectorType,
-    CorrelationId, CorrelationKey, DriverDetail, Endpoint, EndpointClass, EndpointId, FieldGroup,
-    Gpu, HostDetail, KmsState, LayerCapabilities, LayerDetail, LayerKind, Mode, ModeSource,
-    ProbeScope, Provenance, Selection, Sensitive, SensitiveKind, SinkRecord, Source, Timing,
-    UnknownReason, Value, Ycbcr420,
+    Availability, CapabilitySet, ColorFormat, CompositorKind, CompositorOutput, Confidence,
+    ConnectionStatus, ConnectorType, CorrelationId, CorrelationKey, DriverDetail, Endpoint,
+    EndpointClass, EndpointId, Eotf, FieldGroup, Gpu, HdrCapabilities, HdrFormat, HostDetail,
+    KmsState, LayerCapabilities, LayerDetail, LayerKind, Mode, ModeSource, ProbeScope, Provenance,
+    Selection, Sensitive, SensitiveKind, SinkRecord, Source, Timing, UnknownReason, Value, Ycbcr420,
 };
 use displaycaps_rules::quirks::QuirkSet;
 
-use super::facts::{PathFacts, WindowsFacts, instance_of};
+use super::facts::{PathFacts, WindowsFacts, instance_of, is_pq};
 use crate::compositor::facts::from_hex;
 use crate::drm::link;
 use crate::drm::sysfs;
 
-/// The endpoint layers Windows answers for. The compositor (DWM) and decode layers are attached
-/// elsewhere, or not yet.
-pub(crate) const LAYERS: [LayerKind; 5] = [
+/// The endpoint layers Windows answers for. The decode layer isn't read here yet.
+pub(crate) const LAYERS: [LayerKind; 6] = [
     LayerKind::SinkChain,
     LayerKind::HostHardware,
     LayerKind::KernelDriver,
     LayerKind::Kms,
     LayerKind::Link,
+    LayerKind::Compositor,
 ];
 
 /// Whether any layer built here is in scope.
@@ -272,6 +274,123 @@ fn offered_modes(facts: &WindowsFacts, p: &PathFacts, now: u64) -> Value<Vec<Mod
     )
 }
 
+/// DWM's state for one path, as the compositor layer. HDR counts as on when the desktop's colour
+/// space is PQ, not when Advanced Color is on: that is also automatic colour management.
+fn dwm_layer(
+    facts: &WindowsFacts,
+    p: &PathFacts,
+    with_detail: bool,
+    now: u64,
+) -> LayerCapabilities {
+    let c = LayerKind::Compositor;
+    let desc = "IDXGIOutput6::GetDesc1";
+    let output = facts.output_for(p);
+    let hdr_on = output.and_then(|o| o.color_space).map(is_pq);
+    let hdr_enabled = match hdr_on {
+        Some(on) => Value::measured(on, prov(c, desc, now)),
+        None => Value::unknown(
+            UnknownReason::NotExposed,
+            "DXGI doesn't state the desktop's colour space for this display".to_string(),
+        ),
+    };
+    let wide = match (hdr_on, p.advanced_color) {
+        (Some(true), _) => Some(Value::measured(true, prov(c, desc, now))),
+        (Some(false), Some(a)) if a.enabled => Some(Value::unknown(
+            UnknownReason::NotExposed,
+            "automatic colour management is on: what is sent to the display isn't stated"
+                .to_string(),
+        )),
+        (Some(false), Some(_)) => Some(Value::measured(false, prov(c, ADVANCED_COLOR, now))),
+        _ => None,
+    };
+    let mode = match (p.source_size, p.refresh.millihertz()) {
+        (Some((w, h)), Some(refresh_millihz)) => {
+            let px = |v: u32| u16::try_from(v).unwrap_or(u16::MAX);
+            Value::measured(
+                Mode {
+                    width: px(w),
+                    height: px(h),
+                    refresh_millihz,
+                    interlaced: p.signal.is_some_and(|s| s.interlaced),
+                    timing: None,
+                    vic: None,
+                    hdmi_vic: None,
+                    preferred: false,
+                    ycbcr420: Ycbcr420::No,
+                    sources: vec![ModeSource::Os],
+                },
+                prov(c, "QueryDisplayConfig (source mode)", now),
+            )
+        }
+        _ => Value::unknown(
+            UnknownReason::NotExposed,
+            "Windows states no desktop mode for this path".to_string(),
+        ),
+    };
+    let detail = with_detail.then(|| {
+        LayerDetail::Compositor(CompositorOutput {
+            compositor: CompositorKind::Dwm,
+            output_name: match &p.source_name {
+                Some(n) => Value::measured(
+                    n.clone(),
+                    prov(c, "DisplayConfigGetDeviceInfo (SOURCE_NAME)", now),
+                ),
+                None => Value::unknown(
+                    UnknownReason::NotExposed,
+                    "Windows names no source for this path".to_string(),
+                ),
+            },
+            // Only active paths are listed.
+            enabled: Value::measured(
+                true,
+                prov(c, "QueryDisplayConfig (QDC_ONLY_ACTIVE_PATHS)", now),
+            ),
+            mode: Some(mode),
+            scale: None,
+            hdr_enabled: Some(hdr_enabled),
+            wide_color_enabled: wide,
+            // Windows stores 1000 for 80 nits. It means something only with HDR on.
+            #[allow(clippy::cast_precision_loss)]
+            sdr_brightness_nits: p.sdr_white_level.filter(|_| hdr_on == Some(true)).map(|l| {
+                Value::measured(
+                    l as f32 * 80.0 / 1000.0,
+                    prov(c, "DisplayConfigGetDeviceInfo (SDR_WHITE_LEVEL)", now),
+                )
+            }),
+            image_description: None,
+            vrr_policy: None,
+            rgb_range: None,
+            max_bpc: output
+                .and_then(|o| o.bits_per_color)
+                .and_then(|b| u8::try_from(b).ok())
+                .map(|b| Value::measured(b, prov(c, desc, now))),
+            hdr: output.filter(|_| hdr_on == Some(true)).map(|o| {
+                Value::measured(
+                    HdrCapabilities {
+                        eotfs: vec![Eotf::TraditionalSdr, Eotf::Pq],
+                        formats: vec![HdrFormat::Hdr10],
+                        max_luminance_nits: o.max_luminance,
+                        max_frame_average_nits: o.max_full_frame_luminance,
+                        min_luminance_nits: o.min_luminance,
+                        ..HdrCapabilities::default()
+                    },
+                    prov(c, desc, now),
+                )
+            }),
+        })
+    });
+    LayerCapabilities {
+        layer: c,
+        availability: if hdr_on.is_some() {
+            Availability::Read
+        } else {
+            Availability::Partial
+        },
+        caps: CapabilitySet::default(),
+        detail,
+    }
+}
+
 /// The driver layer of one path: the adapter's kernel driver service and its version, from
 /// SetupAPI, and the modes Windows offers through it. Windows display drivers have no module
 /// parameters, and Windows states no variable refresh range for a display.
@@ -383,6 +502,7 @@ pub(crate) fn endpoints(
     let mut adapter_missing = false;
     let mut links = vec![];
     let mut drivers = vec![];
+    let mut desktops = vec![];
     for (i, p) in facts.paths.iter().enumerate() {
         let ctype = connector_type(p.output_technology);
         let class = class(p.output_technology, &ctype);
@@ -543,6 +663,11 @@ pub(crate) fn endpoints(
             links.push(l.availability.clone());
             ep.layers.push(l);
         }
+        if lay(LayerKind::Compositor) {
+            let l = dwm_layer(facts, p, field(FieldGroup::Compositor), now);
+            desktops.push(l.availability.clone());
+            ep.layers.push(l);
+        }
         if field(FieldGroup::Identity)
             && let Some(key) = sink_key
         {
@@ -574,6 +699,7 @@ pub(crate) fn endpoints(
             },
             LayerKind::Link => combined(&links, "no active display path"),
             LayerKind::KernelDriver => combined(&drivers, "no active display path"),
+            LayerKind::Compositor => combined(&desktops, "no active display path"),
             _ => Availability::Unknown {
                 reason: UnknownReason::NotImplemented,
                 detail: Some("not read on Windows yet".into()),
@@ -713,6 +839,63 @@ mod tests {
             (gpu.pci_vendor, gpu.vendor_name.as_deref()),
             (Some(0x1002), Some("AMD"))
         );
+    }
+
+    #[test]
+    fn dwm_is_the_compositor_layer() {
+        let state = |color_space, ac: Option<AdvancedColorFacts>| {
+            let mut f = facts();
+            f.paths[0].source_size = Some((3840, 2160));
+            f.paths[0].advanced_color = ac;
+            f.paths[0].sdr_white_level = Some(2500);
+            let o = &mut f.adapters[0].outputs[0];
+            o.color_space = color_space;
+            o.bits_per_color = Some(10);
+            o.max_luminance = Some(800.0);
+            let (eps, avail) = endpoints(&f, &ProbeScope::everything(), &QuirkSet::default(), 7);
+            // The second display has no DXGI output, so its HDR state isn't known.
+            assert_eq!(avail[&LayerKind::Compositor], Availability::Partial);
+            let l = eps[0]
+                .layers
+                .iter()
+                .find(|l| l.layer == LayerKind::Compositor)
+                .unwrap();
+            match &l.detail {
+                Some(LayerDetail::Compositor(c)) => (l.availability.clone(), c.clone()),
+                d => panic!("{d:?}"),
+            }
+        };
+        let known = |v: &Option<Value<bool>>| v.as_ref().and_then(|v| v.known()).copied();
+        let on = AdvancedColorFacts::from_bits(0b11, 0, 10);
+        // HDR on: a PQ desktop.
+        let (a, c) = state(Some(12), Some(on));
+        assert_eq!(a, Availability::Read);
+        assert_eq!(c.compositor, CompositorKind::Dwm);
+        assert_eq!(
+            (known(&c.hdr_enabled), known(&c.wide_color_enabled)),
+            (Some(true), Some(true))
+        );
+        assert_eq!(c.sdr_brightness_nits.unwrap().known(), Some(&200.0));
+        let hdr = c.hdr.unwrap().known().cloned().unwrap();
+        assert_eq!(hdr.formats, [HdrFormat::Hdr10]);
+        assert_eq!(hdr.max_luminance_nits, Some(800.0));
+        let mode = c.mode.unwrap().known().cloned().unwrap();
+        assert_eq!((mode.width, mode.refresh_millihz), (3840, 60_000));
+        // Automatic colour management is Advanced Color without HDR.
+        let (_, c) = state(Some(0), Some(on));
+        assert_eq!(known(&c.hdr_enabled), Some(false));
+        assert!(matches!(c.wide_color_enabled, Some(Value::Unknown { .. })));
+        assert!(c.sdr_brightness_nits.is_none() && c.hdr.is_none());
+        // Plain SDR.
+        let (_, c) = state(Some(0), Some(AdvancedColorFacts::from_bits(0, 0, 8)));
+        assert_eq!(
+            (known(&c.hdr_enabled), known(&c.wide_color_enabled)),
+            (Some(false), Some(false))
+        );
+        // Not stated.
+        let (a, c) = state(None, None);
+        assert_eq!(a, Availability::Partial);
+        assert_eq!(known(&c.hdr_enabled), None);
     }
 
     #[test]
