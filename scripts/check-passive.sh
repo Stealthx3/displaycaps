@@ -25,6 +25,8 @@ cmd=(displaycaps capture --out "$out" --label "$label")
 # shellcheck disable=SC2206
 [ -n "${PASSIVE_CMD:-}" ] && cmd=($PASSIVE_CMD)
 strace -f -qq -v -xx -s 512 -e trace=open,openat,openat2,ioctl,write -o "$trace.named" "${cmd[@]}" >"$trace.out" || cmd_rc=$?
+# A command that failed or never ran leaves nothing to check, which must not pass (from InputCaps, a56a9bf).
+[ "${cmd_rc:-0}" -eq 0 ] || { echo "passive check: FAIL, the traced command exited ${cmd_rc}: ${cmd[*]}" >&2; rm -f "$trace" "$trace.out" "$trace.named"; exit 1; }
 # strace -xx prints every string as hex, so paths and ioctl structs are decoded here before any
 # rule is applied. Fails closed: a line that can't be decoded counts as a violation.
 SESSION="$([ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && echo 1 || echo 0)" python3 - "$trace.named" <<'PY2'
@@ -65,6 +67,8 @@ for line in open(sys.argv[1], errors="replace"):
                 bad.append("forced connector probe (count_modes=0) or undecodable: " + line.strip()[:100])
     elif re.search(r"\bwrite\(", line) and "/sys/" in line:
         bad.append("write under /sys: " + line.strip()[:100])
+if not opens:
+    bad.append("the trace holds no opened file: nothing was checked")
 if bad:
     print("PASSIVE CHECK FAILED:"); [print("  " + x) for x in bad[:20]]; sys.exit(1)
 print(f"passive check: ok ({opens} opens, {ioctls} DRM ioctls, {getconn} GETCONNECTOR, {primary} primary-node opens"
@@ -72,6 +76,5 @@ print(f"passive check: ok ({opens} opens, {ioctls} DRM ioctls, {getconn} GETCONN
 PY2
 rc=$?
 [ $rc -eq 0 ] || { rm -f "$trace" "$trace.out" "$trace.named"; exit 1; }
-[ "${cmd_rc:-0}" -eq 0 ] || echo "note: the traced command exited ${cmd_rc}"
 cat "$trace.out"
 rm -f "$trace" "$trace.out" "$trace.named"
