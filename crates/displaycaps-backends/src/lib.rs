@@ -31,8 +31,9 @@ mod access {
         ReadWrite,
     }
 
+    /// No permission check outside Linux yet; the OS error codes there aren't errno.
     pub(crate) fn refused_reason(_: &str, _: Want) -> UnknownReason {
-        UnknownReason::PermissionDenied
+        UnknownReason::NotExposed
     }
 }
 pub mod cec;

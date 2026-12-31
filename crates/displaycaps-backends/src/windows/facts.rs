@@ -22,11 +22,26 @@ pub struct WindowsFacts {
     pub adapters: Vec<AdapterFacts>,
     /// The active display paths.
     pub paths: Vec<PathFacts>,
-    /// The monitors that are present, with their EDIDs (serial numbers cleared).
+    /// The monitors that are present, with their EDIDs as read. [`WindowsFacts::redact`] clears
+    /// the serial numbers before the facts are printed or saved; the sink key needs the raw EDID.
     pub monitors: Vec<MonitorFacts>,
     /// Sources that failed, one line each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<String>,
+}
+
+impl WindowsFacts {
+    /// Zeroes the EDID serial numbers, as `compositor-facts` does, so the facts can be printed or
+    /// saved in a capture. Snapshots are built from the facts before this runs.
+    pub fn redact(&mut self) {
+        use crate::compositor::facts::{from_hex, to_hex};
+        for h in self.monitors.iter_mut().filter_map(|m| m.edid_hex.as_mut()) {
+            if let Some(mut b) = from_hex(h) {
+                displaycaps_parse::edid::redact_serials(&mut b);
+                *h = to_hex(&b);
+            }
+        }
+    }
 }
 
 /// The Windows version.
@@ -173,7 +188,7 @@ impl AdvancedColorFacts {
 pub struct MonitorFacts {
     /// Plug and Play instance ID, `DISPLAY\<model>\<instance>`.
     pub instance_id: String,
-    /// Its EDID in hex, serial numbers cleared.
+    /// Its EDID in hex, as read (serial numbers cleared by [`WindowsFacts::redact`]).
     pub edid_hex: Option<String>,
     /// Why there is no EDID.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -310,6 +325,30 @@ impl WindowsFacts {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn redact_clears_edid_serials_and_leaves_the_rest() {
+        let mut e = vec![0u8; 128];
+        e[..8].copy_from_slice(&[0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0]);
+        e[12..16].copy_from_slice(&[1, 2, 3, 4]);
+        let sum = e[..127].iter().fold(0u8, |a, b| a.wrapping_add(*b));
+        e[127] = 0u8.wrapping_sub(sum);
+        let raw = crate::compositor::facts::to_hex(&e);
+        let mut f = WindowsFacts {
+            monitors: vec![MonitorFacts {
+                instance_id: r"DISPLAY\TST0001".into(),
+                edid_hex: Some(raw.clone()),
+                error: None,
+            }],
+            ..WindowsFacts::default()
+        };
+        let before = f.clone();
+        f.redact();
+        let h = f.monitors[0].edid_hex.as_deref().unwrap();
+        assert_ne!(h, raw);
+        assert_eq!(&h[24..32], "00000000");
+        assert_eq!(f.monitors[0].instance_id, before.monitors[0].instance_id);
+    }
 
     /// An HDR TV over HDMI at 59.94 Hz beside an SDR monitor over DisplayPort. Synthetic.
     fn facts() -> WindowsFacts {
