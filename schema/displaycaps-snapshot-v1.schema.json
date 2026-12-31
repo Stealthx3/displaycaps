@@ -5196,8 +5196,19 @@
       "type": "object",
       "properties": {
         "driver": {
-          "description": "Driver name, e.g. `amdgpu`, `i915`, `virtio_gpu`.",
+          "description": "Driver name, e.g. `amdgpu`, `i915`, `virtio_gpu` (on Windows the driver's service, e.g.\n`amdkmdag`).",
           "$ref": "#/$defs/Value2"
+        },
+        "version": {
+          "description": "Driver version, where the system states one (Windows' driver version, e.g.\n`31.0.21921.1000`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Value2"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "parameters": {
           "description": "Module parameters that matter for display (e.g. `dcfeaturemask`), as read.",

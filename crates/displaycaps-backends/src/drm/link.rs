@@ -536,6 +536,7 @@ pub fn scenario_endpoint(s: &Scenario) -> Result<displaycaps_model::Endpoint, St
     };
     let driver = DriverDetail {
         driver: Value::measured(s.driver.clone(), prov(LayerKind::KernelDriver)),
+        version: None,
         parameters: Value::measured(p.params.clone(), prov(LayerKind::KernelDriver)),
         features: frl_feature(&p.frl, 0).into_iter().collect(),
     };

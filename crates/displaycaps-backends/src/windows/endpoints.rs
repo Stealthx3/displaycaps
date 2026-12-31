@@ -6,7 +6,8 @@
 //! - Host hardware is the DXGI adapter that drives the path.
 //! - The link is worked out with the Linux link maths from the path's signal timing, with the
 //!   colour encoding and bit depth Windows states for the signal reported as measured.
-//! - The driver layer and KMS aren't read on Windows, and say so per endpoint.
+//! - The driver layer is the adapter's kernel driver service and version, from SetupAPI.
+//! - KMS is Linux', and says so per endpoint.
 //!
 //! Everything here is plain data, so it is tested on every OS.
 #![cfg_attr(not(windows), allow(dead_code))] // tested everywhere, used on Windows
@@ -15,9 +16,9 @@ use std::collections::BTreeMap;
 
 use displaycaps_model::{
     Availability, CapabilitySet, ColorFormat, Confidence, ConnectionStatus, ConnectorType,
-    CorrelationId, CorrelationKey, Endpoint, EndpointClass, EndpointId, FieldGroup, Gpu,
-    HostDetail, KmsState, LayerCapabilities, LayerDetail, LayerKind, Mode, ProbeScope, Provenance,
-    Selection, SinkRecord, Source, Timing, UnknownReason, Value, Ycbcr420,
+    CorrelationId, CorrelationKey, DriverDetail, Endpoint, EndpointClass, EndpointId, FieldGroup,
+    Gpu, HostDetail, KmsState, LayerCapabilities, LayerDetail, LayerKind, Mode, ProbeScope,
+    Provenance, Selection, SinkRecord, Source, Timing, UnknownReason, Value, Ycbcr420,
 };
 use displaycaps_rules::quirks::QuirkSet;
 
@@ -83,18 +84,6 @@ fn prov(layer: LayerKind, call: &str, now: u64) -> Provenance {
         layer,
         source: Source::api("Win32", call),
         read_at_ms: now,
-    }
-}
-
-fn not_read(layer: LayerKind, detail: &str) -> LayerCapabilities {
-    LayerCapabilities {
-        layer,
-        availability: Availability::Unknown {
-            reason: UnknownReason::NotImplemented,
-            detail: Some(detail.into()),
-        },
-        caps: CapabilitySet::default(),
-        detail: None,
     }
 }
 
@@ -215,19 +204,72 @@ fn link_layer(
     layer
 }
 
-/// The link across the endpoints: read when every endpoint's is, partial when some are, unknown
-/// (as the first endpoint has it) when none is.
-fn link_availability(links: &[Availability]) -> Availability {
+/// A layer across the endpoints: read when every endpoint's is, partial when some are, unknown
+/// (as the first endpoint has it, or `none` without endpoints) when none is.
+fn combined(links: &[Availability], none: &str) -> Availability {
     let ok = |a: &&Availability| matches!(a, Availability::Read | Availability::Partial);
     match links.iter().filter(ok).count() {
         0 => links.first().cloned().unwrap_or(Availability::Unknown {
             reason: UnknownReason::NotExposed,
-            detail: Some("no active display path".into()),
+            detail: Some(none.into()),
         }),
         n if n == links.len() && links.iter().all(|a| *a == Availability::Read) => {
             Availability::Read
         }
         _ => Availability::Partial,
+    }
+}
+
+/// The driver layer of one path: the adapter's kernel driver service and its version, from
+/// SetupAPI. Windows display drivers have no module parameters.
+fn driver_layer(
+    facts: &WindowsFacts,
+    p: &PathFacts,
+    with_detail: bool,
+    now: u64,
+) -> LayerCapabilities {
+    let setupapi = |what: &str| Provenance {
+        layer: LayerKind::KernelDriver,
+        source: Source::api("SetupAPI", what),
+        read_at_ms: now,
+    };
+    let drv = facts.driver_for(p);
+    let availability = match drv {
+        Some(d) if d.service.is_some() => Availability::Read,
+        Some(_) => Availability::Partial,
+        None => Availability::Unknown {
+            reason: UnknownReason::NotExposed,
+            detail: Some(if facts.drivers.is_empty() {
+                "SetupAPI lists no display adapter".into()
+            } else {
+                format!("no listed display adapter matches {}", p.adapter_luid)
+            }),
+        },
+    };
+    let detail = with_detail.then(|| {
+        LayerDetail::KernelDriver(DriverDetail {
+            driver: match drv.and_then(|d| d.service.clone()) {
+                Some(s) => Value::measured(s, setupapi("SPDRP_SERVICE")),
+                None => Value::unknown(
+                    UnknownReason::NotExposed,
+                    "SetupAPI names no driver service for the adapter".to_string(),
+                ),
+            },
+            version: drv
+                .and_then(|d| d.version.clone())
+                .map(|v| Value::measured(v, setupapi(r"driver key\DriverVersion"))),
+            parameters: Value::unknown(
+                UnknownReason::NotExposed,
+                "Windows display drivers have no module parameters".to_string(),
+            ),
+            features: vec![],
+        })
+    });
+    LayerCapabilities {
+        layer: LayerKind::KernelDriver,
+        availability,
+        caps: CapabilitySet::default(),
+        detail,
     }
 }
 
@@ -269,6 +311,7 @@ pub(crate) fn endpoints(
     // An endpoint whose adapter DXGI doesn't list.
     let mut adapter_missing = false;
     let mut links = vec![];
+    let mut drivers = vec![];
     for (i, p) in facts.paths.iter().enumerate() {
         let ctype = connector_type(p.output_technology);
         let class = class(p.output_technology, &ctype);
@@ -397,10 +440,9 @@ pub(crate) fn endpoints(
             });
         }
         if lay(LayerKind::KernelDriver) {
-            ep.layers.push(not_read(
-                LayerKind::KernelDriver,
-                "the Windows display driver isn't read yet",
-            ));
+            let l = driver_layer(facts, p, field(FieldGroup::Driver), now);
+            drivers.push(l.availability.clone());
+            ep.layers.push(l);
         }
         if lay(LayerKind::Kms) {
             ep.layers.push(LayerCapabilities {
@@ -449,7 +491,8 @@ pub(crate) fn endpoints(
                 reason: UnknownReason::NotExposed,
                 detail: Some("KMS is Linux'".into()),
             },
-            LayerKind::Link => link_availability(&links),
+            LayerKind::Link => combined(&links, "no active display path"),
+            LayerKind::KernelDriver => combined(&drivers, "no active display path"),
             _ => Availability::Unknown {
                 reason: UnknownReason::NotImplemented,
                 detail: Some("not read on Windows yet".into()),
@@ -753,24 +796,68 @@ mod tests {
     }
 
     #[test]
-    fn the_link_is_read_only_when_every_endpoint_has_one() {
+    fn a_layer_is_read_only_when_every_endpoint_has_it() {
         let unknown = Availability::Unknown {
             reason: UnknownReason::NotExposed,
             detail: None,
         };
-        assert_eq!(link_availability(&[Availability::Read]), Availability::Read);
+        assert_eq!(combined(&[Availability::Read], "none"), Availability::Read);
         assert_eq!(
-            link_availability(&[Availability::Read, Availability::Partial]),
+            combined(&[Availability::Read, Availability::Partial], "none"),
             Availability::Partial
         );
         assert_eq!(
-            link_availability(&[Availability::Read, unknown.clone()]),
+            combined(&[Availability::Read, unknown.clone()], "none"),
             Availability::Partial
         );
-        assert_eq!(link_availability(std::slice::from_ref(&unknown)), unknown);
+        assert_eq!(combined(std::slice::from_ref(&unknown), "none"), unknown);
         assert!(matches!(
-            link_availability(&[]),
+            combined(&[], "none"),
             Availability::Unknown { .. }
         ));
+    }
+
+    #[test]
+    fn the_driver_comes_from_the_adapter_setupapi_lists() {
+        use crate::windows::facts::DriverFacts;
+        let mut f = facts();
+        f.drivers = vec![DriverFacts {
+            instance_id: r"PCI\VEN_1002&DEV_744C&SUBSYS_0E3B1002&REV_C8\4&1&0&0008".into(),
+            service: Some("amdkmdag".into()),
+            version: Some("31.0.21921.1000".into()),
+            provider: Some("Test".into()),
+            date: Some("1-1-2026".into()),
+        }];
+        // The first path names its adapter's device path; the second is matched by PCI ids.
+        f.paths[0].adapter_path = Some(
+            r"\\?\PCI#VEN_1002&DEV_744C&SUBSYS_0E3B1002&REV_C8#4&1&0&0008#{5b45201d-f2f2-4f3b-85bb-30ff1f953599}"
+                .into(),
+        );
+        let (eps, avail) = endpoints(&f, &ProbeScope::everything(), &QuirkSet::default(), 7);
+        for e in &eps {
+            let l = e
+                .layers
+                .iter()
+                .find(|l| l.layer == LayerKind::KernelDriver)
+                .unwrap();
+            assert_eq!(l.availability, Availability::Read, "{l:?}");
+            let Some(LayerDetail::KernelDriver(d)) = &l.detail else {
+                panic!("{l:?}")
+            };
+            assert_eq!(d.driver.known().map(String::as_str), Some("amdkmdag"));
+            assert_eq!(
+                d.version
+                    .as_ref()
+                    .and_then(|v| v.known())
+                    .map(String::as_str),
+                Some("31.0.21921.1000")
+            );
+            assert!(d.parameters.known().is_none());
+        }
+        assert_eq!(avail[&LayerKind::KernelDriver], Availability::Read);
+        // A device path that names another adapter doesn't fall back to the PCI ids.
+        f.paths[0].adapter_path = Some(r"\\?\PCI#VEN_10DE&DEV_2684#4&2&0&0010#{0}".into());
+        let (_, avail) = endpoints(&f, &ProbeScope::everything(), &QuirkSet::default(), 7);
+        assert_eq!(avail[&LayerKind::KernelDriver], Availability::Partial);
     }
 }
