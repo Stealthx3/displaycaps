@@ -29,7 +29,7 @@ no output is taken over.
 | Desktop colour space, bit depth, chromaticities, luminance | `IDXGIOutput6::GetDesc1` |
 | Active paths, source size, connector, exact refresh, timing | `QueryDisplayConfig` (`QDC_ONLY_ACTIVE_PATHS`) |
 | Monitor name and device path, Advanced Color state, SDR white level | `DisplayConfigGetDeviceInfo` |
-| EDID | SetupAPI: the monitor's `Device Parameters\EDID` in the registry. Serial numbers are cleared |
+| EDID | SetupAPI: the monitor's `Device Parameters\EDID` in the registry. Snapshots build the sink key from the raw EDID, as on Linux; `windows-facts` clears the serial numbers before printing |
 | Windows build, AppContainer | Registry and `GetTokenInformation` |
 
 A path is joined to its DXGI output by the GDI device name (`\\.\DISPLAY1`), and to its monitor by the
@@ -46,10 +46,9 @@ Three points that are easy to get wrong:
 
 ## Next steps
 
-1. Endpoints from these facts: `sink_chain` (from the EDID, with the parser Linux uses), `host_hardware`,
-   `kernel_driver` and `link`. The desktop compositor's layer (DWM) and Windows' presentation paths need new schema values; the
-   Linux ones don't fit.
-2. Mode lists, and VRR from the EDID.
+1. The rest of the endpoint layers: `link` (from the signal timing) and `kernel_driver`. The desktop compositor's
+   layer (DWM) and Windows' presentation paths need new schema values; the Linux ones don't fit.
+2. The modes Windows itself offers (the EDID's modes and VRR range are already in the sink chain).
 3. Change events (`WM_DISPLAYCHANGE` and device arrival) for the watch.
 4. `displaycaps capture`, with redaction, and Windows fixtures that replay on every OS.
 5. Decode through DXVA, opt-in.
@@ -59,4 +58,7 @@ Three points that are easy to get wrong:
 
 - Unit tests of the facts and the join on every OS, with a made-up HDR TV and SDR monitor.
 - GitHub's Windows runner (MSVC): lints, tests, the package, and the CLI alone from Command Prompt and PowerShell.
+- The Windows 11 lab guest (MSVC, over SSH): the same checks. Over SSH the process has no interactive desktop, so
+  `QueryDisplayConfig` is denied (5) and the endpoint layers report `no_session`; the live reader still needs a run
+  from a signed-in session.
 - **Not tested: a real monitor on Windows**, HDR in particular.

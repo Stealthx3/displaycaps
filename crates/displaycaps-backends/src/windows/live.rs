@@ -68,7 +68,10 @@ pub fn read_for(edids: bool) -> WindowsFacts {
     }
     match paths() {
         Ok(p) => f.paths = p,
-        Err(e) => f.errors.push(e),
+        Err((e, code)) => {
+            f.errors.push(e);
+            f.paths_error_code = code;
+        }
     }
     if edids {
         match monitors() {
@@ -200,14 +203,17 @@ fn rational(r: DISPLAYCONFIG_RATIONAL) -> Rational {
     }
 }
 
-fn query() -> Result<(Vec<DISPLAYCONFIG_PATH_INFO>, Vec<DISPLAYCONFIG_MODE_INFO>), String> {
+/// The active paths and their modes; on failure the error line and the Win32 code.
+type Query = (Vec<DISPLAYCONFIG_PATH_INFO>, Vec<DISPLAYCONFIG_MODE_INFO>);
+
+fn query() -> Result<Query, (String, Option<u32>)> {
     // The configuration can grow between the two calls, so a too-small buffer is tried again.
     for _ in 0..4 {
         let (mut np, mut nm) = (0u32, 0u32);
         // SAFETY: valid out-pointers.
         let r = unsafe { GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut np, &mut nm) };
         if r != ERROR_SUCCESS {
-            return Err(format!("GetDisplayConfigBufferSizes: {}", r.0));
+            return Err((format!("GetDisplayConfigBufferSizes: {}", r.0), Some(r.0)));
         }
         let mut paths = vec![DISPLAYCONFIG_PATH_INFO::default(); np as usize];
         let mut modes = vec![DISPLAYCONFIG_MODE_INFO::default(); nm as usize];
@@ -228,10 +234,10 @@ fn query() -> Result<(Vec<DISPLAYCONFIG_PATH_INFO>, Vec<DISPLAYCONFIG_MODE_INFO>
             return Ok((paths, modes));
         }
         if r != ERROR_INSUFFICIENT_BUFFER {
-            return Err(format!("QueryDisplayConfig: {}", r.0));
+            return Err((format!("QueryDisplayConfig: {}", r.0), Some(r.0)));
         }
     }
-    Err("QueryDisplayConfig: the configuration kept changing".into())
+    Err(("QueryDisplayConfig: the configuration kept changing".into(), None))
 }
 
 /// Asks for one device information packet. `T` starts with the header (`#[repr(C)]`).
@@ -256,7 +262,7 @@ unsafe fn info<T: Default>(
     (r == 0).then_some(v)
 }
 
-fn paths() -> Result<Vec<PathFacts>, String> {
+fn paths() -> Result<Vec<PathFacts>, (String, Option<u32>)> {
     let (paths, modes) = query()?;
     Ok(paths.iter().map(|p| path(p, &modes)).collect())
 }

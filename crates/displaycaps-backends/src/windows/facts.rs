@@ -25,20 +25,43 @@ pub struct WindowsFacts {
     /// The monitors that are present, with their EDIDs as read. [`WindowsFacts::redact`] clears
     /// the serial numbers before the facts are printed or saved; the sink key needs the raw EDID.
     pub monitors: Vec<MonitorFacts>,
+    /// The Win32 error code when the display paths couldn't be read, from
+    /// `GetDisplayConfigBufferSizes` or `QueryDisplayConfig`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paths_error_code: Option<u32>,
     /// Sources that failed, one line each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<String>,
 }
 
+/// `ERROR_ACCESS_DENIED`.
+const ACCESS_DENIED: u32 = 5;
+
 impl WindowsFacts {
+    /// Whether the display paths were refused because the process has no interactive desktop (a
+    /// service or an SSH session): access denied from either display-config call.
+    pub fn no_desktop(&self) -> bool {
+        self.paths_error_code == Some(ACCESS_DENIED)
+    }
+
     /// Zeroes the EDID serial numbers, as `compositor-facts` does, so the facts can be printed or
-    /// saved in a capture. Snapshots are built from the facts before this runs.
+    /// saved in a capture. Snapshots are built from the facts before this runs. An EDID whose hex
+    /// doesn't decode can't be cleared, so it is dropped, with the reason in its `error`.
     pub fn redact(&mut self) {
         use crate::compositor::facts::{from_hex, to_hex};
-        for h in self.monitors.iter_mut().filter_map(|m| m.edid_hex.as_mut()) {
-            if let Some(mut b) = from_hex(h) {
-                displaycaps_parse::edid::redact_serials(&mut b);
-                *h = to_hex(&b);
+        for m in &mut self.monitors {
+            let Some(h) = m.edid_hex.as_deref() else {
+                continue;
+            };
+            match from_hex(h) {
+                Some(mut b) => {
+                    displaycaps_parse::edid::redact_serials(&mut b);
+                    m.edid_hex = Some(to_hex(&b));
+                }
+                None => {
+                    m.edid_hex = None;
+                    m.error = Some("the EDID isn't hex, so it was dropped".into());
+                }
             }
         }
     }
@@ -348,6 +371,21 @@ mod tests {
         assert_ne!(h, raw);
         assert_eq!(&h[24..32], "00000000");
         assert_eq!(f.monitors[0].instance_id, before.monitors[0].instance_id);
+        // An EDID that can't be cleared isn't printed.
+        f.monitors[0].edid_hex = Some("not hex".into());
+        f.redact();
+        assert_eq!(f.monitors[0].edid_hex, None);
+        assert!(f.monitors[0].error.is_some());
+    }
+
+    #[test]
+    fn access_denied_from_either_call_means_no_desktop() {
+        let mut f = WindowsFacts::default();
+        assert!(!f.no_desktop());
+        f.paths_error_code = Some(5);
+        assert!(f.no_desktop());
+        f.paths_error_code = Some(87);
+        assert!(!f.no_desktop());
     }
 
     /// An HDR TV over HDMI at 59.94 Hz beside an SDR monitor over DisplayPort. Synthetic.
