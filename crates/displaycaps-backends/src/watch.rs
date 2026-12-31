@@ -47,8 +47,8 @@ pub enum Cause {
     /// The compositor reported an output change (mode, scale, HDR or another setting, or an
     /// output added or removed).
     CompositorChange,
-    /// Windows announced a display change (`WM_DISPLAYCHANGE`: the desktop's resolution or the
-    /// set of displays).
+    /// Windows announced a display change: `WM_DISPLAYCHANGE` (the desktop's resolution or the
+    /// set of displays), or DXGI's factory went stale (an output changed, e.g. HDR switched).
     DisplayChange,
 }
 

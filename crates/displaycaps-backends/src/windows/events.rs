@@ -5,7 +5,10 @@
 //! - `WM_DISPLAYCHANGE`: Windows broadcasts it when the desktop's resolution or the set of
 //!   displays changes;
 //! - `WM_DEVICECHANGE` with `DBT_DEVNODES_CHANGED`, `DBT_DEVICEARRIVAL` or
-//!   `DBT_DEVICEREMOVECOMPLETE`: a device (a monitor, an adapter) came or went.
+//!   `DBT_DEVICEREMOVECOMPLETE`: a device (a monitor, an adapter) came or went;
+//! - `IDXGIFactory1::IsCurrent` turning false, looked at with each wake-up: Microsoft's documented
+//!   sign that an output's description changed, which covers switching HDR or Advanced Color
+//!   (those don't always come with `WM_DISPLAYCHANGE`).
 //!
 //! Broadcasts reach only top-level windows, so a message-only window can't be used; the window is
 //! never shown, takes no input and changes nothing. Each message becomes a [`Cause`] for the watch,
@@ -49,6 +52,7 @@ mod imp {
     use std::time::Duration;
 
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, MSG, MWMO_INPUTAVAILABLE,
@@ -135,6 +139,8 @@ mod imp {
                     }
                 };
                 TX.with(|t| *t.borrow_mut() = Some(tx));
+                // SAFETY: a factory object only; no device.
+                let mut factory: Option<IDXGIFactory1> = unsafe { CreateDXGIFactory1() }.ok();
                 let _ = ready_tx.send(Some(hwnd.0 as isize));
                 let ms = u32::try_from(poll.as_millis()).unwrap_or(u32::MAX);
                 while !stop.load(Ordering::SeqCst) {
@@ -147,6 +153,18 @@ mod imp {
                     while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
                         // SAFETY: a message just taken from the queue.
                         unsafe { DispatchMessageW(&msg) };
+                    }
+                    // SAFETY: a valid factory; asking changes nothing.
+                    if let Some(f) = &factory
+                        && !unsafe { f.IsCurrent() }.as_bool()
+                    {
+                        TX.with(|tx| {
+                            if let Some(tx) = tx.borrow().as_ref() {
+                                let _ = tx.send(Cause::DisplayChange);
+                            }
+                        });
+                        // SAFETY: as above.
+                        factory = unsafe { CreateDXGIFactory1() }.ok();
                     }
                 }
                 TX.with(|t| *t.borrow_mut() = None);
