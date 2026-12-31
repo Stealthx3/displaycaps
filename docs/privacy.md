@@ -64,14 +64,17 @@ them should turn CEC on in at most one library per probe.
 
 `displaycaps capture` saves a system snapshot for bug reports and tests. Its existing redaction is
 recorded in each capture's `manifest.json` (it also runs the decode check, which is opt-in
-everywhere else: that loads each GPU's driver and can wake a sleeping GPU, and decodes nothing): MAC addresses become stable pseudo addresses (`02:`
-and five hash bytes); IPv4, IPv6, the host name and the user name are replaced; values under JSON
-keys containing `serial` are hashed; UUIDs and PCI subsystem ids are zeroed; and EDID serials are
-cleared with the checksums fixed. A Windows capture also has its device instance ids replaced by
-numbers that are new in every capture, board ids zeroed, monitor container ids hashed, and the
-computer, account and profile folder names replaced in any case. The numbers link no two captures,
-but the container hash does: it is the same in every capture of the same monitor, because the caps
-libraries join a monitor to its other devices by it. The monitor's and the GPU's model stay on Linux
+everywhere else: that loads each GPU's driver and can wake a sleeping GPU, and decodes nothing): MAC addresses become pseudo addresses
+(`02:` and a number); IPv4, IPv6, the host name and the user name are replaced; serials become
+`redacted-serial-1`, … wherever a program printed them, the monitor's description included; UUIDs and PCI
+subsystem ids are zeroed; and EDID serials are cleared, in files and in printed hex, with the checksums
+fixed. A Windows capture also has its device instance ids and monitor container ids replaced by
+numbers, board ids zeroed, and the computer, account and profile folder names replaced in any case.
+All numbers count from 1 in every capture, so they link no two captures, and a number in one
+library's capture says nothing about the same number in another's. Live snapshots keep the hash, by
+which the caps libraries join a monitor to its other devices. Captures made by 1.0 and 1.1 (Linux)
+have hashes, and can hold a monitor's serial in the output of Mutter, `xrandr`, `wayland-info` or
+`wlr-randr`; make a new one before attaching it in public. The monitor's and the GPU's model stay on Linux
 and on Windows, because the report needs them. Before the archive is written, the Windows documents
 are searched for what the rules should have caught, and one that still holds something is left out with
 the reason. `displaycaps import` and `displaycaps check` scan for addresses

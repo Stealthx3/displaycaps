@@ -34,7 +34,7 @@ Sensitive strings are `Sensitive` objects: `{"kind": "...", "clear": "..."}` or
 
 | Kind | Default | Exported as |
 |---|---|---|
-| `serial` | hash | `sha256:` + 16 hex digits (stable, so sink keys still match) |
+| `serial` | hash | `sha256:` + 16 hex digits (stable, so sink keys still match). A replayed capture has the capture's own number instead (`redacted-serial-1`, `container1`), which means nothing outside it |
 | `device_name` | mask | `redacted` (only user-chosen names) |
 
 Each snapshot records the policy used in `redaction`. Captures made by `displaycaps capture` are

@@ -36,7 +36,7 @@
     "PCI subsystem (board) ids are not collected; in uevent they are zeroed",
     "Windows device instance ids numbered per capture (id1, id2, ..)",
     "PCI subsystem ids in Windows device ids zeroed",
-    "Windows monitor container ids hashed",
+    "Windows monitor container ids numbered per capture (container1, container2, ..)",
     "computer, account and profile folder names replaced, in any case"
   ],
   "notes": []

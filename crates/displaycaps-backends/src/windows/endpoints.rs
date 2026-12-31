@@ -22,8 +22,7 @@ use displaycaps_model::{
     ConnectionStatus, ConnectorType, CorrelationId, CorrelationKey, DriverDetail, Endpoint,
     EndpointClass, EndpointId, Eotf, FieldGroup, Gpu, HdrCapabilities, HdrFormat, HostDetail,
     KmsState, LayerCapabilities, LayerDetail, LayerKind, Mode, ModeSource, ProbeScope, Provenance,
-    Selection, Sensitive, SensitiveKind, SensitiveValue, SinkRecord, Source, Timing, UnknownReason,
-    Value, Ycbcr420,
+    Selection, SinkRecord, Source, Timing, UnknownReason, Value, Ycbcr420,
 };
 use displaycaps_rules::quirks::QuirkSet;
 
@@ -730,11 +729,7 @@ pub(crate) fn endpoints(
         if field(FieldGroup::Identity)
             && let Some(c) = monitor.and_then(|m| m.container())
         {
-            let mut id = Sensitive::new(SensitiveKind::Serial, c);
-            // A capture holds the hash already; hashing it again would hide the match.
-            if c.starts_with("sha256:") {
-                id.value = SensitiveValue::Redacted(c.to_string());
-            }
+            let id = crate::serial(c);
             ep.correlation.push(CorrelationKey {
                 id: CorrelationId::PnpContainer { id },
                 confidence: Confidence::Measured,
@@ -772,6 +767,7 @@ mod tests {
     use crate::windows::facts::{
         AdapterFacts, AdvancedColor2Facts, AdvancedColorFacts, MonitorFacts, OutputFacts, Rational,
     };
+    use displaycaps_model::{Sensitive, SensitiveKind};
 
     fn edid(name: &str) -> Vec<u8> {
         std::fs::read(format!(
