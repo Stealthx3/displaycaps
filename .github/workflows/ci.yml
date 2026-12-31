@@ -76,6 +76,14 @@ jobs:
       # PowerShell, and the C example built with MSVC against the package.
       - name: Package
         run: powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1
+      # The runner's display is the only live one the Windows tests see: name its connector.
+      - name: Live display connector
+        shell: pwsh
+        run: |
+          $f = target\release\displaycaps.exe windows-facts | ConvertFrom-Json
+          if (-not $f.paths) { "no active display path: $($f.errors -join '; ')" }
+          foreach ($p in $f.paths) { "output_technology $($p.output_technology)" }
+          foreach ($d in $f.displays) { "connector $($d.connector)" }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: displaycaps-windows-x86_64

@@ -72,8 +72,13 @@ pub struct Gpu {
 /// Kernel driver state that affects the display path.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct DriverDetail {
-    /// Driver name, e.g. `amdgpu`, `i915`, `virtio_gpu`.
+    /// Driver name, e.g. `amdgpu`, `i915`, `virtio_gpu` (on Windows the driver's service, e.g.
+    /// `amdkmdag`).
     pub driver: Value<String>,
+    /// Driver version, where the system states one (Windows' driver version, e.g.
+    /// `31.0.21921.1000`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<Value<String>>,
     /// Module parameters that matter for display (e.g. `dcfeaturemask`), as read.
     pub parameters: Value<Vec<ModuleParameter>>,
     /// Feature gates worked out from the parameters and kernel version (e.g. HDMI FRL).

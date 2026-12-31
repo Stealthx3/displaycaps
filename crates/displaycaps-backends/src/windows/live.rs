@@ -8,18 +8,22 @@
 //!   `SetFullscreenState` are never called).
 //! - `QueryDisplayConfig` for the active paths and `DisplayConfigGetDeviceInfo` with the GET types.
 //!   `SetDisplayConfig` and `DisplayConfigSetDeviceInfo` are never called.
-//! - SetupAPI: present monitors and the EDID Windows keeps in the registry. No DDC/CI, no I2C.
+//! - SetupAPI: present monitors and the EDID Windows keeps in the registry, and the display
+//!   adapters' driver service and the version, provider and date in their driver keys. No DDC/CI,
+//!   no I2C.
 
 #![allow(unsafe_code)]
 
 use std::mem::size_of;
 
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
-    DICS_FLAG_GLOBAL, DIGCF_PRESENT, DIREG_DEV, GUID_DEVCLASS_MONITOR, SP_DEVINFO_DATA,
-    SetupDiDestroyDeviceInfoList, SetupDiEnumDeviceInfo, SetupDiGetClassDevsW,
-    SetupDiGetDeviceInstanceIdW, SetupDiOpenDevRegKey,
+    DICS_FLAG_GLOBAL, DIGCF_PRESENT, DIREG_DEV, DIREG_DRV, GUID_DEVCLASS_DISPLAY,
+    GUID_DEVCLASS_MONITOR, HDEVINFO, SP_DEVINFO_DATA, SPDRP_SERVICE, SetupDiDestroyDeviceInfoList,
+    SetupDiEnumDeviceInfo, SetupDiGetClassDevsW, SetupDiGetDeviceInstanceIdW,
+    SetupDiGetDeviceRegistryPropertyW, SetupDiOpenDevRegKey,
 };
 use windows::Win32::Devices::Display::{
+    DISPLAYCONFIG_ADAPTER_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_ADAPTER_NAME,
     DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO,
     DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL, DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
     DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, DISPLAYCONFIG_DEVICE_INFO_HEADER,
@@ -47,17 +51,18 @@ use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::core::{BOOL, Interface, PCWSTR, w};
 
 use super::facts::{
-    AdapterFacts, AdvancedColorFacts, MonitorFacts, OsFacts, OutputFacts, PathFacts, Rational,
-    SignalFacts, WindowsFacts,
+    AdapterFacts, AdvancedColorFacts, DriverFacts, MonitorFacts, OsFacts, OutputFacts, PathFacts,
+    Rational, SignalFacts, WindowsFacts,
 };
 
 /// Reads everything. A source that fails leaves its part empty and a line in `errors`.
 pub fn read() -> WindowsFacts {
-    read_for(true)
+    read_for(true, true)
 }
 
-/// [`read`], with the monitors' EDIDs only when `edids` (the sink chain is in scope).
-pub fn read_for(edids: bool) -> WindowsFacts {
+/// [`read`], with the monitors' EDIDs only when `edids` (the sink chain or the link is in scope)
+/// and the adapters' drivers only when `drivers` (the driver layer is).
+pub fn read_for(edids: bool, drivers: bool) -> WindowsFacts {
     let mut f = WindowsFacts {
         os: os(),
         app_container: app_container(),
@@ -71,6 +76,12 @@ pub fn read_for(edids: bool) -> WindowsFacts {
         Err((e, code)) => {
             f.errors.push(e);
             f.paths_error_code = code;
+        }
+    }
+    if drivers {
+        match adapter_drivers() {
+            Ok(d) => f.drivers = d,
+            Err(e) => f.errors.push(e),
         }
     }
     if edids {
@@ -313,6 +324,15 @@ fn path(p: &DISPLAYCONFIG_PATH_INFO, modes: &[DISPLAYCONFIG_MODE_INFO]) -> PathF
         )
     };
     // SAFETY: as above.
+    let adapter_name = unsafe {
+        info::<DISPLAYCONFIG_ADAPTER_NAME>(
+            DISPLAYCONFIG_DEVICE_INFO_GET_ADAPTER_NAME,
+            t.adapterId,
+            0,
+            |v| &mut v.header,
+        )
+    };
+    // SAFETY: as above.
     let white = unsafe {
         info::<DISPLAYCONFIG_SDR_WHITE_LEVEL>(
             DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL,
@@ -323,6 +343,9 @@ fn path(p: &DISPLAYCONFIG_PATH_INFO, modes: &[DISPLAYCONFIG_MODE_INFO]) -> PathF
     };
     PathFacts {
         adapter_luid: luid(t.adapterId),
+        adapter_path: adapter_name
+            .map(|n| text(&n.adapterDevicePath))
+            .filter(|n| !n.is_empty()),
         source_name: source_name.map(|n| text(&n.viewGdiDeviceName)),
         source_size: source.map(|m| (m.width, m.height)),
         monitor_name: target_name
@@ -411,6 +434,94 @@ fn monitors() -> Result<Vec<MonitorFacts>, String> {
     // SAFETY: the set came from SetupDiGetClassDevsW.
     let _ = unsafe { SetupDiDestroyDeviceInfoList(set) };
     Ok(out)
+}
+
+/// The display adapters and their drivers.
+fn adapter_drivers() -> Result<Vec<DriverFacts>, String> {
+    let mut out = vec![];
+    // SAFETY: lists present display adapters; the list is destroyed below.
+    let set = unsafe {
+        SetupDiGetClassDevsW(
+            Some(&GUID_DEVCLASS_DISPLAY),
+            PCWSTR::null(),
+            None,
+            DIGCF_PRESENT,
+        )
+    }
+    .map_err(|e| failed("SetupDiGetClassDevs(display)", &e))?;
+    for i in 0.. {
+        let mut data = SP_DEVINFO_DATA {
+            cbSize: size_of::<SP_DEVINFO_DATA>() as u32,
+            ..SP_DEVINFO_DATA::default()
+        };
+        // SAFETY: valid set and out-structure; fails past the end.
+        if unsafe { SetupDiEnumDeviceInfo(set, i, &mut data) }.is_err() {
+            break;
+        }
+        let mut id = [0u16; 512];
+        // SAFETY: `id` has room for 512 characters.
+        if unsafe { SetupDiGetDeviceInstanceIdW(set, &data, Some(&mut id), None) }.is_err() {
+            continue;
+        }
+        let mut d = DriverFacts {
+            instance_id: text(&id),
+            service: service(set, &data),
+            ..DriverFacts::default()
+        };
+        // SAFETY: opens the device's driver (software) key read-only; closed below.
+        if let Ok(key) = unsafe {
+            SetupDiOpenDevRegKey(set, &data, DICS_FLAG_GLOBAL.0, 0, DIREG_DRV, KEY_READ.0)
+        } {
+            d.version = key_string(key, w!("DriverVersion"));
+            d.provider = key_string(key, w!("ProviderName"));
+            d.date = key_string(key, w!("DriverDate"));
+            // SAFETY: the key came from SetupDiOpenDevRegKey.
+            let _ = unsafe { RegCloseKey(key) };
+        }
+        out.push(d);
+    }
+    // SAFETY: the set came from SetupDiGetClassDevsW.
+    let _ = unsafe { SetupDiDestroyDeviceInfoList(set) };
+    Ok(out)
+}
+
+/// The device's kernel driver service (`SPDRP_SERVICE`).
+fn service(set: HDEVINFO, data: &SP_DEVINFO_DATA) -> Option<String> {
+    let mut buf = [0u16; 256];
+    // SAFETY: `buf` holds its own size in bytes; a NUL-terminated string comes back.
+    let r = unsafe {
+        SetupDiGetDeviceRegistryPropertyW(
+            set,
+            data,
+            SPDRP_SERVICE,
+            None,
+            Some(std::slice::from_raw_parts_mut(
+                buf.as_mut_ptr().cast::<u8>(),
+                size_of_val(&buf),
+            )),
+            None,
+        )
+    };
+    r.is_ok().then(|| text(&buf)).filter(|s| !s.is_empty())
+}
+
+/// A string value of an open key.
+fn key_string(key: HKEY, name: PCWSTR) -> Option<String> {
+    let mut buf = [0u16; 256];
+    let mut len = size_of_val(&buf) as u32;
+    // SAFETY: `buf` holds `len` bytes; a NUL-terminated string comes back.
+    let r = unsafe {
+        RegGetValueW(
+            key,
+            PCWSTR::null(),
+            name,
+            RRF_RT_REG_SZ,
+            None,
+            Some(buf.as_mut_ptr().cast()),
+            Some(&mut len),
+        )
+    };
+    r.is_ok().then(|| text(&buf)).filter(|s| !s.is_empty())
 }
 
 fn reg_binary(key: HKEY, name: PCWSTR) -> Result<Vec<u8>, String> {

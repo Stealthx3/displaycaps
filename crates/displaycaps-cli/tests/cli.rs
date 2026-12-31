@@ -146,7 +146,10 @@ fn windows_facts_and_the_snapshot_name_the_same_build() {
                 state == "read" || state == "partial" || (no_desktop && reason == "no_session")
             }
             "kernel_driver" => {
-                reason == "not_implemented" || (no_desktop && reason == "no_session")
+                state == "read"
+                    || state == "partial"
+                    || reason == "not_exposed"
+                    || (no_desktop && reason == "no_session")
             }
             // Worked out per display; no displays (or no signal timing) leaves it not exposed.
             "link" => {

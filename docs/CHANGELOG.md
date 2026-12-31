@@ -18,9 +18,10 @@ the schema version.
   monitor's Plug and Play instance). The sink chain comes from the monitor's EDID with the same parser and
   sink key as Linux, and host hardware from the DXGI adapter. The link is worked out with the Linux link
   maths from the signal timing Windows sends, and the signal's colour encoding and bit depth, which Windows
-  states, are reported as measured; DisplayPort link rates stay unknown. The driver layer is `unknown`
-  (`not_implemented`), KMS is `not_exposed`, and the compositor and decode layers aren't read there yet.
-- Snapshot schema 1.2.0, additive. The new values appear only on Windows: `DistroFamily` `windows`,
+  states, are reported as measured; DisplayPort link rates stay unknown, and so does the link of a
+  connector Windows names only "internal" or "other" (often a laptop's own panel). The driver layer
+  names the adapter's driver service and version from SetupAPI, KMS is `not_exposed`, and the compositor and decode layers aren't read there yet.
+- Snapshot schema 1.2.0, additive. `DriverDetail` gains an optional `version` (filled on Windows). The new values appear only on Windows: `DistroFamily` `windows`,
   `SessionKind` `windows` and `Sandbox` `app_container`.
 - `scripts/package-windows.ps1` and a Windows CI job.
 

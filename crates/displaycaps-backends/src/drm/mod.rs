@@ -896,6 +896,7 @@ pub(crate) fn endpoints(
                             Value::unknown(UnknownReason::NotExposed, "no driver bound".to_string())
                         }
                     },
+                    version: None,
                     parameters: Value::measured(
                         sys.params.get(&c.card).cloned().unwrap_or_default(),
                         prov(

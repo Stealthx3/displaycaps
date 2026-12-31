@@ -22,6 +22,9 @@ pub struct WindowsFacts {
     pub adapters: Vec<AdapterFacts>,
     /// The active display paths.
     pub paths: Vec<PathFacts>,
+    /// The display adapters' drivers, as SetupAPI lists them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drivers: Vec<DriverFacts>,
     /// The monitors that are present, with their EDIDs as read. [`WindowsFacts::redact`] clears
     /// the serial numbers before the facts are printed or saved; the sink key needs the raw EDID.
     pub monitors: Vec<MonitorFacts>,
@@ -143,6 +146,9 @@ impl Rational {
 pub struct PathFacts {
     /// The adapter that drives it (see [`AdapterFacts::luid`]).
     pub adapter_luid: String,
+    /// Device path of the adapter (`DISPLAYCONFIG_ADAPTER_NAME`); joins the path to its driver.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adapter_path: Option<String>,
     /// GDI device name of the source, e.g. `\\.\DISPLAY1`.
     pub source_name: Option<String>,
     /// Size of the source (the desktop's resolution).
@@ -204,6 +210,25 @@ impl AdvancedColorFacts {
             bits_per_channel,
         }
     }
+}
+
+/// The driver of a display adapter.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DriverFacts {
+    /// Plug and Play instance ID of the adapter, e.g. `PCI\VEN_1002&DEV_744C&...\...`.
+    pub instance_id: String,
+    /// The kernel driver's service name, e.g. `amdkmdag`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<String>,
+    /// Driver version, e.g. `31.0.21921.1000`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// Driver provider, e.g. `Advanced Micro Devices, Inc.`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    /// Driver date as the driver states it (`m-d-yyyy`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
 }
 
 /// A monitor device.
@@ -300,6 +325,30 @@ pub fn instance_of(path: &str) -> Option<String> {
 }
 
 impl WindowsFacts {
+    /// The driver of a path's adapter: by the adapter's device path, or else by its PCI vendor and
+    /// device when exactly one listed adapter has them.
+    pub fn driver_for(&self, p: &PathFacts) -> Option<&DriverFacts> {
+        if let Some(id) = p.adapter_path.as_deref().and_then(instance_of) {
+            return self
+                .drivers
+                .iter()
+                .find(|d| d.instance_id.eq_ignore_ascii_case(&id));
+        }
+        let a = self.adapters.iter().find(|a| a.luid == p.adapter_luid)?;
+        if a.vendor_id == 0 {
+            return None;
+        }
+        let ids = format!("VEN_{:04X}&DEV_{:04X}", a.vendor_id, a.device_id);
+        let mut hits = self
+            .drivers
+            .iter()
+            .filter(|d| d.instance_id.to_ascii_uppercase().contains(&ids));
+        match (hits.next(), hits.next()) {
+            (Some(d), None) => Some(d),
+            _ => None,
+        }
+    }
+
     /// The active displays, one per path, in Windows' order.
     pub fn displays(&self) -> Vec<DisplaySummary> {
         self.paths.iter().map(|p| self.display(p)).collect()
