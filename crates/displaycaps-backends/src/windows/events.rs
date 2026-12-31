@@ -51,10 +51,10 @@ mod imp {
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, MSG,
-        MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, QS_ALLINPUT,
-        RegisterClassW, UnregisterClassW, WINDOW_EX_STYLE, WNDCLASSW, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW, WS_OVERLAPPED,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, MSG, MWMO_INPUTAVAILABLE,
+        MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, QS_ALLINPUT, RegisterClassW,
+        UnregisterClassW, WINDOW_EX_STYLE, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        WS_OVERLAPPED,
     };
     use windows::core::{PCWSTR, w};
 
@@ -181,10 +181,20 @@ mod imp {
             let hwnd = HWND(s.hwnd as *mut _);
             // SAFETY: posts to the window this test created.
             unsafe {
-                PostMessageW(Some(hwnd), super::super::WM_DISPLAYCHANGE, WPARAM(32), LPARAM(0))
-                    .unwrap();
-                PostMessageW(Some(hwnd), super::super::WM_DEVICECHANGE, WPARAM(7), LPARAM(0))
-                    .unwrap();
+                PostMessageW(
+                    Some(hwnd),
+                    super::super::WM_DISPLAYCHANGE,
+                    WPARAM(32),
+                    LPARAM(0),
+                )
+                .unwrap();
+                PostMessageW(
+                    Some(hwnd),
+                    super::super::WM_DEVICECHANGE,
+                    WPARAM(7),
+                    LPARAM(0),
+                )
+                .unwrap();
             }
             let wait = Duration::from_secs(5);
             assert_eq!(rx.recv_timeout(wait), Ok(Cause::DisplayChange));

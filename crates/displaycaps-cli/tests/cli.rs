@@ -190,7 +190,10 @@ fn windows_watch_starts_and_stops() {
     assert!(err.contains("0 of 1 events before the timeout"), "{err}");
     assert!(!out.status.success());
     // Stopping joins the source threads, which look at the stop flag every 250 ms.
-    assert!(start.elapsed() < std::time::Duration::from_secs(20), "{err}");
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(20),
+        "{err}"
+    );
 }
 
 #[cfg(not(windows))]
