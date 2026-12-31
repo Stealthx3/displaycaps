@@ -30,6 +30,22 @@ mod sandbox;
 pub mod sink;
 pub mod watch;
 
+/// Whether a captured value is masked already: a hash, or a capture's number.
+pub(crate) fn is_masked(s: &str) -> bool {
+    s.starts_with("sha256:") || s.starts_with("redacted-serial-")
+}
+
+/// A serial. What a capture masked is passed on as it is: hashed, one capture's
+/// `redacted-serial-1` would match everyone's.
+pub(crate) fn serial(s: &str) -> displaycaps_model::Sensitive {
+    use displaycaps_model::{Sensitive, SensitiveKind, SensitiveValue};
+    let mut id = Sensitive::new(SensitiveKind::Serial, s);
+    if is_masked(s) {
+        id.value = SensitiveValue::Redacted(s.to_string());
+    }
+    id
+}
+
 pub use drm::kms_facts;
 #[doc(hidden)]
 pub use drm::link::{

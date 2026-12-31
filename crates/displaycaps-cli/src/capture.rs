@@ -141,6 +141,7 @@ impl Staging {
             }
         }
         let data = if live.file_name().is_some_and(|n| n == "edid") {
+            self.redactor.learn_edid(&buf);
             edid::redact_serials(&mut buf);
             buf
         } else if let Ok(text) = std::str::from_utf8(&buf) {
@@ -371,6 +372,21 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
     // restore the console (a visible modeset). Run them only inside a display session.
     let session =
         std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_some();
+    // This library's own compositor reader, in-process: the facts fixtures replay. It comes before the
+    // commands, so the serials it finds are masked in their output too.
+    let masks = st.redactor.clone();
+    let rec = in_process(
+        &mut st,
+        displaycaps_backends::compositor::CAPTURED,
+        (!session).then_some("no display session"),
+        || {
+            let facts = displaycaps_backends::compositor::live_facts_with(CMD_TIMEOUT, |s| {
+                masks.serial(s)
+            })?;
+            serde_json::to_string_pretty(&facts).map_err(|e| e.to_string())
+        },
+    );
+    commands.push(rec);
     for (name, argv) in COMMANDS {
         if PRIMARY_NODE.contains(name) && !session {
             commands.push(CapturedCommand {
@@ -388,40 +404,6 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
         let rec = run_command(&mut st, name, argv, &[]);
         commands.push(rec);
     }
-    // This library's own compositor reader, in-process, with serials and EDIDs redacted: the
-    // facts fixtures replay.
-    let name = displaycaps_backends::compositor::CAPTURED;
-    let mut rec = CapturedCommand {
-        name: name.to_string(),
-        argv: vec!["(in-process)".into()],
-        exit_code: None,
-        output_file: None,
-        skipped: None,
-    };
-    if session {
-        match displaycaps_backends::compositor::live_facts(CMD_TIMEOUT) {
-            Ok(f) => {
-                let file = format!("{name}.json");
-                let mut text = serde_json::to_string_pretty(&f).map_err(io::Error::other)?;
-                text.push('\n');
-                match fs::write(st.dir.join("commands").join(&file), st.redactor.text(&text)) {
-                    Ok(()) => {
-                        rec.exit_code = Some(0);
-                        rec.output_file = Some(file);
-                    }
-                    Err(e) => rec.skipped = Some(format!("could not write {file}: {e}")),
-                }
-            }
-            Err(e) => {
-                rec.exit_code = Some(1);
-                rec.skipped = Some(e);
-            }
-        }
-    } else {
-        rec.skipped = Some("no display session".into());
-    }
-    commands.push(rec);
-
     // This library's own decode reader (render nodes only), for fixtures to replay.
     let name = displaycaps_backends::decode::CAPTURED;
     let file = format!("{name}.json");

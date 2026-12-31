@@ -28,8 +28,8 @@ use displaycaps_model::{
     Availability, CompositorInfo, CompositorKind, CompositorOutput, Confidence, ConnectionStatus,
     ConnectorType, CorrelationId, CorrelationKey, Endpoint, EndpointClass, EndpointId, Eotf,
     FieldGroup, HdrCapabilities, ImageDescription, LayerCapabilities, LayerDetail, LayerKind, Mode,
-    ModeSource, ProbeScope, Provenance, Sensitive, SensitiveKind, SessionKind, Source,
-    UnknownReason, Value, VrrPolicy, Ycbcr420,
+    ModeSource, ProbeScope, Provenance, SessionKind, Source, UnknownReason, Value, VrrPolicy,
+    Ycbcr420,
 };
 
 use crate::environment::{self, Env};
@@ -239,11 +239,19 @@ pub(crate) fn watch_source(
 /// The live facts with serials redacted, for `displaycaps compositor-facts` and captures. Uses
 /// the process environment.
 pub fn live_facts(budget: Duration) -> Result<CompositorFacts, String> {
+    live_facts_with(budget, displaycaps_model::redact::stable_hash)
+}
+
+/// [`live_facts`] with each serial replaced by what `mask` gives for it.
+pub fn live_facts_with(
+    budget: Duration,
+    mask: impl FnMut(&str) -> String,
+) -> Result<CompositorFacts, String> {
     let env = Env::Process;
     match access(&SystemRoot::Live, &env, Want::Outputs) {
         Access::Live(p) => match read_live(&p, budget) {
             CompRead::Facts(mut f) => {
-                f.redact();
+                f.redact_with(mask);
                 Ok(f)
             }
             CompRead::Unreadable(r, d) => Err(format!("{r:?}: {d}")),
@@ -844,11 +852,7 @@ fn mutter_views(c: &Ctx, m: &MutterFacts) -> Vec<View> {
         }
         let modes = (!mon.modes.is_empty())
             .then(|| Value::measured(mon.modes.iter().map(mmode).collect(), p()));
-        let mut serial = Sensitive::new(SensitiveKind::Serial, mon.serial.clone());
-        // Replayed facts carry the capture's hash already.
-        if mon.serial.starts_with("sha256:") {
-            serial.value = displaycaps_model::SensitiveValue::Redacted(mon.serial.clone());
-        }
+        let serial = crate::serial(&mon.serial);
         out.push(View {
             name: mon.connector.clone(),
             ids: vec![CorrelationId::MutterMonitor {
