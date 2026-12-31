@@ -244,6 +244,7 @@ pub fn global_extra(s: &Snapshot) -> Facts {
                     let api = match dev.api {
                         displaycaps_model::DecodeApi::VaApi => "VA-API",
                         displaycaps_model::DecodeApi::VulkanVideo => "Vulkan Video",
+                        displaycaps_model::DecodeApi::D3d11 => "Direct3D 11",
                     };
                     let line = format!(
                         "{api} driver {} for {} ({})",

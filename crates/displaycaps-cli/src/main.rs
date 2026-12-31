@@ -428,6 +428,10 @@ fn cmd_windows_facts() -> Result<(), String> {
     }
     let mut facts = displaycaps_backends::windows::live::read();
     facts.redact();
+    eprintln!(
+        "These are your computer's own device ids. For a bug report use `displaycaps capture`, \
+         which masks them."
+    );
     let out = Out {
         displays: facts.displays(),
         facts,

@@ -3915,6 +3915,11 @@
           "description": "Vulkan Video.",
           "type": "string",
           "const": "vulkan_video"
+        },
+        {
+          "description": "Direct3D 11 video (DXVA) on Windows. Added in 1.2.",
+          "type": "string",
+          "const": "d3d11"
         }
       ]
     },

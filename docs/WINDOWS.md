@@ -10,18 +10,18 @@ host hardware, driver, link and compositor (DWM) layers, and an effective set an
 | --- | --- |
 | `displaycaps.exe` | Runs by itself from Command Prompt or PowerShell. The Visual C++ runtime is built in; there is nothing to install |
 | `displaycaps windows-facts` | For each active display: name, adapter, connector, resolution, exact refresh rate, bits per channel, signal encoding, whether HDR is on, whether it can be, SDR white level, peak luminance, and whether an EDID was found. Then the sources behind it |
-| `displaycaps probe` | A snapshot with the environment (`windows`, the build, AppContainer) and one endpoint per active display, id `win:` and the monitor's Plug and Play instance. The sink chain comes from the EDID (the same parser and sink key as Linux) and host hardware from the DXGI adapter. The link is worked out with the Linux link maths from the signal timing Windows sends; the signal's colour encoding and bit depth come from Windows and are measured, and a DisplayPort link rate stays unknown (it is in the DPCD, as on Linux). The driver layer names the adapter's kernel driver service and its version (SetupAPI); Windows display drivers have no module parameters, so those are `not_exposed`. The driver layer also carries the modes Windows offers (source `os`, exact refresh rates such as 59.940 Hz), apart from the sink chain's modes, which are what the display supports (from the EDID); Windows states no VRR range for a display, so the driver layer's `vrr` is `not_exposed` and the EDID's range stays in the sink chain. KMS is `not_exposed`, the compositor layer is DWM's state, and the decode layer isn't read yet. Only the layers in scope are read: without the sink chain or the link no EDID is opened, and without the driver layer no driver key |
+| `displaycaps probe` | A snapshot with the environment (`windows`, the build, AppContainer) and one endpoint per active display, id `win:` and the monitor's Plug and Play instance. The sink chain comes from the EDID (the same parser and sink key as Linux) and host hardware from the DXGI adapter. The link is worked out with the Linux link maths from the signal timing Windows sends; the signal's colour encoding and bit depth come from Windows and are measured, and a DisplayPort link rate stays unknown (it is in the DPCD, as on Linux). The driver layer names the adapter's kernel driver service and its version (SetupAPI); Windows display drivers have no module parameters, so those are `not_exposed`. The driver layer also carries the modes Windows offers (source `os`, exact refresh rates such as 59.940 Hz), apart from the sink chain's modes, which are what the display supports (from the EDID); Windows states no VRR range for a display, so the driver layer's `vrr` is `not_exposed` and the EDID's range stays in the sink chain. KMS is `not_exposed`, the compositor layer is DWM's state, and the decode layer is `not_requested` until the app opts in. Only the layers in scope are read: without the sink chain or the link no EDID is opened, and without the driver layer no driver key |
 | `displaycaps sink <edid-file>`, `link`, `replay`, `schema` | As on Linux; they only compute |
 | `displaycaps capture`, `import`, `replay` | A capture holds the display facts, masked before they are written: device instance ids become `id1`, `id2`, … (new numbers in every capture), board ids are zeroed, container ids hashed, EDID serials cleared, and the computer's and the user's names replaced. It replays on every OS |
 | `displaycaps.dll` | The same C ABI (ABI 1) and header. In dispatch mode `dc_watch_fd` is an auto-reset event handle cast to `int` |
 | `displaycaps watch`, `dc_watch_*` | A watch re-probes when Windows announces a display change (`WM_DISPLAYCHANGE`: resolution or the set of displays) or a device comes or goes (`WM_DEVICECHANGE`), heard by a hidden window, or DXGI's factory goes stale (`IDXGIFactory1::IsCurrent`, Microsoft's sign that an output changed, which covers switching HDR), that is never shown, besides the app's trigger and the timer. The causes are `DisplayChange` and `Hotplug` |
-| Vulkan Video (`--decode`) | The Vulkan reader builds on Windows; the decode layer isn't attached there yet |
+| `--decode`, `dc_*` option `decode_check` | Opt-in: which video profiles each hardware adapter decodes, through Direct3D 11 (DXVA) and Vulkan Video, with bit depths, chroma and size. Nothing is decoded and no decoder is created |
 
-What isn't there: the decode layer in snapshots, DDC/CI, and decode through DXVA.
+What isn't there: DDC/CI.
 
 ## Sources
 
-Everything is read passively. No Direct3D device is created, no mode, colour or HDR setting is changed, and
+Everything is read passively. No Direct3D device is created unless the app opts in to the decode check, no mode, colour or HDR setting is changed, and
 no output is taken over.
 
 | Fact | Source |
@@ -34,6 +34,7 @@ no output is taken over.
 | Monitor container | `CM_Get_DevNode_PropertyW` (`DEVPKEY_Device_ContainerId`), when endpoint identity is in scope |
 | Adapter driver: service, version, provider, date | The device the path names, whatever its class. `fallback` in the driver layer means Windows' own Basic Display or Basic Render driver is in use, so no graphics driver for the GPU is. SetupAPI: the display adapter's `SPDRP_SERVICE` and its driver key (`DriverVersion`, `ProviderName`, `DriverDate`); the path's adapter comes from `DisplayConfigGetDeviceInfo` (adapter name) |
 | Modes Windows offers | `IDXGIOutput::GetDisplayModeList`, interlaced modes included, one entry per size, rate and scan order. The list is asked for B8G8R8A8 (8 bits) and R10G10B10A2 (10 bits); `windows-facts` notes which formats list each mode, and the snapshot holds the union. Microsoft doesn't document whether the lists can differ; CI prints both counts for the runner's display. A list that grows between the count and the read (`DXGI_ERROR_MORE_DATA`) is read again. A format the output refuses doesn't cost the other's modes: `modes_error` names it and the driver layer is partial. Chosen over `EnumDisplaySettingsEx`, which rounds refresh rates to whole hertz (59.94 Hz reads 59) |
+| Decode profiles (opt-in) | A Direct3D 11 device per hardware adapter, which loads its driver and wakes a sleeping GPU: `ID3D11VideoDevice::GetVideoDecoderProfile`, `CheckVideoDecoderFormat`, and `GetVideoDecoderConfigCount` for a list of common sizes. The size given is the largest on that list the driver accepts, as Direct3D 11 has no question for the limit itself |
 | Windows build, AppContainer | Registry and `GetTokenInformation` |
 
 A path is joined to its DXGI output by the GDI device name (`\\.\DISPLAY1`), and to its monitor by the
@@ -50,6 +51,8 @@ Three points that are easy to get wrong:
 
 Limits:
 
+- **Decoder profiles without a name here are left out.** GPU makers have profiles of their own, and newer Windows SDKs
+  name more (HEVC 4:2:2, 4:4:4 and 12 bits) than the interface library this is built with. `decode-facts` lists them as `other`.
 - **A driver can leave the signal timing unspecified.** Display-only drivers such as Windows' Basic Display have to send a
   marker (`D3DKMDT_FREQUENCY_NOTSPECIFIED`, 4294967294) in place of the pixel and sync rates. `windows-facts` prints what
   Windows sent; everywhere else a marker is "not stated", and the refresh rate comes from the path.
@@ -106,11 +109,10 @@ DisplayCaps can't see from outside an app which way it presents, and for OpenGL 
 
 ## Next steps
 
-1. Decode through DXVA, opt-in.
-2. A run on real displays: SDR, HDR10, two monitors, a laptop's built-in panel and a hybrid laptop;
+1. A run on real displays: SDR, HDR10, two monitors, a laptop's built-in panel and a hybrid laptop;
    plugging and unplugging a display and switching HDR during a watch (each should give one event);
    and whether a monitor, its HDMI audio and its USB hub share a `pnp_container`, and two monitors of one model don't.
-3. Telling a laptop's eDP panel apart when Windows says only "internal", if a passive source does so reliably.
+2. Telling a laptop's eDP panel apart when Windows says only "internal", if a passive source does so reliably.
 
 ## Tested so far
 

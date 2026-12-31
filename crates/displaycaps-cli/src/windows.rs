@@ -5,10 +5,16 @@
 //! Masked, on top of the rules in [`crate::redact`]:
 //! - device instance ids (monitors, adapters): the part Plug and Play makes up for this machine
 //!   and port becomes `id1`, `id2`, … in the order found. The same device keeps its number within
-//!   a capture, which joins a display to its EDID and driver, and nothing links two captures;
+//!   a capture, which joins a display to its EDID and driver, and the numbers link no two
+//!   captures;
 //! - PCI subsystem (board) ids inside them → zeros;
-//! - monitors' containers → a hash, and EDID serials → cleared ([`WindowsFacts::redact`]);
+//! - monitors' containers → a hash, and EDID serials → cleared ([`WindowsFacts::redact`]). The hash
+//!   is the same in every capture of the same monitor, on purpose: the caps libraries join a
+//!   monitor to its other devices by it. It does link captures;
 //! - the computer's name, the account name and the profile folder's name, in any case.
+//!
+//! Each document is then searched for what the rules should have caught ([`leaks`]). One that still
+//! holds something is left out, so nobody sends it unknowingly.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -16,7 +22,7 @@ use std::sync::LazyLock;
 use displaycaps_backends::windows::facts::{WindowsFacts, instance_of};
 use regex::Regex;
 
-use crate::redact::Redactor;
+use crate::redact::{Redactor, leaks};
 
 /// The Windows rules, one line each, for the manifest.
 pub const RULES: &[&str] = &[
@@ -47,6 +53,20 @@ impl Ids {
         }
     }
 
+    /// Masks the instances seen so far where they stand in free text, such as an error.
+    fn text(&self, s: &str) -> String {
+        let mut out = s.to_string();
+        for (id, n) in &self.0 {
+            // The part made up for this machine; `0000` and the like name nothing.
+            let Some(tail) = id.splitn(3, '\\').nth(2).filter(|t| t.len() > 4) else {
+                continue;
+            };
+            let find = Regex::new(&format!("(?i){}", regex::escape(tail))).expect("regex");
+            out = find.replace_all(&out, format!("id{n}")).into_owned();
+        }
+        SUBSYS.replace_all(&out, "SUBSYS_00000000").into_owned()
+    }
+
     /// A device path; one of another form is dropped, as what it holds isn't known.
     fn path(&mut self, path: &str) -> Option<String> {
         let id = self.instance(&instance_of(path)?).replace('\\', "#");
@@ -70,9 +90,43 @@ pub fn document(mut facts: WindowsFacts, redactor: &Redactor) -> Result<String, 
     for m in &mut facts.monitors {
         m.instance_id = ids.instance(&m.instance_id);
     }
-    let mut v = serde_json::to_value(&facts).map_err(|e| e.to_string())?;
+    for e in facts
+        .errors
+        .iter_mut()
+        .chain(facts.monitors.iter_mut().filter_map(|m| m.error.as_mut()))
+        .chain(
+            facts
+                .monitors
+                .iter_mut()
+                .filter_map(|m| m.container_error.as_mut()),
+        )
+    {
+        *e = ids.text(e);
+    }
+    checked(&facts, redactor)
+}
+
+/// A document of this library's own facts as the capture saves it: the common rules applied, then
+/// searched. The reason for leaving one out names the kind of thing found, never the thing.
+pub fn checked<T: serde::Serialize>(facts: &T, redactor: &Redactor) -> Result<String, String> {
+    let mut v = serde_json::to_value(facts).map_err(|e| e.to_string())?;
     redactor.values(&mut v);
-    serde_json::to_string_pretty(&v).map_err(|e| e.to_string())
+    let text = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?;
+    let mut kinds: Vec<String> = leaks(&text)
+        .iter()
+        .map(|l| l.rsplit_once(' ').map_or("something", |(kind, _)| kind).to_string())
+        .collect();
+    kinds.sort();
+    kinds.dedup();
+    if kinds.is_empty() {
+        Ok(text)
+    } else {
+        Err(format!(
+            "left out: the masking missed something that can identify this machine ({}). Please \
+             report this, without the data",
+            kinds.join(", ")
+        ))
+    }
 }
 
 /// The names to replace: the computer's, and the user's account and profile folder.
@@ -101,7 +155,6 @@ pub fn live() -> Result<WindowsFacts, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::redact::leaks;
     use displaycaps_backends::windows::facts::{DriverFacts, MonitorFacts, PathFacts};
 
     /// Made-up originals, each of which must be gone from the document.
@@ -169,11 +222,16 @@ mod tests {
                     ..MonitorFacts::default()
                 },
             ],
-            errors: vec![format!(
-                r"C:\Users\{FOLDER}\x on {} for {}: 5",
-                COMPUTER.to_ascii_lowercase(),
-                ACCOUNT.to_ascii_uppercase()
-            )],
+            errors: vec![
+                format!(
+                    r"C:\Users\{FOLDER}\x on {} for {}: 5",
+                    COMPUTER.to_ascii_lowercase(),
+                    ACCOUNT.to_ascii_uppercase()
+                ),
+                // An instance id inside an error's text.
+                format!(r"open DISPLAY\TST0001\{MONITOR}: 5"),
+                format!(r"open PCI\VEN_10DE&DEV_2684&SUBSYS_{SUBSYSTEM}&REV_A1\{ADAPTER}: 5"),
+            ],
             ..WindowsFacts::default()
         }
     }
@@ -217,6 +275,17 @@ mod tests {
         let masked = document(facts(), &names()).unwrap();
         assert_eq!(search(&masked), Vec::<String>::new(), "{masked}");
         assert_eq!(leaks(&masked), Vec::<String>::new(), "{masked}");
+    }
+
+    #[test]
+    fn a_document_that_still_names_the_machine_is_left_out() {
+        // A device no list has, so no rule knows its id.
+        let stray = "8&1F2E3D4C&0&UID9";
+        let mut f = facts();
+        f.errors.push(format!(r"open USB\VID_0000&PID_0000\{stray}: 5"));
+        let why = document(f, &names()).unwrap_err();
+        assert!(why.contains("device instance"), "{why}");
+        assert!(!why.contains(stray), "{why}");
     }
 
     #[test]

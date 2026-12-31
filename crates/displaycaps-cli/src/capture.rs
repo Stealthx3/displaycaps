@@ -20,8 +20,8 @@
 //! `vulkaninfo --summary` and this library's own decode facts, `displaycaps-decode.json` (render
 //! nodes only: no device is created and nothing is decoded). A tool that isn't installed is recorded as skipped.
 //!
-//! On Windows it saves this library's own display facts instead (`displaycaps-windows.json`), masked
-//! by [`crate::windows`]. A Windows capture replays on every OS.
+//! On Windows it saves this library's own display facts (`displaycaps-windows.json`) and decode facts
+//! instead, masked and searched by [`crate::windows`]. A Windows capture replays on every OS.
 //!
 //! Opt-in (`--ddc`, `--cec`): this library's DDC/CI facts (`displaycaps-ddc.json`: the default VCP
 //! features and the capabilities string of each connected monitor, read with Get VCP Feature
@@ -507,31 +507,39 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
     finish(opts, &st, &base, now_ms, commands, &[])
 }
 
-/// What a Windows capture holds: this library's display facts, masked, for replay on every OS.
+/// What a Windows capture holds: this library's display and decode facts, masked and searched, for
+/// replay on every OS.
 fn windows_commands(st: &mut Staging, opts: &Options) -> Vec<CapturedCommand> {
-    let mut rec = CapturedCommand {
-        name: displaycaps_backends::windows::CAPTURED.to_string(),
-        argv: vec!["(in-process)".into()],
-        exit_code: None,
-        output_file: None,
-        skipped: None,
-    };
-    let file = format!("{}.json", rec.name);
-    let written = crate::windows::live()
-        .and_then(|f| crate::windows::document(f, &st.redactor))
-        .and_then(|t| {
+    use crate::windows::{checked, document, live};
+    let display = live().and_then(|f| document(f, &st.redactor));
+    let decode = checked(
+        &displaycaps_backends::decode::live_facts(),
+        &st.redactor,
+    );
+    let mut out = vec![];
+    for (name, text) in [
+        (displaycaps_backends::windows::CAPTURED, display),
+        (displaycaps_backends::decode::CAPTURED, decode),
+    ] {
+        let file = format!("{name}.json");
+        let written = text.and_then(|t| {
             fs::write(st.dir.join("commands").join(&file), t + "\n")
                 .map_err(|e| format!("could not write {file}: {e}"))
         });
-    match written {
-        Ok(()) => {
-            rec.exit_code = Some(0);
-            rec.output_file = Some(file);
-        }
-        Err(e) => {
+        let mut rec = CapturedCommand {
+            name: name.to_string(),
+            argv: vec!["(in-process)".into()],
+            exit_code: Some(0),
+            output_file: Some(file),
+            skipped: None,
+        };
+        if let Err(e) = written {
+            eprintln!("displaycaps: {name}: {e}");
             rec.exit_code = Some(1);
+            rec.output_file = None;
             rec.skipped = Some(e);
         }
+        out.push(rec);
     }
     for (asked, what) in [(opts.ddc, "--ddc"), (opts.cec, "--cec")] {
         if asked {
@@ -539,7 +547,7 @@ fn windows_commands(st: &mut Staging, opts: &Options) -> Vec<CapturedCommand> {
                 .push(format!("{what} was asked for: not read on Windows"));
         }
     }
-    vec![rec]
+    out
 }
 
 /// Writes the manifest (`rules`: the redaction rules besides the common ones) and the tarball.

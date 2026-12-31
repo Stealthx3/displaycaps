@@ -89,5 +89,5 @@ Open items (not phase tasks):
 - [x] **10.4** Mode lists and VRR from the EDID
 - [x] **10.5** Watch on display and device changes
 - [x] **10.6** Capture with redaction; Windows fixtures that replay on every OS
-- [ ] **10.7** Decode through DXVA (opt-in)
+- [x] **10.7** Decode through DXVA (opt-in)
 - [ ] **10.8** Gate: the Windows guest matches Windows' own display settings; a hardware checklist for HDR and multi-monitor
