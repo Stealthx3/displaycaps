@@ -2,10 +2,10 @@
 <!-- Adapted from AudioCaps v1.0.0 (commit 24ef6cd) docs/RELEASE.md. -->
 # Release 1.1.0 (Linux)
 
-Status: **tagged**. `v1.1.0` is on `b69e0c2` (the merged version PR, #29). The release tarball
-was rebuilt from the tag in the lab on 2026-12-30: SHA-256
-`0dc99f87fb4cefb2de2d55e37caa489558164d9dac10c93fc1e556a09ec0616d`, 23 files, 6,189,567 bytes.
-Publishing the GitHub release is outward-facing and needs the maintainer's go-ahead. Release notes: `docs/release-notes/v1.1.0.md`.
+Status: **published** on 2026-12-30 as
+[`v1.1.0`](https://github.com/Stealthx3/displaycaps/releases/tag/v1.1.0) (tag on `b69e0c2`, the
+merged version PR, #29). The tarball was rebuilt from the tag in the lab: SHA-256
+`0dc99f87fb4cefb2de2d55e37caa489558164d9dac10c93fc1e556a09ec0616d`, 23 files, 6,189,567 bytes. Release notes: `docs/release-notes/v1.1.0.md`.
 
 Previous release: 1.0.0, published 2026-12-15 as
 [`v1.0.0`](https://github.com/Stealthx3/displaycaps/releases/tag/v1.0.0) (tag on `287b953`;
@@ -49,7 +49,7 @@ Vulkan loader are opened at run time, only for the decode opt-in.
    `[1.1.0]` section of `docs/CHANGELOG.md`), with the tarball and its
    `.sha256` attached (built in the lab:
    `scripts/lab.sh run 'bash scripts/build-portable.sh && bash scripts/gate-examples.sh && bash scripts/package-release.sh'`).
-   Publishing is outward-facing and needs the maintainer's go-ahead.
+   Published by the coordinating session on the maintainer's yes.
 
 ## After 1.0
 
