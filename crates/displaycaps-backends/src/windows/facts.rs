@@ -662,6 +662,7 @@ mod tests {
                 instance_id: r"DISPLAY\TST0001\5&1&0&uid1".into(),
                 edid_hex: Some("00".into()),
                 error: None,
+                ..MonitorFacts::default()
             }],
             ..WindowsFacts::default()
         }
