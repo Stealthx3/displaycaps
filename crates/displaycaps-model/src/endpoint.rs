@@ -166,6 +166,14 @@ pub enum CorrelationId {
         /// The key.
         key: String,
     },
+    /// The Plug and Play container that groups one physical unit's devices on Windows
+    /// (`DEVPKEY_Device_ContainerId`, lower case without braces; the null container is never a
+    /// key). The form the caps libraries share. Sensitive with the serial kind: the id is often
+    /// derived from the unit's serial number, so it identifies one unit. Added in 1.2.
+    PnpContainer {
+        /// The container's GUID (sensitive).
+        id: Sensitive,
+    },
 }
 
 /// What the sink at the far end of the cable says it is and can do.
@@ -343,8 +351,10 @@ impl Redact for Endpoint {
 
 impl Redact for CorrelationKey {
     fn redact(&mut self, policy: &RedactionPolicy) {
-        if let CorrelationId::MutterMonitor { serial, .. } = &mut self.id {
-            serial.redact(policy);
+        match &mut self.id {
+            CorrelationId::MutterMonitor { serial, .. } => serial.redact(policy),
+            CorrelationId::PnpContainer { id } => id.redact(policy),
+            _ => {}
         }
     }
 }
@@ -380,6 +390,32 @@ mod tests {
         assert!(k.starts_with("HEC-a030-"));
         assert_eq!(k.len(), "HEC-a030-".len() + 16);
         assert_eq!(sink_key(None, 0x0000, 0x0001, Some("x")), "0000-0001");
+    }
+
+    #[test]
+    fn a_container_is_redacted_like_a_serial_in_the_shared_form() {
+        let guid = "6f5c3a2e-1b4d-4c8e-9a7f-2d3e4f5a6b7c";
+        let mut k = CorrelationKey {
+            id: CorrelationId::PnpContainer {
+                id: Sensitive::new(SensitiveKind::Serial, guid),
+            },
+            confidence: Confidence::Measured,
+        };
+        assert_eq!(
+            serde_json::to_value(&k.id).unwrap(),
+            serde_json::json!({
+                "kind": "pnp_container",
+                "id": { "kind": "serial", "clear": guid }
+            })
+        );
+        k.redact(&RedactionPolicy::default());
+        assert_eq!(
+            serde_json::to_value(&k.id).unwrap(),
+            serde_json::json!({
+                "kind": "pnp_container",
+                "id": { "kind": "serial", "redacted": stable_hash(guid) }
+            })
+        );
     }
 
     #[test]

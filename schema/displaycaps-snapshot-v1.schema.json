@@ -2076,6 +2076,24 @@
             "kind",
             "key"
           ]
+        },
+        {
+          "description": "The Plug and Play container that groups one physical unit's devices on Windows\n(`DEVPKEY_Device_ContainerId`, lower case without braces; the null container is never a\nkey). The form the caps libraries share. Sensitive with the serial kind: the id is often\nderived from the unit's serial number, so it identifies one unit. Added in 1.2.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "pnp_container"
+            },
+            "id": {
+              "description": "The container's GUID (sensitive).",
+              "$ref": "#/$defs/Sensitive"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ]
         }
       ]
     },

@@ -700,8 +700,11 @@ fn windows_endpoints(
     let edids = [LayerKind::SinkChain, LayerKind::Link]
         .iter()
         .any(|l| scope.layers.includes(l));
-    let facts =
-        crate::windows::live::read_for(edids, scope.layers.includes(&LayerKind::KernelDriver));
+    let facts = crate::windows::live::read_for(crate::windows::live::Want {
+        edids,
+        containers: scope.fields.includes(&FieldGroup::Identity),
+        drivers: scope.layers.includes(&LayerKind::KernelDriver),
+    });
     let quirks = drm::quirks(root, opts);
     crate::windows::endpoints::endpoints(&facts, scope, &quirks, now)
 }

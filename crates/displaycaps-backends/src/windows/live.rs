@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+// `container` is adapted from InputCaps main (commit 267b4cf)
+// crates/inputcaps-backends/src/windows/live.rs.
 // `monitors`, `reg_binary`, `reg_string` and `app_container` are adapted from AudioCaps main
 // (commit e7a7113) crates/audiocaps-backends/src/wasapi/live.rs.
 //! The live Windows reader. Everything here only asks:
@@ -8,7 +10,7 @@
 //!   `SetFullscreenState` are never called).
 //! - `QueryDisplayConfig` for the active paths and `DisplayConfigGetDeviceInfo` with the GET types.
 //!   `SetDisplayConfig` and `DisplayConfigSetDeviceInfo` are never called.
-//! - SetupAPI: present monitors and the EDID Windows keeps in the registry, and the display
+//! - SetupAPI: present monitors, their containers and the EDID Windows keeps in the registry, and the display
 //!   adapters' driver service and the version, provider and date in their driver keys. No DDC/CI,
 //!   no I2C.
 
@@ -17,10 +19,10 @@
 use std::mem::size_of;
 
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
-    DICS_FLAG_GLOBAL, DIGCF_PRESENT, DIREG_DEV, DIREG_DRV, GUID_DEVCLASS_DISPLAY,
-    GUID_DEVCLASS_MONITOR, HDEVINFO, SP_DEVINFO_DATA, SPDRP_SERVICE, SetupDiDestroyDeviceInfoList,
-    SetupDiEnumDeviceInfo, SetupDiGetClassDevsW, SetupDiGetDeviceInstanceIdW,
-    SetupDiGetDeviceRegistryPropertyW, SetupDiOpenDevRegKey,
+    CM_Get_DevNode_PropertyW, CONFIGRET, CR_SUCCESS, DICS_FLAG_GLOBAL, DIGCF_PRESENT, DIREG_DEV,
+    DIREG_DRV, GUID_DEVCLASS_DISPLAY, GUID_DEVCLASS_MONITOR, HDEVINFO, SP_DEVINFO_DATA,
+    SPDRP_SERVICE, SetupDiDestroyDeviceInfoList, SetupDiEnumDeviceInfo, SetupDiGetClassDevsW,
+    SetupDiGetDeviceInstanceIdW, SetupDiGetDeviceRegistryPropertyW, SetupDiOpenDevRegKey,
 };
 use windows::Win32::Devices::Display::{
     DISPLAYCONFIG_ADAPTER_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_ADAPTER_NAME,
@@ -34,6 +36,9 @@ use windows::Win32::Devices::Display::{
     DISPLAYCONFIG_SCANLINE_ORDERING_INTERLACED_UPPERFIELDFIRST, DISPLAYCONFIG_SDR_WHITE_LEVEL,
     DISPLAYCONFIG_SOURCE_DEVICE_NAME, DISPLAYCONFIG_TARGET_DEVICE_NAME, DisplayConfigGetDeviceInfo,
     GetDisplayConfigBufferSizes, QDC_ONLY_ACTIVE_PATHS, QueryDisplayConfig,
+};
+use windows::Win32::Devices::Properties::{
+    DEVPKEY_Device_ContainerId, DEVPROP_TYPE_GUID, DEVPROPTYPE,
 };
 use windows::Win32::Foundation::{
     CloseHandle, ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, HANDLE, LUID, RECT,
@@ -56,24 +61,37 @@ use windows::core::{BOOL, Interface, PCWSTR, w};
 
 use super::facts::{
     AdapterFacts, AdvancedColorFacts, DriverFacts, MonitorFacts, OsFacts, OutputFacts, OutputMode,
-    PathFacts, Rational, SignalFacts, WindowsFacts,
+    PathFacts, Rational, SignalFacts, WindowsFacts, guid_text, join_mode_lists,
 };
 
 /// Reads everything. A source that fails leaves its part empty and a line in `errors`.
 pub fn read() -> WindowsFacts {
-    read_for(true, true)
+    read_for(Want {
+        edids: true,
+        containers: true,
+        drivers: true,
+    })
 }
 
-/// [`read`], with the monitors' EDIDs only when `edids` (the sink chain or the link is in scope)
-/// and the adapters' drivers and the outputs' mode lists only when `drivers` (the driver layer
-/// is).
-pub fn read_for(edids: bool, drivers: bool) -> WindowsFacts {
+/// What [`read_for`] reads besides the adapters, outputs and paths.
+#[derive(Debug, Clone, Copy)]
+pub struct Want {
+    /// The monitors' EDIDs (the sink chain or the link is in scope).
+    pub edids: bool,
+    /// The monitors' containers (endpoint identity is in scope).
+    pub containers: bool,
+    /// The adapters' drivers and the outputs' mode lists (the driver layer is in scope).
+    pub drivers: bool,
+}
+
+/// [`read`], with only the parts in `want`.
+pub fn read_for(want: Want) -> WindowsFacts {
     let mut f = WindowsFacts {
         os: os(),
         app_container: app_container(),
         ..WindowsFacts::default()
     };
-    if let Err(e) = dxgi(&mut f, drivers) {
+    if let Err(e) = dxgi(&mut f, want.drivers) {
         f.errors.push(e);
     }
     match paths() {
@@ -83,14 +101,14 @@ pub fn read_for(edids: bool, drivers: bool) -> WindowsFacts {
             f.paths_error_code = code;
         }
     }
-    if drivers {
+    if want.drivers {
         match adapter_drivers() {
             Ok(d) => f.drivers = d,
             Err(e) => f.errors.push(e),
         }
     }
-    if edids {
-        match monitors() {
+    if want.edids || want.containers {
+        match monitors(want) {
             Ok(m) => f.monitors = m,
             Err(e) => f.errors.push(e),
         }
@@ -165,10 +183,7 @@ fn adapter(a: &IDXGIAdapter1, modes: bool) -> Result<AdapterFacts, String> {
         };
         if let Some(mut x) = output(&o) {
             if modes {
-                match mode_list(&o) {
-                    Ok(m) => x.modes = m,
-                    Err(e) => x.modes_error = Some(e),
-                }
+                (x.modes, x.modes_error) = mode_list(&o);
             }
             out.outputs.push(x);
         }
@@ -220,41 +235,30 @@ fn output(o: &IDXGIOutput) -> Option<OutputFacts> {
 /// The modes the output offers (`IDXGIOutput::GetDisplayModeList`), with exact refresh rates:
 /// one per size, rate and scan order, each with the bit depths whose formats list it (8:
 /// B8G8R8A8, 10: R10G10B10A2). Asking changes nothing; no device is created.
-fn mode_list(o: &IDXGIOutput) -> Result<Vec<OutputMode>, String> {
-    let mut out: Vec<OutputMode> = vec![];
-    for (format, bits) in [
-        (DXGI_FORMAT_B8G8R8A8_UNORM, 8u8),
-        (DXGI_FORMAT_R10G10B10A2_UNORM, 10),
-    ] {
-        for m in modes_for(o, format)? {
-            let mode = OutputMode {
-                size: (m.Width, m.Height),
-                refresh: Rational {
-                    numerator: m.RefreshRate.Numerator,
-                    denominator: m.RefreshRate.Denominator,
-                },
-                interlaced: [
-                    DXGI_MODE_SCANLINE_ORDER_UPPER_FIELD_FIRST,
-                    DXGI_MODE_SCANLINE_ORDER_LOWER_FIELD_FIRST,
-                ]
-                .contains(&m.ScanlineOrdering),
-                bits: vec![],
-            };
-            // The same mode is listed once per scaling (centred, stretched) and per format.
-            let i = match out.iter().position(|x| x.same_mode(&mode)) {
-                Some(i) => i,
-                None => {
-                    out.push(mode);
-                    out.len() - 1
-                }
-            };
-            if !out[i].bits.contains(&bits) {
-                out[i].bits.push(bits);
-            }
-        }
-    }
-    out.sort_by_key(|m| (m.size, m.refresh.millihertz(), m.interlaced));
-    Ok(out)
+fn mode_list(o: &IDXGIOutput) -> (Vec<OutputMode>, Option<String>) {
+    let list = |format| {
+        modes_for(o, format).map(|l| {
+            l.iter()
+                .map(|m| OutputMode {
+                    size: (m.Width, m.Height),
+                    refresh: Rational {
+                        numerator: m.RefreshRate.Numerator,
+                        denominator: m.RefreshRate.Denominator,
+                    },
+                    interlaced: [
+                        DXGI_MODE_SCANLINE_ORDER_UPPER_FIELD_FIRST,
+                        DXGI_MODE_SCANLINE_ORDER_LOWER_FIELD_FIRST,
+                    ]
+                    .contains(&m.ScanlineOrdering),
+                    bits: vec![],
+                })
+                .collect()
+        })
+    };
+    join_mode_lists([
+        (8, list(DXGI_FORMAT_B8G8R8A8_UNORM)),
+        (10, list(DXGI_FORMAT_R10G10B10A2_UNORM)),
+    ])
 }
 
 /// One format's list. The list can grow between the count and the read (Windows answers
@@ -458,7 +462,7 @@ fn path(p: &DISPLAYCONFIG_PATH_INFO, modes: &[DISPLAYCONFIG_MODE_INFO]) -> PathF
 
 // ----- monitors --------------------------------------------------------------------------------
 
-fn monitors() -> Result<Vec<MonitorFacts>, String> {
+fn monitors(want: Want) -> Result<Vec<MonitorFacts>, String> {
     let mut out = vec![];
     // SAFETY: lists present monitors; the list is destroyed below.
     let set = unsafe {
@@ -488,27 +492,63 @@ fn monitors() -> Result<Vec<MonitorFacts>, String> {
             instance_id: text(&id),
             ..MonitorFacts::default()
         };
-        // SAFETY: opens the device's hardware key read-only; closed below.
-        match unsafe {
-            SetupDiOpenDevRegKey(set, &data, DICS_FLAG_GLOBAL.0, 0, DIREG_DEV, KEY_READ.0)
-        } {
-            Ok(key) => {
-                match reg_binary(key, w!("EDID")) {
-                    // Kept as read: the sink key comes from the raw EDID, as on Linux.
-                    // `WindowsFacts::redact` clears the serials before anything is printed.
-                    Ok(b) => m.edid_hex = Some(crate::compositor::facts::to_hex(&b)),
-                    Err(e) => m.error = Some(e),
-                }
-                // SAFETY: the key came from SetupDiOpenDevRegKey.
-                let _ = unsafe { RegCloseKey(key) };
+        if want.containers {
+            match container(data.DevInst) {
+                Ok(c) => m.container_id = Some(c),
+                Err(e) => m.container_error = Some(e),
             }
-            Err(e) => m.error = Some(failed("SetupDiOpenDevRegKey", &e)),
+        }
+        if want.edids {
+            // SAFETY: opens the device's hardware key read-only; closed below.
+            match unsafe {
+                SetupDiOpenDevRegKey(set, &data, DICS_FLAG_GLOBAL.0, 0, DIREG_DEV, KEY_READ.0)
+            } {
+                Ok(key) => {
+                    match reg_binary(key, w!("EDID")) {
+                        // Kept as read: the sink key comes from the raw EDID, as on Linux.
+                        // `WindowsFacts::redact` clears the serials before anything is printed.
+                        Ok(b) => m.edid_hex = Some(crate::compositor::facts::to_hex(&b)),
+                        Err(e) => m.error = Some(e),
+                    }
+                    // SAFETY: the key came from SetupDiOpenDevRegKey.
+                    let _ = unsafe { RegCloseKey(key) };
+                }
+                Err(e) => m.error = Some(failed("SetupDiOpenDevRegKey", &e)),
+            }
         }
         out.push(m);
     }
     // SAFETY: the set came from SetupDiGetClassDevsW.
     let _ = unsafe { SetupDiDestroyDeviceInfoList(set) };
     Ok(out)
+}
+
+/// A device's container id. The property is only read.
+fn container(dev: u32) -> Result<String, String> {
+    let failed = |r: CONFIGRET| format!("CM_Get_DevNode_PropertyW(ContainerId): {:#x}", r.0);
+    let mut ty = DEVPROPTYPE::default();
+    let mut buf = [0u8; 16];
+    let mut size = buf.len() as u32;
+    // SAFETY: `buf` has room for `size` bytes; a container id is a 16-byte GUID.
+    let r = unsafe {
+        CM_Get_DevNode_PropertyW(
+            dev,
+            &DEVPKEY_Device_ContainerId,
+            &mut ty,
+            Some(buf.as_mut_ptr()),
+            &mut size,
+            0,
+        )
+    };
+    if r != CR_SUCCESS {
+        return Err(failed(r));
+    }
+    if ty != DEVPROP_TYPE_GUID {
+        return Err(format!("the container id has property type {:#x}", ty.0));
+    }
+    buf.get(..size as usize)
+        .and_then(guid_text)
+        .ok_or_else(|| format!("a container id of {size} bytes"))
 }
 
 /// The display adapters and their drivers.

@@ -41,6 +41,12 @@ same key. As facts:
 no serial, under every policy. It is the value to store settings under, and AudioCaps derives the
 same key for the same EDID.
 
+### Windows container ids
+
+On Windows an endpoint's `correlation` can hold `pnp_container`, the Plug and Play container of its monitor. It is
+often derived from the serial number and identifies one unit, so it follows the serials policy: a hash by default,
+in the clear only when the app opts out. The same hash in InputCaps and DisplayCaps means the same container.
+
 ### CEC device names
 
 `osd_name` (the on-screen name a CEC device reports, for example `TV` or `AVR`) is exported as plain

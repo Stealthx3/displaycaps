@@ -19,7 +19,8 @@ use displaycaps_model::{
     Availability, CapabilitySet, ColorFormat, Confidence, ConnectionStatus, ConnectorType,
     CorrelationId, CorrelationKey, DriverDetail, Endpoint, EndpointClass, EndpointId, FieldGroup,
     Gpu, HostDetail, KmsState, LayerCapabilities, LayerDetail, LayerKind, Mode, ModeSource,
-    ProbeScope, Provenance, Selection, SinkRecord, Source, Timing, UnknownReason, Value, Ycbcr420,
+    ProbeScope, Provenance, Selection, Sensitive, SensitiveKind, SinkRecord, Source, Timing,
+    UnknownReason, Value, Ycbcr420,
 };
 use displaycaps_rules::quirks::QuirkSet;
 
@@ -231,7 +232,9 @@ fn offered_modes(facts: &WindowsFacts, p: &PathFacts, now: u64) -> Value<Vec<Mod
             "DXGI lists no output for this path".to_string(),
         );
     };
-    if let Some(e) = &o.modes_error {
+    if o.modes.is_empty()
+        && let Some(e) = &o.modes_error
+    {
         return Value::unknown(UnknownReason::ReadError, e.clone());
     }
     if o.modes.is_empty() {
@@ -298,7 +301,10 @@ fn driver_layer(
                 .to_string(),
         ));
     }
-    let modes_known = caps.modes.as_ref().is_none_or(|m| m.known().is_some());
+    // A format whose list failed leaves the modes known but the layer partial.
+    let modes_known = caps.modes.as_ref().is_none_or(|m| {
+        m.known().is_some() && facts.output_for(p).is_none_or(|o| o.modes_error.is_none())
+    });
     let availability = match drv {
         Some(d) if d.service.is_some() && modes_known => Availability::Read,
         Some(_) => Availability::Partial,
@@ -545,6 +551,16 @@ pub(crate) fn endpoints(
                 confidence: Confidence::Measured,
             });
         }
+        if field(FieldGroup::Identity)
+            && let Some(c) = monitor.and_then(|m| m.container())
+        {
+            ep.correlation.push(CorrelationKey {
+                id: CorrelationId::PnpContainer {
+                    id: Sensitive::new(SensitiveKind::Serial, c),
+                },
+                confidence: Confidence::Measured,
+            });
+        }
         out.push(ep);
     }
     for l in LAYERS.iter().filter(|l| lay(**l)) {
@@ -625,11 +641,13 @@ mod tests {
                     instance_id: r"DISPLAY\TST0001\5&1&0&UID1".into(),
                     edid_hex: Some(to_hex(&edid("workstation-card1-DP-2.bin"))),
                     error: None,
+                    ..MonitorFacts::default()
                 },
                 MonitorFacts {
                     instance_id: r"DISPLAY\TST0002\5&1&0&UID2".into(),
                     edid_hex: None,
                     error: Some("RegQueryValueEx(EDID): 2".into()),
+                    ..MonitorFacts::default()
                 },
             ],
             ..WindowsFacts::default()
@@ -695,6 +713,36 @@ mod tests {
             (gpu.pci_vendor, gpu.vendor_name.as_deref()),
             (Some(0x1002), Some("AMD"))
         );
+    }
+
+    #[test]
+    fn a_monitors_container_is_a_correlation_key() {
+        let guid = "6f5c3a2e-1b4d-4c8e-9a7f-2d3e4f5a6b7c";
+        let mut f = facts();
+        f.monitors[0].container_id = Some(guid.into());
+        // A panel that is part of the computer: the null container joins nothing.
+        f.monitors[1].container_id = Some(crate::windows::facts::NULL_CONTAINER.into());
+        let containers = |scope: &ProbeScope| -> Vec<Vec<Sensitive>> {
+            let (eps, _) = endpoints(&f, scope, &QuirkSet::default(), 7);
+            eps.iter()
+                .map(|e| {
+                    e.correlation
+                        .iter()
+                        .filter_map(|c| match &c.id {
+                            CorrelationId::PnpContainer { id } => Some(id.clone()),
+                            _ => None,
+                        })
+                        .collect()
+                })
+                .collect()
+        };
+        assert_eq!(
+            containers(&ProbeScope::everything()),
+            [vec![Sensitive::new(SensitiveKind::Serial, guid)], vec![]]
+        );
+        let mut scope = ProbeScope::everything();
+        scope.fields = Selection::Only(vec![FieldGroup::Driver]);
+        assert!(containers(&scope).iter().all(Vec::is_empty));
     }
 
     #[test]
@@ -795,6 +843,7 @@ mod tests {
             instance_id: r"DISPLAY\TST0003\5&1&0&UID3".into(),
             edid_hex: Some(to_hex(&edid("lab-gnome-card0-Virtual-1.bin"))),
             error: None,
+            ..MonitorFacts::default()
         });
         f.paths[0].signal = signal;
         f.paths[0].advanced_color = ac;
@@ -963,6 +1012,21 @@ mod tests {
                 .iter()
                 .all(|m| !m.sources.contains(&ModeSource::Os))
         );
+        // One format's list failed: the other modes stay and the layer is partial.
+        let mut one = f.clone();
+        one.drivers = vec![crate::windows::facts::DriverFacts {
+            instance_id: r"PCI\VEN_1002&DEV_744C&SUBSYS_0E3B1002\4&1".into(),
+            service: Some("amdkmdag".into()),
+            ..Default::default()
+        }];
+        let state = |f: &WindowsFacts| {
+            let (eps, _) = endpoints(f, &ProbeScope::everything(), &QuirkSet::default(), 7);
+            let l = layer(&eps[0], LayerKind::KernelDriver);
+            (l.availability, l.caps.modes.unwrap().known().map(Vec::len))
+        };
+        assert_eq!(state(&one), (Availability::Read, Some(3)));
+        one.adapters[0].outputs[0].modes_error = Some("10-bit list: 0x887a0004".into());
+        assert_eq!(state(&one), (Availability::Partial, Some(3)));
         // Windows states no VRR range.
         assert!(matches!(
             drv.caps.vrr,
