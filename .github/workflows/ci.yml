@@ -81,6 +81,27 @@ jobs:
       - name: Package
         run: powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1
       # The runner's display is the only live one the Windows tests see: name its connector.
+      # The folder a person gets to test on real hardware, run without questions. The file they send
+      # back must exist, hold a capture, and name neither the machine nor its user.
+      - name: Hardware test kit
+        shell: powershell
+        run: |
+          $kit = "$env:RUNNER_TEMP\displaycaps-test"
+          Copy-Item scripts\hardware-test $kit -Recurse
+          Copy-Item target\release\displaycaps.exe $kit\files
+          (Get-FileHash $kit\files\displaycaps.exe -Algorithm SHA256).Hash | Out-File $kit\files\displaycaps.exe.sha256 -Encoding ascii
+          cmd /c "`"$kit\Run test.cmd`" -Auto"
+          if ($LASTEXITCODE -ne 0) { throw "the test ended with $LASTEXITCODE" }
+          $open = "$env:RUNNER_TEMP\kit-result"
+          Expand-Archive "$kit\SEND THIS.zip" $open
+          foreach ($t in Get-ChildItem $open -Filter *.tar.gz) { tar -xzf $t.FullName -C $open }
+          Get-ChildItem $open -Recurse -File | ForEach-Object { $_.FullName.Substring($open.Length) }
+          Get-Content $open\*.txt
+          if (@(Get-ChildItem $open -Filter *.tar.gz).Count -ne 4) { throw 'four captures were expected' }
+          $text = (Get-ChildItem $open -Recurse -File -Include *.json, *.txt | Get-Content -Raw) -join "`n"
+          foreach ($name in $env:COMPUTERNAME, $env:USERNAME) {
+            if ($text -match [regex]::Escape($name)) { throw 'the result names the machine or its user' }
+          }
       - name: Decode facts
         shell: pwsh
         run: target\release\displaycaps.exe decode-facts
