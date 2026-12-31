@@ -99,6 +99,7 @@ Rules compare facts. An absent fact never matches, and a hint shows it as `unkno
 | Code | Severity | Fires when |
 |---|---|---|
 | SINK_NOT_PRESENT | warning | connected, and the sink layer says the kernel has no EDID, or the EDID is damaged (not when the sink is out of scope or unreadable) |
+| EDID_MISSING | info | Windows, a connector it can't name (often a virtual display), and no usable EDID; no cause is claimed |
 | SINK_CHANGED | info | the sink key differs from the previous snapshot's (a watch) |
 | SINK_CHAIN_NARROWS | warning | pending: needs the display behind a receiver |
 | SINK_EDID_FIXED | info | pending: needs fixed-EDID detection |

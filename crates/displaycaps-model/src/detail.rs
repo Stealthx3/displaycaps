@@ -81,6 +81,10 @@ pub struct DriverDetail {
     pub version: Option<Value<String>>,
     /// Module parameters that matter for display (e.g. `dcfeaturemask`), as read.
     pub parameters: Value<Vec<ModuleParameter>>,
+    /// Windows' own Basic Display or Basic Render driver is in use: no graphics driver for the GPU.
+    /// Added in 1.2.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fallback: bool,
     /// Feature gates worked out from the parameters and kernel version (e.g. HDMI FRL).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub features: Vec<DriverFeature>,

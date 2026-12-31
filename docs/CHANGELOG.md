@@ -35,6 +35,9 @@ the schema version.
   `gdi`. `HDR_AVAILABLE_NOT_ENABLED` now fires on Windows too, when Windows offers HDR for the display. New in
   schema 1.2.0: those four presentation paths, the hop `display_driver`, the compositor `dwm`, the compositor
   layer's `hdr_available` and `composition_bit_depth`, and a recommendation's `changes_desktop_mode`.
+- Windows, from the first run on a signed-in desktop: timing a driver leaves unspecified is unknown instead of a wrong rate;
+  the driver layer finds Windows' Basic Display adapter and marks it (`fallback`, new in schema 1.2.0); a display
+  without an EDID on a connector Windows can't name gives `EDID_MISSING` instead of advice about a cable.
 - `scripts/package-windows.ps1` and a Windows CI job.
 
 ## [1.1.0] - 2026-12-30

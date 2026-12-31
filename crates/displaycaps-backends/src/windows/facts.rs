@@ -197,10 +197,24 @@ pub struct Rational {
     pub denominator: u32,
 }
 
+/// A number of Windows' display timing, unless it is one of the markers for "no value": 0,
+/// `D3DKMDT_FREQUENCY_NOTSPECIFIED` / `D3DKMDT_DIMENSION_NOTSPECIFIED` (0xFFFFFFFE) or
+/// `D3DKMDT_DIMENSION_UNINITIALIZED` (0xFFFFFFFF). Display-only drivers without vertical sync
+/// control, such as Windows' Basic Display, have to send the marker for every rate.
+pub fn stated(v: u32) -> Option<u32> {
+    (v != 0 && v < 0xFFFF_FFFE).then_some(v)
+}
+
+/// A size of which both sides are [`stated`].
+pub fn stated_size(s: (u32, u32)) -> Option<(u32, u32)> {
+    stated(s.0).zip(stated(s.1))
+}
+
 impl Rational {
-    /// In thousandths of a hertz, rounded; `None` for Windows' "not specified" (0/0 or x/0).
+    /// In thousandths of a hertz, rounded; `None` when Windows doesn't specify it (0/0, x/0 or
+    /// a marker, see [`stated`]).
     pub fn millihertz(self) -> Option<u32> {
-        if self.numerator == 0 || self.denominator == 0 {
+        if stated(self.numerator).is_none() || stated(self.denominator).is_none() {
             return None;
         }
         let (n, d) = (u64::from(self.numerator), u64::from(self.denominator));
@@ -287,7 +301,7 @@ pub struct DriverFacts {
     /// The kernel driver's service name, e.g. `amdkmdag`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub service: Option<String>,
-    /// Driver version, e.g. `31.0.21921.1000`.
+    /// Driver version, e.g. `31.0.21921.1000`; Windows' own fallback drivers state none here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
     /// Driver provider, e.g. `Advanced Micro Devices, Inc.`.
@@ -296,6 +310,16 @@ pub struct DriverFacts {
     /// Driver date as the driver states it (`m-d-yyyy`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
+}
+
+impl DriverFacts {
+    /// Windows' own Basic Display or Basic Render driver: no graphics driver for the GPU is in
+    /// use.
+    pub fn is_fallback(&self) -> bool {
+        self.service.as_deref().is_some_and(|s| {
+            s.eq_ignore_ascii_case("BasicDisplay") || s.eq_ignore_ascii_case("BasicRender")
+        })
+    }
 }
 
 /// A monitor device.
@@ -481,7 +505,10 @@ impl WindowsFacts {
             name: p.monitor_name.clone().filter(|n| !n.is_empty()),
             adapter: adapter.map(|a| a.description.clone()),
             connector: connector_name(p.output_technology),
-            resolution: p.signal.map(|s| s.active).or(p.source_size),
+            resolution: p
+                .signal
+                .and_then(|s| stated_size(s.active))
+                .or(p.source_size.and_then(stated_size)),
             refresh_millihertz: p
                 .signal
                 .and_then(|s| s.refresh.millihertz())
@@ -501,7 +528,7 @@ impl WindowsFacts {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -579,6 +606,35 @@ mod tests {
         let bits: Vec<_> = modes.iter().map(|m| m.bits.clone()).collect();
         assert_eq!(bits, [vec![8], vec![8, 10]]);
         assert_eq!(error, None);
+    }
+
+    /// The lab guest's display, as Windows sent it.
+    pub(crate) fn basic_display() -> WindowsFacts {
+        let p = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/windows-facts/basic-display.json"
+        );
+        serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn markers_for_no_value_are_not_numbers() {
+        for v in [0, 0xFFFF_FFFE, 0xFFFF_FFFF] {
+            assert_eq!(stated(v), None);
+            assert_eq!(stated_size((1920, v)), None);
+            let r = |numerator, denominator| Rational {
+                numerator,
+                denominator,
+            };
+            assert_eq!(r(v, v).millihertz(), None);
+            assert_eq!(r(60, v).millihertz(), None);
+        }
+        let f = basic_display();
+        let s = f.paths[0].signal.unwrap();
+        assert_eq!((s.pixel_rate, s.refresh.numerator), (4_294_967_294, 4_294_967_294));
+        let d = &f.displays()[0];
+        assert_eq!(d.refresh_millihertz, Some(64_000));
+        assert_eq!(d.resolution, Some((1280, 800)));
     }
 
     #[test]

@@ -27,7 +27,9 @@ use displaycaps_model::{
 };
 use displaycaps_rules::quirks::QuirkSet;
 
-use super::facts::{PathFacts, WindowsFacts, instance_of, is_pq};
+use super::facts::{
+    PathFacts, SignalFacts, WindowsFacts, instance_of, is_pq, stated_size,
+};
 use crate::compositor::facts::from_hex;
 use crate::drm::link;
 use crate::drm::sysfs;
@@ -132,12 +134,25 @@ fn link_layer(
             detail: None,
         };
     }
-    let Some(sig) = p.signal.filter(|s| s.pixel_rate > 0) else {
+    // A rate or size the driver doesn't specify comes as a marker, not a number.
+    let timed = |s: &SignalFacts| {
+        !matches!(s.pixel_rate, 0 | 0xFFFF_FFFE | 0xFFFF_FFFF)
+            && stated_size(s.active).is_some()
+            && stated_size(s.total).is_some()
+    };
+    let Some(sig) = p.signal.filter(timed) else {
         return LayerCapabilities {
             layer: LayerKind::Link,
             availability: Availability::Unknown {
                 reason: UnknownReason::NotExposed,
-                detail: Some("Windows states no signal timing for this path".into()),
+                detail: Some(
+                    if p.signal.is_some() {
+                        "the display driver doesn't specify the signal timing"
+                    } else {
+                        "Windows states no signal timing for this path"
+                    }
+                    .into(),
+                ),
             },
             caps: CapabilitySet::default(),
             detail: None,
@@ -311,7 +326,7 @@ fn dwm_layer(
     } else {
         p.advanced_color.map(|a| a.enabled)
     };
-    let mode = match (p.source_size, p.refresh.millihertz()) {
+    let mode = match (p.source_size.and_then(stated_size), p.refresh.millihertz()) {
         (Some((w, h)), Some(refresh_millihz)) => {
             let px = |v: u32| u16::try_from(v).unwrap_or(u16::MAX);
             Value::measured(
@@ -443,6 +458,8 @@ fn driver_layer(
     let availability = match drv {
         Some(d) if d.service.is_some() && modes_known => Availability::Read,
         Some(_) => Availability::Partial,
+        // The offered modes are known even when the driver isn't.
+        None if caps.modes.as_ref().is_some_and(|m| m.known().is_some()) => Availability::Partial,
         None => Availability::Unknown {
             reason: UnknownReason::NotExposed,
             detail: Some(if facts.drivers.is_empty() {
@@ -464,6 +481,7 @@ fn driver_layer(
             version: drv
                 .and_then(|d| d.version.clone())
                 .map(|v| Value::measured(v, setupapi(r"driver key\DriverVersion"))),
+            fallback: drv.is_some_and(|d| d.is_fallback()),
             parameters: Value::unknown(
                 UnknownReason::NotExposed,
                 "Windows display drivers have no module parameters".to_string(),
@@ -732,7 +750,7 @@ mod tests {
     use super::*;
     use crate::compositor::facts::to_hex;
     use crate::windows::facts::{
-        AdapterFacts, AdvancedColorFacts, MonitorFacts, OutputFacts, Rational, SignalFacts,
+        AdapterFacts, AdvancedColorFacts, MonitorFacts, OutputFacts, Rational,
     };
 
     fn edid(name: &str) -> Vec<u8> {
@@ -855,6 +873,39 @@ mod tests {
             (gpu.pci_vendor, gpu.vendor_name.as_deref()),
             (Some(0x1002), Some("AMD"))
         );
+    }
+
+    /// The lab guest's display: Windows' Basic Display adapter, one mode, no EDID, no timing.
+    #[test]
+    fn the_basic_display_adapter_is_named_and_its_timing_is_unknown() {
+        let mut f = crate::windows::facts::tests::basic_display();
+        let get = |f: &WindowsFacts, k| {
+            let (eps, _) = endpoints(f, &ProbeScope::everything(), &QuirkSet::default(), 7);
+            assert_eq!(eps.len(), 1);
+            let l = eps[0].layers.iter().find(|l| l.layer == k).unwrap();
+            l.clone()
+        };
+        let l = get(&f, LayerKind::KernelDriver);
+        assert_eq!(l.availability, Availability::Read);
+        let Some(LayerDetail::KernelDriver(d)) = &l.detail else {
+            panic!("{l:?}")
+        };
+        assert_eq!(d.driver.known().map(String::as_str), Some("BasicDisplay"));
+        assert!(d.fallback);
+        // On a connector the link maths cover, the marker is still not a pixel clock.
+        f.paths[0].output_technology = 5;
+        match get(&f, LayerKind::Link).availability {
+            Availability::Unknown {
+                reason: UnknownReason::NotExposed,
+                detail: Some(d),
+            } => assert!(d.contains("doesn't specify"), "{d}"),
+            a => panic!("{a:?}"),
+        }
+        // A driver that can't be read leaves the modes known.
+        f.drivers.pop();
+        let l = get(&f, LayerKind::KernelDriver);
+        assert_eq!(l.availability, Availability::Partial);
+        assert!(l.caps.modes.unwrap().known().is_some());
     }
 
     #[test]
