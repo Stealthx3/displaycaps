@@ -89,6 +89,8 @@ jobs:
           $kit = "$env:RUNNER_TEMP\displaycaps-test"
           Copy-Item scripts\hardware-test $kit -Recurse
           Copy-Item target\release\displaycaps.exe $kit\files
+          Rename-Item $kit\run-test.cmd 'Run test.cmd'
+          Rename-Item $kit\start-here.txt 'START HERE.txt'
           (Get-FileHash $kit\files\displaycaps.exe -Algorithm SHA256).Hash | Out-File $kit\files\displaycaps.exe.sha256 -Encoding ascii
           cmd /c "`"$kit\Run test.cmd`" -Auto"
           if ($LASTEXITCODE -ne 0) { throw "the test ended with $LASTEXITCODE" }

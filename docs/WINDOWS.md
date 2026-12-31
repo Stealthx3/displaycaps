@@ -116,9 +116,10 @@ DisplayCaps can't see from outside an app which way it presents, and for OpenGL 
 
 ## Testing on real hardware
 
-`scripts/hardware-test/` is a folder for someone who wants to help: "Run test.cmd" asks simple questions, makes captures
+`scripts/hardware-test/` is a folder for someone who wants to help: `run-test.cmd` asks simple questions, makes captures
 while HDR is switched, a cable is unplugged or a second screen connected, and leaves one file to send back. To hand it
-out, add `files/displaycaps.exe` from CI's package of `main` and its SHA-256 as `files/displaycaps.exe.sha256`. CI runs
+out, rename the two files to "Run test.cmd" and "START HERE.txt", and add `files/displaycaps.exe` from CI's package of
+`main` with its SHA-256 as `files/displaycaps.exe.sha256`. CI runs
 it without questions on every pull request.
 
 ## Tested so far
