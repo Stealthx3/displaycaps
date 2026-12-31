@@ -46,6 +46,11 @@ the schema version.
   your computer's own.
 - `scripts/package-windows.ps1` and a Windows CI job.
 
+### Changed
+
+- The locked versions of 30 crates match IceCaps' lock file, so the library is tested with the versions the bundle
+  links.
+
 ### Fixed
 
 - Captures number serials, Windows container ids and MAC addresses (`redacted-serial-1`, `container1`) instead of hashing
