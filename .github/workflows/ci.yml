@@ -32,3 +32,49 @@ jobs:
         run: cargo test --workspace
       - name: C header is current
         run: bash scripts/gen-header.sh --check
+  windows:
+    name: Windows (MSVC)
+    runs-on: windows-latest
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      # The lab captures hold sysfs paths with ':', which can't exist on Windows, so they're left out
+      # of the checkout; the job above replays them. protectNTFS off: Git then reads those paths into
+      # the index instead of refusing the tree. Symlinks in the rest stay links.
+      - run: |
+          git config --global core.symlinks true
+          git config --global core.protectNTFS false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !*:*
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # Unit tests everywhere, plus the integration tests that need no capture with ':' paths.
+      # One command per step: PowerShell goes on after a failing one and reports only the last.
+      - name: Unit tests
+        run: cargo test --workspace --lib --bins --locked --no-fail-fast
+      - name: CLI tests
+        run: cargo test --locked -p displaycaps-cli --test cli
+      - name: Rules tests
+        run: cargo test --locked -p displaycaps-rules --test rules
+      - name: Parity tests
+        run: cargo test --locked -p displaycaps-parse --test icecaps_parity
+      - name: Release build
+        run: cargo build --release --locked -p displaycaps-cli -p displaycaps-ffi
+      # The zip, checked: no Visual C++ runtime needed, the CLI alone from Command Prompt and
+      # PowerShell, and the C example built with MSVC against the package.
+      - name: Package
+        run: powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: displaycaps-windows-x86_64
+          path: |
+            target/dist/*.zip
+            target/dist/*.zip.sha256

@@ -484,6 +484,7 @@ pub(crate) fn from_hex(s: &str) -> Option<Vec<u8>> {
 }
 
 /// Standard base64 (with or without padding); `None` if malformed.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(crate) fn from_base64(s: &str) -> Option<Vec<u8>> {
     let val = |c: u8| -> Option<u32> {
         Some(match c {

@@ -28,7 +28,6 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Read};
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -37,6 +36,25 @@ use displaycaps_backends::manifest::{CAPTURE_FORMAT, CapturedCommand, CapturedSa
 use displaycaps_parse::edid;
 
 use crate::redact::{RULES, Redactor};
+
+/// Creates a symlink (captures hold sysfs links). On Windows this needs Developer Mode or admin.
+pub(crate) fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> io::Result<()> {
+    #[cfg(unix)]
+    return std::os::unix::fs::symlink(target, link);
+    #[cfg(windows)]
+    {
+        let dir = link
+            .as_ref()
+            .parent()
+            .unwrap_or(Path::new("."))
+            .join(target.as_ref());
+        if dir.is_dir() {
+            std::os::windows::fs::symlink_dir(target, link)
+        } else {
+            std::os::windows::fs::symlink_file(target, link)
+        }
+    }
+}
 
 const MAX_FILE: u64 = 1 << 20;
 const CMD_TIMEOUT: Duration = Duration::from_secs(5);
@@ -309,6 +327,12 @@ fn copy_gpu(st: &mut Staging, card: &Path) {
 
 /// Runs a capture and returns the tarball path.
 pub fn capture(opts: &Options) -> io::Result<PathBuf> {
+    if cfg!(windows) {
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "capture isn't available on Windows yet; `displaycaps windows-facts` prints what is read",
+        ));
+    }
     let now_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -586,6 +610,7 @@ mod tests {
         let _ = fs::remove_dir_all(&st.dir);
     }
 
+    #[cfg(unix)]
     #[test]
     fn run_command_records_output_and_skips_missing_tools() {
         let mut st = staging("cmd");

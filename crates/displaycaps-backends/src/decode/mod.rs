@@ -19,6 +19,7 @@
 //! capture saved (`commands/displaycaps-decode.json`).
 
 pub mod facts;
+#[cfg(target_os = "linux")]
 mod vaapi;
 mod vulkan;
 
@@ -281,6 +282,7 @@ fn driver_env(root: &SystemRoot, env: &Env) -> DriverEnv {
 }
 
 /// The VA-API drivers libva tries for a kernel driver, in order (libva's own table).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn va_drivers_for(kernel: &str) -> &'static [&'static str] {
     match kernel {
         "amdgpu" => &["radeonsi"],
@@ -418,10 +420,7 @@ pub(crate) fn read_live(plan: &LivePlan) -> DecodeFacts {
         drivers: plan.drivers.clone(),
         ..DecodeFacts::default()
     };
-    f.vaapi = Some(match vaapi::available() {
-        Err(e) => Read::err(UnknownReason::LibraryMissing, format!("libva: {e}")),
-        Ok(()) => Read::Ok(plan.gpus.iter().map(|g| va_device(plan, g)).collect()),
-    });
+    f.vaapi = Some(va_devices(plan));
     f.vulkan = Some(vulkan::read());
     if keep(&f)
         && let Ok(mut c) = CACHE.lock()
@@ -431,7 +430,23 @@ pub(crate) fn read_live(plan: &LivePlan) -> DecodeFacts {
     f
 }
 
+/// VA-API on every render node.
+#[cfg(target_os = "linux")]
+fn va_devices(plan: &LivePlan) -> Read<Vec<VaDevice>> {
+    match vaapi::available() {
+        Err(e) => Read::err(UnknownReason::LibraryMissing, format!("libva: {e}")),
+        Ok(()) => Read::Ok(plan.gpus.iter().map(|g| va_device(plan, g)).collect()),
+    }
+}
+
+/// VA-API is Linux's; Windows' own decode interfaces (DXVA) aren't read yet.
+#[cfg(not(target_os = "linux"))]
+fn va_devices(_: &LivePlan) -> Read<Vec<VaDevice>> {
+    Read::err(UnknownReason::NotExposed, "VA-API exists on Linux only")
+}
+
 /// VA-API on one render node: libva decides; the directory listing only explains a failure.
+#[cfg(target_os = "linux")]
 fn va_device(plan: &LivePlan, g: &RenderNode) -> VaDevice {
     let driver = plan.va_override.clone().or_else(|| {
         let c = va_drivers_for(g.kernel_driver.as_deref().unwrap_or(""));

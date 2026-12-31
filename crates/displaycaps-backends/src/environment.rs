@@ -67,6 +67,11 @@ fn prov(layer: LayerKind, source: Source, at: u64) -> Provenance {
 
 /// Reads the environment layer.
 pub(crate) fn environment(root: &SystemRoot, env: &Env, now: u64) -> EnvironmentInfo {
+    #[cfg(windows)]
+    if matches!(root, SystemRoot::Live) {
+        use crate::windows::{environment, live};
+        return environment(live::os().as_ref(), live::app_container(), now);
+    }
     // Inside Flatpak, /etc/os-release describes the runtime; the host's is at /run/host.
     let candidates: &[&str] = if root.exists("/.flatpak-info") {
         &[

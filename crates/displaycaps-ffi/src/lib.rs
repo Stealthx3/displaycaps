@@ -24,10 +24,11 @@
 
 #![allow(unsafe_code)]
 
+mod notify;
+
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
-use std::os::fd::{AsRawFd, OwnedFd};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -105,7 +106,7 @@ pub struct DcWatch {
     trigger: Trigger,
     forwarder: Option<thread::JoinHandle<()>>,
     pending: Arc<Pending>,
-    read: Option<OwnedFd>,
+    read: Option<notify::Reader>,
     cb: DcWatchCallback,
     user: usize,
 }
@@ -785,10 +786,10 @@ pub unsafe extern "C" fn dc_watch_new(
         queue: Mutex::new(VecDeque::new()),
     });
     let (read, write) = if mode == DC_WATCH_DISPATCH {
-        match nix::unistd::pipe2(nix::fcntl::OFlag::O_NONBLOCK | nix::fcntl::OFlag::O_CLOEXEC) {
+        match notify::pair() {
             Ok((r, w)) => (Some(r), Some(w)),
             Err(e) => {
-                set_error(format!("pipe: {e}"));
+                set_error(e);
                 return std::ptr::null_mut();
             }
         }
@@ -818,7 +819,7 @@ pub unsafe extern "C" fn dc_watch_new(
                         }
                         q.push_back((ev.snapshot, diff));
                         drop(q);
-                        let _ = nix::unistd::write(w, &[1u8]);
+                        w.signal();
                     }
                     None => {
                         let s = DcSnapshot::new(ev.snapshot);
@@ -862,7 +863,8 @@ pub unsafe extern "C" fn dc_watch_trigger(w: *const DcWatch) {
     }
 }
 
-/// The fd to poll for readability in dispatch mode (-1 in thread mode).
+/// The fd to poll for readability in dispatch mode (-1 in thread mode). On Windows it is an
+/// auto-reset event handle cast to `int`: wait on `(HANDLE)(intptr_t)fd`.
 ///
 /// # Safety
 /// `w` must be a valid watch.
@@ -871,7 +873,7 @@ pub unsafe extern "C" fn dc_watch_fd(w: *const DcWatch) -> c_int {
     // SAFETY: caller passes a valid watch or NULL.
     unsafe { w.as_ref() }
         .and_then(|w| w.read.as_ref())
-        .map_or(-1, |fd| fd.as_raw_fd())
+        .map_or(-1, notify::raw)
 }
 
 /// In dispatch mode, delivers every pending update to the callback on this thread. Returns how
@@ -886,8 +888,7 @@ pub unsafe extern "C" fn dc_watch_dispatch(w: *mut DcWatch) -> c_int {
         return 0;
     };
     let Some(read) = &w.read else { return 0 };
-    let mut buf = [0u8; 64];
-    while matches!(nix::unistd::read(read, &mut buf), Ok(n) if n > 0) {}
+    read.drain();
     let items: Vec<_> = w
         .pending
         .queue
@@ -1106,6 +1107,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg_attr(windows, ignore = "the capture's paths hold ':'")]
     #[test]
     fn content_queries_through_the_c_api() {
         let dir = format!(

@@ -89,6 +89,66 @@ fn probe_rejects_unknown_options_and_layers() {
     );
 }
 
+#[cfg(windows)]
+#[test]
+fn capture_says_it_is_not_there_yet() {
+    let t = temp("capture");
+    let out = bin().args(["capture", "--out"]).arg(&t).output().unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("windows-facts"));
+    let _ = std::fs::remove_dir_all(&t);
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_facts_and_the_snapshot_name_the_same_build() {
+    let json = |args: &[&str]| -> serde_json::Value {
+        let out = bin().args(args).output().unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let facts = json(&["windows-facts"]);
+    let snap = json(&["probe"]);
+    let os = &snap["environment"]["os"]["value"];
+    assert_eq!(os["id"], "windows");
+    assert_eq!(os["version_id"], facts["os"]["build"]);
+    assert!(facts["displays"].is_array());
+    // Nothing Linux-only is claimed to be missing: each display layer is read, says it isn't
+    // read on Windows yet, or (run outside the desktop, as over SSH) that there is no session.
+    // Access denied (5) from either display-config call.
+    let no_desktop = facts["paths_error_code"] == 5;
+    for l in snap["layers"].as_array().unwrap() {
+        let state = &l["availability"]["state"];
+        let reason = l["availability"]["reason"].as_str().unwrap_or("");
+        let ok = match l["layer"].as_str().unwrap() {
+            "environment" => true,
+            "kms" => reason == "not_exposed" || (no_desktop && reason == "no_session"),
+            "sink_chain" | "host_hardware" => {
+                state == "read" || state == "partial" || (no_desktop && reason == "no_session")
+            }
+            "kernel_driver" | "link" => {
+                reason == "not_implemented" || (no_desktop && reason == "no_session")
+            }
+            _ => reason == "not_implemented",
+        };
+        assert!(ok, "{l}");
+    }
+    let endpoints = snap["endpoints"].as_array().map_or(0, Vec::len);
+    let displays = facts["displays"].as_array().map_or(0, Vec::len);
+    assert_eq!(endpoints, displays, "one endpoint per active display");
+    assert_eq!(
+        snap["findings"].as_array().map_or(0, Vec::len),
+        0,
+        "{}",
+        snap["findings"]
+    );
+}
+
+#[cfg(not(windows))]
 #[test]
 fn capture_imports_and_replays() {
     let t = temp("capture");

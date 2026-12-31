@@ -74,6 +74,8 @@ pub enum Session {
     Wayland,
     /// An X11 session.
     X11,
+    /// The Windows desktop.
+    Windows,
     /// No display session (console, service, kiosk).
     None,
     /// Not known (environment layer out of scope or unreadable, no compositor seen).
@@ -87,6 +89,7 @@ pub fn session(s: &Snapshot, e: &Endpoint) -> Session {
         return match si.kind {
             SessionKind::Wayland => Session::Wayland,
             SessionKind::X11 => Session::X11,
+            SessionKind::Windows => Session::Windows,
             SessionKind::None => Session::None,
         };
     }
@@ -133,6 +136,10 @@ fn path_state(
     };
     match (path, session) {
         (_, Session::Unknown) => Ok(true),
+        (_, Session::Windows) => Err((
+            UnknownReason::NotExposed,
+            "Windows has none of the Linux presentation paths; its own aren't modelled yet".into(),
+        )),
         (P::WaylandColorManaged, Session::Wayland) => match cm {
             Some(true) => Ok(false),
             None => Ok(true),

@@ -269,6 +269,7 @@ mod tests {
         assert!(!is_pci_slot("virtio0"));
     }
 
+    #[cfg(unix)] // the fixture's sysfs paths hold ':'
     #[test]
     fn lab_fixture() {
         let dir = concat!(

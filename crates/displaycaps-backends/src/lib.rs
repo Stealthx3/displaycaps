@@ -14,8 +14,28 @@
 //! compositor and, when the application opts in, the decode layer and the sink chain's DDC/CI
 //! and CEC reads are done here. Nothing outside
 //! the probe scope is read or reported.
+//!
+//! On Windows, [`windows`] reads the environment layer and, for `displaycaps windows-facts`, the
+//! displays; the readers above exist on Linux only and their layers are `unknown`.
 
+#[cfg(target_os = "linux")]
 mod access;
+/// Permission bits and ACLs of device nodes are Linux'; elsewhere no reader opens one.
+#[cfg(not(target_os = "linux"))]
+mod access {
+    use displaycaps_model::UnknownReason;
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum Want {
+        Read,
+        ReadWrite,
+    }
+
+    /// No permission check outside Linux yet; the OS error codes there aren't errno.
+    pub(crate) fn refused_reason(_: &str, _: Want) -> UnknownReason {
+        UnknownReason::NotExposed
+    }
+}
 pub mod cec;
 pub mod compositor;
 pub mod ddc;
@@ -29,6 +49,7 @@ pub mod runtime;
 mod sandbox;
 pub mod sink;
 pub mod watch;
+pub mod windows;
 
 pub use drm::kms_facts;
 #[doc(hidden)]
