@@ -3,7 +3,7 @@
 // (commit e7a7113) crates/audiocaps-backends/src/wasapi/live.rs.
 //! The live Windows reader. Everything here only asks:
 //!
-//! - DXGI: a factory, its adapters and outputs, and their descriptions. No Direct3D device is
+//! - DXGI: a factory, its adapters and outputs, their descriptions and the outputs' mode lists. No Direct3D device is
 //!   created and no output is taken over (`FindClosestMatchingMode`, `TakeOwnership` and
 //!   `SetFullscreenState` are never called).
 //! - `QueryDisplayConfig` for the active paths and `DisplayConfigGetDeviceInfo` with the GET types.
@@ -38,9 +38,13 @@ use windows::Win32::Devices::Display::{
 use windows::Win32::Foundation::{
     CloseHandle, ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, HANDLE, LUID, RECT,
 };
+use windows::Win32::Graphics::Dxgi::Common::{
+    DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_MODE_DESC, DXGI_MODE_SCANLINE_ORDER_LOWER_FIELD_FIRST,
+    DXGI_MODE_SCANLINE_ORDER_UPPER_FIELD_FIRST,
+};
 use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_ERROR_NOT_FOUND,
-    DXGI_FEATURE_PRESENT_ALLOW_TEARING, IDXGIAdapter1, IDXGIFactory1, IDXGIFactory5, IDXGIOutput,
+    DXGI_ENUM_MODES_INTERLACED, DXGI_FEATURE_PRESENT_ALLOW_TEARING, IDXGIAdapter1, IDXGIFactory1, IDXGIFactory5, IDXGIOutput,
     IDXGIOutput6,
 };
 use windows::Win32::Security::{GetTokenInformation, TOKEN_QUERY, TokenIsAppContainer};
@@ -51,8 +55,8 @@ use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::core::{BOOL, Interface, PCWSTR, w};
 
 use super::facts::{
-    AdapterFacts, AdvancedColorFacts, DriverFacts, MonitorFacts, OsFacts, OutputFacts, PathFacts,
-    Rational, SignalFacts, WindowsFacts,
+    AdapterFacts, AdvancedColorFacts, DriverFacts, MonitorFacts, OsFacts, OutputFacts, OutputMode,
+    PathFacts, Rational, SignalFacts, WindowsFacts,
 };
 
 /// Reads everything. A source that fails leaves its part empty and a line in `errors`.
@@ -61,14 +65,15 @@ pub fn read() -> WindowsFacts {
 }
 
 /// [`read`], with the monitors' EDIDs only when `edids` (the sink chain or the link is in scope)
-/// and the adapters' drivers only when `drivers` (the driver layer is).
+/// and the adapters' drivers and the outputs' mode lists only when `drivers` (the driver layer
+/// is).
 pub fn read_for(edids: bool, drivers: bool) -> WindowsFacts {
     let mut f = WindowsFacts {
         os: os(),
         app_container: app_container(),
         ..WindowsFacts::default()
     };
-    if let Err(e) = dxgi(&mut f) {
+    if let Err(e) = dxgi(&mut f, drivers) {
         f.errors.push(e);
     }
     match paths() {
@@ -109,7 +114,7 @@ fn failed(what: &str, e: &windows::core::Error) -> String {
 
 // ----- DXGI ------------------------------------------------------------------------------------
 
-fn dxgi(f: &mut WindowsFacts) -> Result<(), String> {
+fn dxgi(f: &mut WindowsFacts, modes: bool) -> Result<(), String> {
     // SAFETY: creates a factory object; no device.
     let factory: IDXGIFactory1 =
         unsafe { CreateDXGIFactory1() }.map_err(|e| failed("CreateDXGIFactory1", &e))?;
@@ -129,7 +134,7 @@ fn dxgi(f: &mut WindowsFacts) -> Result<(), String> {
     for i in 0.. {
         // SAFETY: a valid factory; past the end it answers DXGI_ERROR_NOT_FOUND.
         match unsafe { factory.EnumAdapters1(i) } {
-            Ok(a) => match adapter(&a) {
+            Ok(a) => match adapter(&a, modes) {
                 Ok(x) => f.adapters.push(x),
                 Err(e) => f.errors.push(e),
             },
@@ -140,7 +145,7 @@ fn dxgi(f: &mut WindowsFacts) -> Result<(), String> {
     Ok(())
 }
 
-fn adapter(a: &IDXGIAdapter1) -> Result<AdapterFacts, String> {
+fn adapter(a: &IDXGIAdapter1, modes: bool) -> Result<AdapterFacts, String> {
     // SAFETY: a valid adapter.
     let d = unsafe { a.GetDesc1() }.map_err(|e| failed("IDXGIAdapter1::GetDesc1", &e))?;
     let mut out = AdapterFacts {
@@ -158,7 +163,13 @@ fn adapter(a: &IDXGIAdapter1) -> Result<AdapterFacts, String> {
         let Ok(o) = (unsafe { a.EnumOutputs(i) }) else {
             break;
         };
-        if let Some(x) = output(&o) {
+        if let Some(mut x) = output(&o) {
+            if modes {
+                match mode_list(&o) {
+                    Ok(m) => x.modes = m,
+                    Err(e) => x.modes_error = Some(e),
+                }
+            }
             out.outputs.push(x);
         }
     }
@@ -192,6 +203,7 @@ fn output(o: &IDXGIOutput) -> Option<OutputFacts> {
                 min_luminance: lit.then_some(d.MinLuminance),
                 max_luminance: lit.then_some(d.MaxLuminance),
                 max_full_frame_luminance: lit.then_some(d.MaxFullFrameLuminance),
+                ..OutputFacts::default()
             });
         }
     }
@@ -203,6 +215,40 @@ fn output(o: &IDXGIOutput) -> Option<OutputFacts> {
         desktop_size: size(d.DesktopCoordinates),
         ..OutputFacts::default()
     })
+}
+
+/// The modes the output offers (`IDXGIOutput::GetDisplayModeList`), with exact refresh rates:
+/// one per size, rate and scan order. Asking changes nothing; no device is created.
+fn mode_list(o: &IDXGIOutput) -> Result<Vec<OutputMode>, String> {
+    let (format, flags) = (DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ENUM_MODES_INTERLACED);
+    let mut n = 0u32;
+    // SAFETY: a count query on a valid output.
+    unsafe { o.GetDisplayModeList(format, flags, &mut n, None) }
+        .map_err(|e| failed("IDXGIOutput::GetDisplayModeList", &e))?;
+    let mut list = vec![DXGI_MODE_DESC::default(); n as usize];
+    // SAFETY: `list` holds `n` entries.
+    unsafe { o.GetDisplayModeList(format, flags, &mut n, Some(list.as_mut_ptr())) }
+        .map_err(|e| failed("IDXGIOutput::GetDisplayModeList", &e))?;
+    list.truncate(n as usize);
+    let mut out: Vec<OutputMode> = list
+        .iter()
+        .map(|m| OutputMode {
+            size: (m.Width, m.Height),
+            refresh: Rational {
+                numerator: m.RefreshRate.Numerator,
+                denominator: m.RefreshRate.Denominator,
+            },
+            interlaced: [
+                DXGI_MODE_SCANLINE_ORDER_UPPER_FIELD_FIRST,
+                DXGI_MODE_SCANLINE_ORDER_LOWER_FIELD_FIRST,
+            ]
+            .contains(&m.ScanlineOrdering),
+        })
+        .collect();
+    // The same mode is listed once per scaling (centred, stretched).
+    out.sort_by_key(|m| (m.size, m.refresh.millihertz(), m.interlaced));
+    out.dedup();
+    Ok(out)
 }
 
 // ----- display paths ---------------------------------------------------------------------------

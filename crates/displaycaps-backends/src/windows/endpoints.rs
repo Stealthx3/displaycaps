@@ -6,7 +6,8 @@
 //! - Host hardware is the DXGI adapter that drives the path.
 //! - The link is worked out with the Linux link maths from the path's signal timing, with the
 //!   colour encoding and bit depth Windows states for the signal reported as measured.
-//! - The driver layer is the adapter's kernel driver service and version, from SetupAPI.
+//! - The driver layer is the adapter's kernel driver service and version, from SetupAPI, with the
+//!   modes Windows offers (the DXGI output's list) beside the EDID's modes in the sink chain.
 //! - KMS is Linux', and says so per endpoint.
 //!
 //! Everything here is plain data, so it is tested on every OS.
@@ -17,7 +18,7 @@ use std::collections::BTreeMap;
 use displaycaps_model::{
     Availability, CapabilitySet, ColorFormat, Confidence, ConnectionStatus, ConnectorType,
     CorrelationId, CorrelationKey, DriverDetail, Endpoint, EndpointClass, EndpointId, FieldGroup,
-    Gpu, HostDetail, KmsState, LayerCapabilities, LayerDetail, LayerKind, Mode, ProbeScope,
+    Gpu, HostDetail, KmsState, LayerCapabilities, LayerDetail, LayerKind, Mode, ModeSource, ProbeScope,
     Provenance, Selection, SinkRecord, Source, Timing, UnknownReason, Value, Ycbcr420,
 };
 use displaycaps_rules::quirks::QuirkSet;
@@ -220,22 +221,81 @@ fn combined(links: &[Availability], none: &str) -> Availability {
     }
 }
 
+/// The modes Windows offers for a path: its DXGI output's list, as [`ModeSource::Os`]. These
+/// are what Windows lets an app or the user pick, not what the display supports (that is the sink
+/// chain's list, from the EDID).
+fn offered_modes(facts: &WindowsFacts, p: &PathFacts, now: u64) -> Value<Vec<Mode>> {
+    let Some(o) = facts.output_for(p) else {
+        return Value::unknown(
+            UnknownReason::NotExposed,
+            "DXGI lists no output for this path".to_string(),
+        );
+    };
+    if let Some(e) = &o.modes_error {
+        return Value::unknown(UnknownReason::ReadError, e.clone());
+    }
+    if o.modes.is_empty() {
+        return Value::unknown(
+            UnknownReason::NotExposed,
+            "DXGI lists no modes for this output".to_string(),
+        );
+    }
+    let px = |v: u32| u16::try_from(v).unwrap_or(u16::MAX);
+    let modes = o
+        .modes
+        .iter()
+        .filter_map(|m| {
+            Some(Mode {
+                width: px(m.size.0),
+                height: px(m.size.1),
+                refresh_millihz: m.refresh.millihertz()?,
+                interlaced: m.interlaced,
+                timing: None,
+                vic: None,
+                hdmi_vic: None,
+                preferred: false,
+                ycbcr420: Ycbcr420::No,
+                sources: vec![ModeSource::Os],
+            })
+        })
+        .collect();
+    Value::measured(
+        modes,
+        prov(LayerKind::KernelDriver, "IDXGIOutput::GetDisplayModeList", now),
+    )
+}
+
 /// The driver layer of one path: the adapter's kernel driver service and its version, from
-/// SetupAPI. Windows display drivers have no module parameters.
+/// SetupAPI, and the modes Windows offers through it. Windows display drivers have no module
+/// parameters, and Windows states no variable refresh range for a display.
 fn driver_layer(
     facts: &WindowsFacts,
     p: &PathFacts,
-    with_detail: bool,
+    scope: &ProbeScope,
     now: u64,
 ) -> LayerCapabilities {
+    let field = |g: FieldGroup| scope.fields.includes(&g);
+    let with_detail = field(FieldGroup::Driver);
     let setupapi = |what: &str| Provenance {
         layer: LayerKind::KernelDriver,
         source: Source::api("SetupAPI", what),
         read_at_ms: now,
     };
     let drv = facts.driver_for(p);
+    let mut caps = CapabilitySet::default();
+    if field(FieldGroup::Modes) {
+        caps.modes = Some(offered_modes(facts, p, now));
+    }
+    if field(FieldGroup::Vrr) {
+        caps.vrr = Some(Value::unknown(
+            UnknownReason::NotExposed,
+            "Windows states no variable refresh range for a display; the EDID's is in the sink chain"
+                .to_string(),
+        ));
+    }
+    let modes_known = caps.modes.as_ref().is_none_or(|m| m.known().is_some());
     let availability = match drv {
-        Some(d) if d.service.is_some() => Availability::Read,
+        Some(d) if d.service.is_some() && modes_known => Availability::Read,
         Some(_) => Availability::Partial,
         None => Availability::Unknown {
             reason: UnknownReason::NotExposed,
@@ -268,7 +328,7 @@ fn driver_layer(
     LayerCapabilities {
         layer: LayerKind::KernelDriver,
         availability,
-        caps: CapabilitySet::default(),
+        caps,
         detail,
     }
 }
@@ -440,7 +500,7 @@ pub(crate) fn endpoints(
             });
         }
         if lay(LayerKind::KernelDriver) {
-            let l = driver_layer(facts, p, field(FieldGroup::Driver), now);
+            let l = driver_layer(facts, p, scope, now);
             drivers.push(l.availability.clone());
             ep.layers.push(l);
         }
@@ -833,7 +893,10 @@ mod tests {
             r"\\?\PCI#VEN_1002&DEV_744C&SUBSYS_0E3B1002&REV_C8#4&1&0&0008#{5b45201d-f2f2-4f3b-85bb-30ff1f953599}"
                 .into(),
         );
-        let (eps, avail) = endpoints(&f, &ProbeScope::everything(), &QuirkSet::default(), 7);
+        // The driver alone: the offered modes have their own test.
+        let mut scope = ProbeScope::everything();
+        scope.fields = Selection::Only(vec![FieldGroup::Driver]);
+        let (eps, avail) = endpoints(&f, &scope, &QuirkSet::default(), 7);
         for e in &eps {
             let l = e
                 .layers
@@ -857,7 +920,60 @@ mod tests {
         assert_eq!(avail[&LayerKind::KernelDriver], Availability::Read);
         // A device path that names another adapter doesn't fall back to the PCI ids.
         f.paths[0].adapter_path = Some(r"\\?\PCI#VEN_10DE&DEV_2684#4&2&0&0010#{0}".into());
-        let (_, avail) = endpoints(&f, &ProbeScope::everything(), &QuirkSet::default(), 7);
+        let (_, avail) = endpoints(&f, &scope, &QuirkSet::default(), 7);
         assert_eq!(avail[&LayerKind::KernelDriver], Availability::Partial);
+    }
+
+    #[test]
+    fn offered_modes_stay_apart_from_the_edids() {
+        use crate::windows::facts::OutputMode;
+        let mode = |w, h, n, d| OutputMode {
+            size: (w, h),
+            refresh: Rational {
+                numerator: n,
+                denominator: d,
+            },
+            interlaced: false,
+        };
+        let mut f = facts();
+        f.adapters[0].outputs[0].modes = vec![
+            mode(1920, 1080, 60000, 1001),
+            mode(1920, 1080, 60, 1),
+            mode(1280, 720, 50, 1),
+        ];
+        let (eps, _) = endpoints(&f, &ProbeScope::everything(), &QuirkSet::default(), 7);
+        let layer = |e: &Endpoint, k| e.layers.iter().find(|l| l.layer == k).unwrap().clone();
+        let drv = layer(&eps[0], LayerKind::KernelDriver);
+        let offered = drv.caps.modes.as_ref().unwrap().known().unwrap();
+        let rates: Vec<_> = offered.iter().map(|m| m.refresh_millihz).collect();
+        assert_eq!(rates, [59940, 60000, 50000]);
+        assert!(offered.iter().all(|m| m.sources == [ModeSource::Os]));
+        // What the display supports stays in the sink chain, from the EDID.
+        let chain = layer(&eps[0], LayerKind::SinkChain);
+        let supported = chain.caps.modes.as_ref().unwrap().known().unwrap();
+        assert!(!supported.is_empty());
+        assert!(supported.iter().all(|m| !m.sources.contains(&ModeSource::Os)));
+        // Windows states no VRR range.
+        assert!(matches!(
+            drv.caps.vrr,
+            Some(Value::Unknown {
+                reason: UnknownReason::NotExposed,
+                ..
+            })
+        ));
+        // The second display has no DXGI output listed.
+        let other = layer(&eps[1], LayerKind::KernelDriver);
+        assert!(matches!(
+            other.caps.modes,
+            Some(Value::Unknown {
+                reason: UnknownReason::NotExposed,
+                ..
+            })
+        ));
+        // Without the modes field group, none are read into the layer.
+        let mut scope = ProbeScope::everything();
+        scope.fields = Selection::Only(vec![FieldGroup::Driver]);
+        let (eps, _) = endpoints(&f, &scope, &QuirkSet::default(), 7);
+        assert!(layer(&eps[0], LayerKind::KernelDriver).caps.modes.is_none());
     }
 }

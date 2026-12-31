@@ -119,6 +119,24 @@ pub struct OutputFacts {
     pub max_luminance: Option<f32>,
     /// Highest luminance of the full screen, in nits.
     pub max_full_frame_luminance: Option<f32>,
+    /// The modes Windows offers on this output (`GetDisplayModeList`), read with the driver layer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub modes: Vec<OutputMode>,
+    /// Why the mode list couldn't be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modes_error: Option<String>,
+}
+
+/// A mode Windows offers, with the exact refresh rate DXGI states (e.g. 60000/1001).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OutputMode {
+    /// Width and height in pixels.
+    pub size: (u32, u32),
+    /// Refresh rate.
+    pub refresh: Rational,
+    /// Interlaced.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub interlaced: bool,
 }
 
 /// An exact rate.
@@ -354,16 +372,20 @@ impl WindowsFacts {
         self.paths.iter().map(|p| self.display(p)).collect()
     }
 
-    fn display(&self, p: &PathFacts) -> DisplaySummary {
-        let adapter = self.adapters.iter().find(|a| a.luid == p.adapter_luid);
-        // GDI names are unique across adapters. A hybrid laptop can list the output under another
-        // adapter than the path's, so all are searched.
-        let output = p.source_name.as_ref().and_then(|n| {
+    /// The DXGI output that shows a path. GDI names are unique across adapters. A hybrid laptop
+    /// can list the output under another adapter than the path's, so all are searched.
+    pub fn output_for(&self, p: &PathFacts) -> Option<&OutputFacts> {
+        p.source_name.as_ref().and_then(|n| {
             self.adapters
                 .iter()
                 .flat_map(|a| &a.outputs)
                 .find(|o| o.device_name == *n)
-        });
+        })
+    }
+
+    fn display(&self, p: &PathFacts) -> DisplaySummary {
+        let adapter = self.adapters.iter().find(|a| a.luid == p.adapter_luid);
+        let output = self.output_for(p);
         let id = p.monitor_path.as_deref().and_then(instance_of);
         let monitor = id.and_then(|id| {
             self.monitors

@@ -134,6 +134,8 @@ pub enum ModeSource {
     Kms,
     /// The compositor's mode list for the output.
     Compositor,
+    /// The operating system's mode list for the display (Windows: the DXGI output's modes).
+    Os,
 }
 
 /// Variable refresh range.

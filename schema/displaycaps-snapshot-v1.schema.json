@@ -2798,6 +2798,11 @@
           "description": "The compositor's mode list for the output.",
           "type": "string",
           "const": "compositor"
+        },
+        {
+          "description": "The operating system's mode list for the display (Windows: the DXGI output's modes).",
+          "type": "string",
+          "const": "os"
         }
       ]
     },

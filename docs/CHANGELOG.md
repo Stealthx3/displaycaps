@@ -20,8 +20,9 @@ the schema version.
   maths from the signal timing Windows sends, and the signal's colour encoding and bit depth, which Windows
   states, are reported as measured; DisplayPort link rates stay unknown, and so does the link of a
   connector Windows names only "internal" or "other" (often a laptop's own panel). The driver layer
-  names the adapter's driver service and version from SetupAPI, KMS is `not_exposed`, and the compositor and decode layers aren't read there yet.
-- Snapshot schema 1.2.0, additive. `DriverDetail` gains an optional `version` (filled on Windows). The new values appear only on Windows: `DistroFamily` `windows`,
+  names the adapter's driver service and version from SetupAPI, with the modes Windows offers (source `os`, exact
+  refresh rates) apart from the EDID's modes in the sink chain; Windows states no VRR range, so that stays the EDID's, KMS is `not_exposed`, and the compositor and decode layers aren't read there yet.
+- Snapshot schema 1.2.0, additive. `DriverDetail` gains an optional `version` (filled on Windows) and `ModeSource` gains `os`. The new values appear only on Windows: `DistroFamily` `windows`,
   `SessionKind` `windows` and `Sandbox` `app_container`.
 - `scripts/package-windows.ps1` and a Windows CI job.
 
