@@ -53,7 +53,11 @@ mod imp {
 
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
-    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, GetLastError, HMODULE};
+    use windows::Win32::System::LibraryLoader::{
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        GetModuleHandleExW,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, MSG, MWMO_INPUTAVAILABLE,
         MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, QS_ALLINPUT, RegisterClassW,
@@ -101,20 +105,38 @@ mod imp {
         let handle = thread::Builder::new()
             .name("displaycaps-display-events".into())
             .spawn(move || {
-                // SAFETY: this module's own handle.
-                let Ok(module) = (unsafe { GetModuleHandleW(PCWSTR::null()) }) else {
+                // The class belongs to the module this code is in (the library, not the exe), so
+                // two copies in one process (displaycaps.dll beside another library that bundles
+                // it) each register their own class and run their own `wndproc`.
+                let mut module = HMODULE::default();
+                // SAFETY: looks up the module that holds `wndproc`; no reference is taken.
+                if unsafe {
+                    GetModuleHandleExW(
+                        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+                            | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                        PCWSTR(wndproc as *const () as *const u16),
+                        &mut module,
+                    )
+                }
+                .is_err()
+                {
                     let _ = ready_tx.send(None);
                     return;
-                };
+                }
                 let class = WNDCLASSW {
                     lpfnWndProc: Some(wndproc),
                     hInstance: module.into(),
                     lpszClassName: CLASS,
                     ..WNDCLASSW::default()
                 };
-                // SAFETY: a valid class description. A second watch finds it registered, which is
-                // fine: the class is the same.
-                unsafe { RegisterClassW(&class) };
+                // SAFETY: a valid class description. Another watch of this copy may have
+                // registered it already, which is fine: the class is the same.
+                if unsafe { RegisterClassW(&class) } == 0
+                    && unsafe { GetLastError() } != ERROR_CLASS_ALREADY_EXISTS
+                {
+                    let _ = ready_tx.send(None);
+                    return;
+                }
                 // SAFETY: a hidden, unowned top-level window of that class; never shown.
                 let hwnd = match unsafe {
                     CreateWindowExW(
@@ -153,6 +175,11 @@ mod imp {
                     while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
                         // SAFETY: a message just taken from the queue.
                         unsafe { DispatchMessageW(&msg) };
+                    }
+                    // A factory that couldn't be made is tried again on a later wake-up.
+                    if factory.is_none() {
+                        // SAFETY: a factory object only; no device.
+                        factory = unsafe { CreateDXGIFactory1() }.ok();
                     }
                     // SAFETY: a valid factory; asking changes nothing.
                     if let Some(f) = &factory
@@ -219,6 +246,33 @@ mod imp {
             assert_eq!(rx.recv_timeout(wait), Ok(Cause::Hotplug));
             stop.store(true, Ordering::SeqCst);
             s.handle.join().unwrap();
+        }
+
+        /// Two sources at once (two watches in one process) share the class and each gets the
+        /// messages posted to its own window.
+        #[test]
+        fn two_sources_at_once_each_get_their_messages() {
+            let stop = Arc::new(AtomicBool::new(false));
+            let (tx1, rx1) = mpsc::channel();
+            let (tx2, rx2) = mpsc::channel();
+            let a = start(tx1, stop.clone(), Duration::from_millis(50)).expect("first window");
+            let b = start(tx2, stop.clone(), Duration::from_millis(50)).expect("second window");
+            for (s, w) in [(&a, 32usize), (&b, 7)] {
+                let msg = if w == 32 {
+                    super::super::WM_DISPLAYCHANGE
+                } else {
+                    super::super::WM_DEVICECHANGE
+                };
+                // SAFETY: posts to a window this test created.
+                unsafe { PostMessageW(Some(HWND(s.hwnd as *mut _)), msg, WPARAM(w), LPARAM(0)) }
+                    .unwrap();
+            }
+            let wait = Duration::from_secs(5);
+            assert_eq!(rx1.recv_timeout(wait), Ok(Cause::DisplayChange));
+            assert_eq!(rx2.recv_timeout(wait), Ok(Cause::Hotplug));
+            stop.store(true, Ordering::SeqCst);
+            a.handle.join().unwrap();
+            b.handle.join().unwrap();
         }
     }
 }
