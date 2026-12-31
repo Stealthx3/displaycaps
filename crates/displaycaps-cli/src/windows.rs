@@ -90,18 +90,13 @@ pub fn document(mut facts: WindowsFacts, redactor: &Redactor) -> Result<String, 
     for m in &mut facts.monitors {
         m.instance_id = ids.instance(&m.instance_id);
     }
-    for e in facts
-        .errors
-        .iter_mut()
-        .chain(facts.monitors.iter_mut().filter_map(|m| m.error.as_mut()))
-        .chain(
-            facts
-                .monitors
-                .iter_mut()
-                .filter_map(|m| m.container_error.as_mut()),
-        )
-    {
+    for e in &mut facts.errors {
         *e = ids.text(e);
+    }
+    for m in &mut facts.monitors {
+        for e in [&mut m.error, &mut m.container_error].into_iter().flatten() {
+            *e = ids.text(e);
+        }
     }
     checked(&facts, redactor)
 }
