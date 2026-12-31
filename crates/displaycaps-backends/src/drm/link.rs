@@ -113,7 +113,13 @@ pub(crate) struct Inputs<'a> {
     pub source: Option<SourceLimits>,
     pub with_detail: bool,
     pub now: u64,
+    /// What the inputs were read from, for the provenance.
+    pub basis: &'a str,
 }
+
+/// The basis of the link on Linux.
+pub(crate) const KMS_BASIS: &str =
+    "active mode, max bpc and color format (KMS), sink EDID, driver policy";
 
 fn fmt_name(f: ColorFormat) -> &'static str {
     match f {
@@ -141,9 +147,7 @@ pub(crate) fn link_layer(i: &Inputs<'_>) -> LayerCapabilities {
     };
     let prov = Provenance {
         layer: LayerKind::Link,
-        source: Source::derived(
-            "active mode, max bpc and color format (KMS), sink EDID, driver policy",
-        ),
+        source: Source::derived(i.basis),
         read_at_ms: i.now,
     };
     let adapter = adapter(i.connector, i.subconnector, i.sink);
@@ -460,6 +464,7 @@ fn parts(s: &Scenario) -> Result<ScenarioParts, String> {
         frl: frl.clone(),
         source: Some(source),
         with_detail: true,
+        basis: KMS_BASIS,
         now: 0,
     });
     Ok(ScenarioParts {

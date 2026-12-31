@@ -16,7 +16,9 @@ the schema version.
   HDR state, luminance) and the sources behind them. Read-only.
 - Windows: snapshots name Windows and its build, and list one endpoint per active display (`win:` and the
   monitor's Plug and Play instance). The sink chain comes from the monitor's EDID with the same parser and
-  sink key as Linux, and host hardware from the DXGI adapter. The driver and link layers are `unknown`
+  sink key as Linux, and host hardware from the DXGI adapter. The link is worked out with the Linux link
+  maths from the signal timing Windows sends, and the signal's colour encoding and bit depth, which Windows
+  states, are reported as measured; DisplayPort link rates stay unknown. The driver layer is `unknown`
   (`not_implemented`), KMS is `not_exposed`, and the compositor and decode layers aren't read there yet.
 - Snapshot schema 1.2.0, additive. The new values appear only on Windows: `DistroFamily` `windows`,
   `SessionKind` `windows` and `Sandbox` `app_container`.
