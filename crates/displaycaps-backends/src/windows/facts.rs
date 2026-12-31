@@ -465,6 +465,7 @@ mod tests {
             paths: vec![
                 PathFacts {
                     adapter_luid: "0:1".into(),
+                    adapter_path: None,
                     source_name: Some(r"\\.\DISPLAY1".into()),
                     source_size: Some((3840, 2160)),
                     monitor_name: Some("TEST TV".into()),
@@ -489,6 +490,7 @@ mod tests {
                 },
                 PathFacts {
                     adapter_luid: "0:1".into(),
+                    adapter_path: None,
                     source_name: Some(r"\\.\DISPLAY2".into()),
                     source_size: Some((2560, 1440)),
                     monitor_path: Some(r"\\?\DISPLAY#TST0002#5&1&0&UID2#{0}".into()),
