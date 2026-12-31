@@ -51,9 +51,9 @@ mod imp {
     use std::thread;
     use std::time::Duration;
 
+    use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, GetLastError, HMODULE};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
-    use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, GetLastError, HMODULE};
     use windows::Win32::System::LibraryLoader::{
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
         GetModuleHandleExW,
