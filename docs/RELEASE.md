@@ -43,7 +43,7 @@ code-signed.
 | **The maintainer's hardware test on Windows** (`scripts/hardware-test/`, with the package of that CI run), and what it finds is fixed | open |
 | `scripts/gate.sh`: fmt, clippy `-D warnings`, tests, cargo-deny (also for fuzz), fuzz targets build, SPDX and provenance headers | to run on the final commit |
 | `scripts/gate-examples.sh`: C, C++, Python and C# give identical output on five fixtures; header current; soname; exports; valgrind | to run on the final commit |
-| `scripts/gate-sandbox.sh check`: Flatpak on GNOME, Plasma and Sway; strict snap on Ubuntu 24.04 (results in `packaging/README.md`) | to run on the final commit |
+| `scripts/gate-sandbox.sh check`: Flatpak on GNOME, Plasma and Sway; strict snap on Ubuntu 24.04. The results go here: `packaging/README.md` is in the Linux package, so it can't change after the build | to run on the final commit |
 | `scripts/check-passive.sh`: a capture, a probe and a watch under strace in a GNOME, Plasma and Sway session change nothing on screen; the captures hold no serial | to run on the final commit |
 | The Windows 11 lab guest's desktop: `windows-facts`, `probe`, the watch and a capture searched for the guest's names | last run on 2026-12-31, on earlier builds; to run on the final commit |
 | PII scan of the tree and the redaction check of the fixtures | clean |
