@@ -1,6 +1,7 @@
 # DisplayCaps for Windows (WS4, release 1.2)
 
-Status: **started 30 Dec 2026.** The library and the command-line tool build and run on Windows, and
+Status: **phase 10 done on 31 Dec 2026; not released.** The checks on real hardware are still open
+([WINDOWS-GATE.md](WINDOWS-GATE.md)). The library and the command-line tool build and run on Windows, and
 `displaycaps windows-facts` reads the displays. Snapshots list one endpoint per active display, with the sink chain,
 host hardware, driver, link and compositor (DWM) layers, and an effective set and path report for each of Windows' presentation paths. Nothing is released. Tasks are in [PLAN.md](PLAN.md) (Phase 10).
 
