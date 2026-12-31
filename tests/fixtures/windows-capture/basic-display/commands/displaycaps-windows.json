@@ -7,7 +7,7 @@
   "allow_tearing": true,
   "adapters": [
     {
-      "luid": "0:9199",
+      "luid": "0:8eba",
       "description": "Microsoft Basic Render Driver",
       "vendor_id": 5140,
       "device_id": 140,
@@ -46,7 +46,7 @@
       ]
     },
     {
-      "luid": "0:91d3",
+      "luid": "0:8ef4",
       "description": "Microsoft Basic Render Driver",
       "vendor_id": 5140,
       "device_id": 140,
@@ -56,7 +56,7 @@
   ],
   "paths": [
     {
-      "adapter_luid": "0:9199",
+      "adapter_luid": "0:8eba",
       "adapter_path": "\\\\?\\ROOT#BasicDisplay#id1#{00000000-0000-0000-0000-000000000000}",
       "source_name": "\\\\.\\DISPLAY1",
       "source_size": [
@@ -93,6 +93,15 @@
         "color_encoding": 0,
         "bits_per_channel": 8
       },
+      "advanced_color_2": {
+        "active": false,
+        "limited_by_policy": false,
+        "hdr_supported": false,
+        "hdr_user_enabled": false,
+        "wide_supported": false,
+        "wide_user_enabled": false,
+        "active_mode": 0
+      },
       "sdr_white_level": 1000
     }
   ],
@@ -105,8 +114,11 @@
       "date": "11-20-2020"
     },
     {
-      "instance_id": "ROOT\\BASICDISPLAY\\id1",
-      "service": "BasicDisplay"
+      "instance_id": "ROOT\\BasicDisplay\\id1",
+      "service": "BasicDisplay",
+      "version": "10.0.26100.4202",
+      "provider": "Microsoft",
+      "date": "6-21-2006"
     }
   ],
   "monitors": [
@@ -114,7 +126,7 @@
       "instance_id": "DISPLAY\\DEFAULT_MONITOR\\id2",
       "edid_hex": null,
       "error": "RegQueryValueEx(EDID): 2",
-      "container_id": "sha256:0123456789abcdef"
+      "container_id": "sha256:795eea1fc75d53ca"
     }
   ]
 }

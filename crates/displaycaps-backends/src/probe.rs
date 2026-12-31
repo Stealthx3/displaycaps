@@ -786,7 +786,8 @@ mod tests {
         &s.layers.iter().find(|x| x.layer == l).unwrap().availability
     }
 
-    /// A Windows capture replays on every OS, from its display facts alone.
+    /// A real Windows capture, made on the lab guest's desktop, replays on every OS and says what
+    /// `displaycaps probe` said there.
     #[test]
     fn a_windows_capture_replays_anywhere() {
         let dir = concat!(
@@ -800,24 +801,39 @@ mod tests {
         assert_eq!(s.endpoints.len(), 1);
         let e = &s.endpoints[0];
         assert_eq!(e.id.0, r"win:DISPLAY\Default_Monitor\id2");
-        let state = |k| {
+        let state = |s: &Snapshot, k| {
             let l = s.layers.iter().find(|l| l.layer == k).unwrap();
             l.availability.clone()
         };
-        assert_eq!(state(LayerKind::KernelDriver), Availability::Read);
-        assert_eq!(state(LayerKind::Compositor), Availability::Read);
+        assert_eq!(state(&s, LayerKind::KernelDriver), Availability::Read);
+        assert_eq!(state(&s, LayerKind::Compositor), Availability::Read);
         assert!(matches!(
-            state(LayerKind::Decode),
+            state(&s, LayerKind::Decode),
             Availability::Unknown {
                 reason: UnknownReason::NotRequested,
                 ..
             }
         ));
+        let detail = |k| {
+            let l = e.layers.iter().find(|l| l.layer == k).unwrap();
+            serde_json::to_value(&l.detail).unwrap()
+        };
+        let driver = detail(LayerKind::KernelDriver);
+        assert_eq!(driver["driver"]["value"], "BasicDisplay");
+        assert_eq!(driver["fallback"], true);
+        let dwm = detail(LayerKind::Compositor);
+        assert_eq!(dwm["mode"]["value"]["refresh_millihz"], 64_000);
+        assert_eq!(dwm["hdr_available"]["value"], false);
+        assert_eq!(dwm["composition_bit_depth"]["value"], 8);
         let codes: Vec<_> = s.findings.iter().map(|f| f.code.0.as_str()).collect();
         assert_eq!(codes, ["EDID_MISSING"]);
         // The capture's hash of the container is passed on, not hashed again.
         let json = serde_json::to_string(&e.correlation).unwrap();
-        assert!(json.contains("sha256:0123456789abcdef"), "{json}");
+        assert!(json.contains("sha256:795eea1fc75d53ca"), "{json}");
+        // The decode facts replay when asked for: an adapter without video hardware.
+        let opts = ProbeOptions::default().with_decode_check();
+        let s = probe_with(&root, &ProbeScope::everything(), &opts);
+        assert_eq!(state(&s, LayerKind::Decode), Availability::Read);
     }
 
     #[test]

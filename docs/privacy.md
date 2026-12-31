@@ -63,7 +63,8 @@ them should turn CEC on in at most one library per probe.
 ## Captures
 
 `displaycaps capture` saves a system snapshot for bug reports and tests. Its existing redaction is
-recorded in each capture's `manifest.json`: MAC addresses become stable pseudo addresses (`02:`
+recorded in each capture's `manifest.json` (it also runs the decode check, which is opt-in
+everywhere else: that loads each GPU's driver and can wake a sleeping GPU, and decodes nothing): MAC addresses become stable pseudo addresses (`02:`
 and five hash bytes); IPv4, IPv6, the host name and the user name are replaced; values under JSON
 keys containing `serial` are hashed; UUIDs and PCI subsystem ids are zeroed; and EDID serials are
 cleared with the checksums fixed. A Windows capture also has its device instance ids replaced by

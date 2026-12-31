@@ -1,7 +1,7 @@
 {
   "format": 1,
   "tool_version": "1.2.0-dev",
-  "captured_at_ms": 1798689701267,
+  "captured_at_ms": 1798694912843,
   "sandbox": {
     "snap": false,
     "flatpak": false
@@ -15,12 +15,29 @@
       ],
       "exit_code": 0,
       "output_file": "displaycaps-windows.json"
+    },
+    {
+      "name": "displaycaps-decode",
+      "argv": [
+        "(in-process)"
+      ],
+      "exit_code": 0,
+      "output_file": "displaycaps-decode.json"
     }
   ],
   "redaction": [
-    "see docs/privacy.md"
+    "MAC addresses replaced by stable pseudo addresses (02:..)",
+    "IPv4 (except loopback) and IPv6 addresses replaced",
+    "host name and user name of the capturing machine replaced",
+    "JSON values under keys containing 'serial' hashed; machine and session ids removed",
+    "UUIDs (device, board, filesystem) replaced by a zero UUID",
+    "EDID numeric serial, serial descriptor and DisplayID product serial cleared, checksums fixed",
+    "DMI serials, product UUID and USB serial attributes are never collected",
+    "PCI subsystem (board) ids are not collected; in uevent they are zeroed",
+    "Windows device instance ids numbered per capture (id1, id2, ..)",
+    "PCI subsystem ids in Windows device ids zeroed",
+    "Windows monitor container ids hashed",
+    "computer, account and profile folder names replaced, in any case"
   ],
-  "notes": [
-    "Hand-made from the lab guest's facts (../../windows-facts/basic-display.json), in the form a capture has"
-  ]
+  "notes": []
 }

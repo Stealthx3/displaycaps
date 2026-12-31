@@ -89,6 +89,21 @@ fn probe_rejects_unknown_options_and_layers() {
     );
 }
 
+/// The lab guest's Windows capture passes the redaction check on every OS.
+#[test]
+fn a_real_windows_capture_passes_the_redaction_check() {
+    let dir = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/windows-capture/basic-display"
+    );
+    let out = bin().args(["check-redaction", dir]).output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
 /// The opt-in decode check asks every hardware adapter through Direct3D 11.
 #[cfg(windows)]
 #[test]
