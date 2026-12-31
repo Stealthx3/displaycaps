@@ -4,7 +4,8 @@
 //! - [`facts`]: what Windows reports about its displays, as plain data, on every OS.
 //! - `live`: the passive reader (Windows only).
 //!
-//! - `endpoints`: snapshot endpoints from the facts (sink chain, host hardware, driver, link).
+//! - `endpoints`: snapshot endpoints from the facts (sink chain, host hardware, driver, link and
+//!   DWM's state as the compositor layer).
 //! - `events`: the watch's change source (`WM_DISPLAYCHANGE`, device changes).
 //!
 //! Snapshots take the environment layer and, live, the endpoints from here.
@@ -16,8 +17,8 @@ pub mod facts;
 pub mod live;
 
 use displaycaps_model::{
-    DistroFamily, EnvironmentInfo, LayerKind, OsInfo, Provenance, Sandbox, SessionInfo,
-    SessionKind, Source, UnknownReason, Value,
+    CompositorInfo, CompositorKind, DistroFamily, EnvironmentInfo, LayerKind, OsInfo, Provenance,
+    Sandbox, SessionInfo, SessionKind, Source, UnknownReason, Value,
 };
 
 use facts::OsFacts;
@@ -65,7 +66,12 @@ pub(crate) fn environment(
         session: Value::measured(
             SessionInfo {
                 kind: SessionKind::Windows,
-                compositor: None,
+                // Always there: Windows 8 and later can't turn it off.
+                compositor: Some(CompositorInfo {
+                    kind: CompositorKind::Dwm,
+                    name: "Desktop Window Manager".into(),
+                    version: None,
+                }),
                 protocols: vec![],
             },
             Provenance {
@@ -95,7 +101,12 @@ mod tests {
         );
         assert_eq!(o.family, DistroFamily::Windows);
         assert_eq!(e.sandbox.known(), Some(&Sandbox::None));
-        assert_eq!(e.session.known().unwrap().kind, SessionKind::Windows);
+        let session = e.session.known().unwrap();
+        assert_eq!(session.kind, SessionKind::Windows);
+        assert_eq!(
+            session.compositor.as_ref().map(|c| c.kind),
+            Some(CompositorKind::Dwm)
+        );
         assert_eq!(
             environment(Some(&os), Some(true), 7).sandbox.known(),
             Some(&Sandbox::AppContainer)

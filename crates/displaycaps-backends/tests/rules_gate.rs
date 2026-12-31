@@ -81,6 +81,8 @@ fn kwin(e: &mut Endpoint, hdr: bool, vrr: VrrPolicy) {
             rgb_range: None,
             max_bpc: None,
             hdr: None,
+            hdr_available: None,
+            composition_bit_depth: None,
         })),
     });
 }

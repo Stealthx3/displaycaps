@@ -27,15 +27,43 @@ pub enum PresentationPath {
     X11,
     /// Direct KMS: the app is DRM master (kiosk, Gamescope session) and sets modes itself.
     DirectKms,
+    /// A DXGI flip-model swap chain with an HDR colour space (HDR10 or scRGB): the HDR path on
+    /// Windows. Added in 1.2.
+    DxgiFlipHdr,
+    /// A DXGI flip-model swap chain in sRGB (SDR), windowed or borderless. Added in 1.2.
+    DxgiFlip,
+    /// Legacy exclusive fullscreen on Windows (`SetFullscreenState`): the app takes the output and
+    /// sets modes itself. Added in 1.2.
+    DxgiExclusiveFullscreen,
+    /// GDI or blt-model windows on Windows (SDR; no HDR path for apps). Added in 1.2.
+    Gdi,
 }
 
 impl PresentationPath {
-    /// Every path.
-    pub const ALL: [PresentationPath; 4] = [
+    /// Every path, on any system.
+    pub const ALL: [PresentationPath; 8] = [
         Self::WaylandColorManaged,
         Self::Wayland,
         Self::X11,
         Self::DirectKms,
+        Self::DxgiFlipHdr,
+        Self::DxgiFlip,
+        Self::DxgiExclusiveFullscreen,
+        Self::Gdi,
+    ];
+    /// The paths on Linux.
+    pub const LINUX: [PresentationPath; 4] = [
+        Self::WaylandColorManaged,
+        Self::Wayland,
+        Self::X11,
+        Self::DirectKms,
+    ];
+    /// The paths on Windows.
+    pub const WINDOWS: [PresentationPath; 4] = [
+        Self::DxgiFlipHdr,
+        Self::DxgiFlip,
+        Self::DxgiExclusiveFullscreen,
+        Self::Gdi,
     ];
 }
 
@@ -88,10 +116,12 @@ pub enum HopKind {
     Decoder,
     /// The renderer and tone mapper (what the player renders to).
     Renderer,
-    /// The compositor (Wayland or X11).
+    /// The compositor (Wayland, X11 or Windows' DWM).
     Compositor,
     /// KMS and the kernel driver.
     KmsDriver,
+    /// The kernel display driver without KMS (WDDM on Windows). Added in 1.2.
+    DisplayDriver,
     /// The HDMI/DP link.
     Link,
     /// The sink.
@@ -247,4 +277,8 @@ pub struct Recommendation {
     /// What could not be checked, e.g. the GPU's link limits (the sink's were assumed).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unverified: Vec<String>,
+    /// The mode isn't the desktop's and the path is composed, so using it means switching the
+    /// whole desktop, not just the application's window. Stated on Windows. Added in 1.2.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub changes_desktop_mode: bool,
 }

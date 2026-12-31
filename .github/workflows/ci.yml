@@ -30,6 +30,10 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests
         run: cargo test --workspace
+      # A workspace of its own, so the steps above don't see it. Compiled with this repository's
+      # toolchain; the lab builds and runs the targets with the pinned nightly.
+      - name: Fuzz targets compile
+        run: cargo check --manifest-path fuzz/Cargo.toml
       - name: C header is current
         run: bash scripts/gen-header.sh --check
   windows:

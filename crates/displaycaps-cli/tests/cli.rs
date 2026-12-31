@@ -142,7 +142,7 @@ fn windows_facts_and_the_snapshot_name_the_same_build() {
         let ok = match l["layer"].as_str().unwrap() {
             "environment" => true,
             "kms" => reason == "not_exposed" || (no_desktop && reason == "no_session"),
-            "sink_chain" | "host_hardware" => {
+            "sink_chain" | "host_hardware" | "compositor" => {
                 state == "read" || state == "partial" || (no_desktop && reason == "no_session")
             }
             "kernel_driver" => {

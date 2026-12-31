@@ -19,7 +19,10 @@ use displaycaps_model::{
     Loss, LossKind, Mode, PresentationPath, Recommendation, Snapshot,
 };
 
-use crate::paths::{alternate_rate, at_rate, chroma_rank, compositor, driver, layer, rate_fits};
+use crate::paths::{
+    Session, active_mode, alternate_rate, at_rate, chroma_rank, compositor, driver,
+    is_compositor_path, layer, rate_fits, same_mode, session,
+};
 
 pub(crate) fn link_kind(e: &Endpoint) -> Option<LinkKind> {
     match e.connector.known()? {
@@ -200,10 +203,14 @@ pub fn best_mode_for(
     // Each mode at its own rate and, for a CTA-861 mode, at its 1000/1001 rate, but only when the
     // driver's mode list is not known (when it is, it already lists those rates; anything else
     // can't be set).
-    let kms_listed = layer(e, displaycaps_model::LayerKind::Kms)
-        .and_then(|l| l.caps.modes.as_ref())
-        .and_then(|m| m.known())
-        .is_some();
+    // On Windows that list is in the driver layer.
+    let listed = |k| {
+        layer(e, k)
+            .and_then(|l| l.caps.modes.as_ref())
+            .is_some_and(|m| m.known().is_some())
+    };
+    let kms_listed = listed(displaycaps_model::LayerKind::Kms)
+        || listed(displaycaps_model::LayerKind::KernelDriver);
     let mut candidates: Vec<Mode> = vec![];
     for m in modes.iter().filter(|m| (m.width, m.height) == size) {
         candidates.push((*m).clone());
@@ -312,6 +319,11 @@ pub fn best_mode_for(
         })
     });
 
+    // Another mode than the desktop's on a composed path switches the whole desktop.
+    let changes_desktop_mode = session(s, e) == Session::Windows
+        && is_compositor_path(path)
+        && active_mode(e).is_some_and(|m| !same_mode(m, mode));
+
     Ok(Recommendation {
         endpoint: e.id.clone(),
         presentation_path: path,
@@ -322,6 +334,7 @@ pub fn best_mode_for(
         target_peak_nits,
         compromises,
         unverified,
+        changes_desktop_mode,
     })
 }
 

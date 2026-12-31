@@ -515,6 +515,9 @@ fn compositor_facts(f: &mut Facts, s: &Snapshot, e: &Endpoint) {
     if let Some(v) = &c.hdr_enabled {
         f.set_value("e.compositor.hdr_enabled", v, |b| json!(b));
     }
+    if let Some(v) = &c.hdr_available {
+        f.set_value("e.compositor.hdr_available", v, |b| json!(b));
+    }
     if let Some(v) = &c.wide_color_enabled {
         f.set_value("e.compositor.wide_color_enabled", v, |b| json!(b));
     }
@@ -563,7 +566,9 @@ fn path_facts(f: &mut Facts, s: &Snapshot, e: &Endpoint) {
                     .any(|f| matches!(f, HdrFormat::DolbyVision | HdrFormat::Hdr10Plus))
             })
     });
-    if !e.effective.is_empty() {
+    // On Windows nothing states whether dynamic metadata is passed on, so the fact stays unknown.
+    let known = any_dynamic || paths::session(s, e) != paths::Session::Windows;
+    if !e.effective.is_empty() && known {
         f.set("e.paths.dynamic_hdr", json!(any_dynamic));
     }
     let Some(c) = &s.content else {
@@ -583,8 +588,7 @@ fn path_facts(f: &mut Facts, s: &Snapshot, e: &Endpoint) {
     }
     // Refresh against the content's frame rate.
     if let Some(fr) = c.frame_rate_millihz
-        && let Some(k) = paths::kms(e)
-        && let Some(Some(m)) = k.active_mode.known()
+        && let Some(m) = paths::active_mode(e)
     {
         f.set(
             "e.path.refresh_fits",

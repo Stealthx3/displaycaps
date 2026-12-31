@@ -440,6 +440,61 @@
       "silent": []
     },
     {
+      "name": "HDR TV on Windows, HDR off",
+      "facts": {
+        "e.sink.hdr_static": true,
+        "e.sink.hdr_formats": [
+          "hdr10"
+        ],
+        "e.sink.max_luminance_nits": 800,
+        "e.compositor.hdr_enabled": false,
+        "e.compositor.hdr_available": true,
+        "e.session": "windows",
+        "e.compositor.kind": "dwm"
+      },
+      "fires": [
+        "HDR_AVAILABLE_NOT_ENABLED"
+      ],
+      "silent": [
+        "NO_COLOR_MANAGEMENT"
+      ]
+    },
+    {
+      "name": "HDR TV on Windows without an HDR switch",
+      "facts": {
+        "e.sink.hdr_static": true,
+        "e.sink.hdr_formats": [
+          "hdr10"
+        ],
+        "e.sink.max_luminance_nits": 800,
+        "e.compositor.hdr_enabled": false,
+        "e.compositor.hdr_available": false,
+        "e.session": "windows",
+        "e.compositor.kind": "dwm"
+      },
+      "fires": [],
+      "silent": [
+        "HDR_AVAILABLE_NOT_ENABLED"
+      ]
+    },
+    {
+      "name": "HDR TV on Windows, switch not known",
+      "facts": {
+        "e.sink.hdr_static": true,
+        "e.sink.hdr_formats": [
+          "hdr10"
+        ],
+        "e.sink.max_luminance_nits": 800,
+        "e.compositor.hdr_enabled": false,
+        "e.session": "windows",
+        "e.compositor.kind": "dwm"
+      },
+      "fires": [],
+      "silent": [
+        "HDR_AVAILABLE_NOT_ENABLED"
+      ]
+    },
+    {
       "name": "HDR TV, HDR on",
       "facts": {
         "e.sink.hdr_static": true,

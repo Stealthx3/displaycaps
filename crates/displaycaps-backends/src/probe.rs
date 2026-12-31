@@ -465,7 +465,7 @@ pub(crate) fn probe_after(
         }));
     }
     let want = compositor::want(scope);
-    if want != compositor::Want::Nothing {
+    if want != compositor::Want::Nothing && !win {
         tasks.push(Box::new(CompositorTask {
             access: Some({
                 let mut a = compositor::access(root, &env, want);
@@ -586,7 +586,7 @@ pub(crate) fn probe_after(
         }
     }
 
-    if scope.layers.includes(&LayerKind::Compositor) {
+    if scope.layers.includes(&LayerKind::Compositor) && !win {
         let read = comp.unwrap_or(CompRead::Unreadable(
             UnknownReason::Timeout,
             "compositor backend did not run".into(),

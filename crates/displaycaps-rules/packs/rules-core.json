@@ -439,9 +439,29 @@
             ]
           },
           {
-            "eq": [
-              "e.session",
-              "wayland"
+            "any": [
+              {
+                "eq": [
+                  "e.session",
+                  "wayland"
+                ]
+              },
+              {
+                "all": [
+                  {
+                    "eq": [
+                      "e.session",
+                      "windows"
+                    ]
+                  },
+                  {
+                    "eq": [
+                      "e.compositor.hdr_available",
+                      true
+                    ]
+                  }
+                ]
+              }
             ]
           }
         ]
@@ -454,7 +474,8 @@
       "hint": {
         "generic": "The display takes {e.sink.hdr_formats}, but HDR is off in the compositor. Turn HDR on for this display in the compositor's display settings.",
         "kwin": "The display takes {e.sink.hdr_formats}, but HDR is off. Turn it on in System Settings → Display & Monitor → High Dynamic Range.",
-        "mutter": "The display takes {e.sink.hdr_formats}, but HDR is off. Turn it on in Settings → Displays → HDR (GNOME 48 or later)."
+        "mutter": "The display takes {e.sink.hdr_formats}, but HDR is off. Turn it on in Settings → Displays → HDR (GNOME 48 or later).",
+        "dwm": "The display takes {e.sink.hdr_formats}, but HDR is off. Turn it on in Settings → System → Display → Use HDR."
       }
     },
     {

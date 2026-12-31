@@ -9,10 +9,12 @@
 //! - **Presentation paths.** Every endpoint with a sink gets one effective set per
 //!   [`PresentationPath`]. A path this session can't offer (direct KMS under a compositor, Wayland
 //!   in an X11 session, colour-managed surfaces without color-management-v1) is `unknown` with the
-//!   reason; a path that can only be guessed at (session unknown, Xwayland) is `partial`.
+//!   reason; a path that can only be guessed at (session unknown, Xwayland) is `partial`. A
+//!   Windows endpoint gets Windows' paths, any other the Linux ones.
 //! - **Effective set.** Layers, far end first: the sink's EDID, KMS (the driver's mode list and
 //!   `max bpc`, `vrr_capable`, the HDR and colorspace properties), the link (its `max bpc`), and
 //!   for compositor paths the compositor (its modes, HDR and wide-colour switches, VRR policy).
+//!   On Windows the mode list is the one Windows offers (driver layer) and KMS is left out.
 //!   `limited_by` names the layer that narrowed each field group. A layer that couldn't be read is
 //!   skipped and the set is `partial`.
 //! - **Path report**: [`report`] lists the hops from the application to the sink with the format
@@ -67,6 +69,16 @@ pub fn driver(e: &Endpoint) -> Option<&DriverDetail> {
     }
 }
 
+/// The mode the output runs: KMS' active mode, or on Windows the desktop's (DWM's) mode.
+pub fn active_mode(e: &Endpoint) -> Option<&Mode> {
+    if let Some(k) = kms(e) {
+        return k.active_mode.known()?.as_ref();
+    }
+    compositor(e)
+        .filter(|c| c.compositor == CompositorKind::Dwm)
+        .and_then(|c| known(&c.mode))
+}
+
 /// The session the application runs in, as far as the snapshot tells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Session {
@@ -83,7 +95,7 @@ pub enum Session {
 }
 
 /// The session: from the environment layer, else from the compositor that reported the output
-/// (Xorg means X11, any other compositor Wayland).
+/// (Xorg means X11, DWM Windows, any other compositor Wayland) or from a Windows endpoint's id.
 pub fn session(s: &Snapshot, e: &Endpoint) -> Session {
     if let Some(si) = s.environment.as_ref().and_then(|env| env.session.known()) {
         return match si.kind {
@@ -95,7 +107,9 @@ pub fn session(s: &Snapshot, e: &Endpoint) -> Session {
     }
     match compositor(e).map(|c| c.compositor) {
         Some(CompositorKind::Xorg) => Session::X11,
+        Some(CompositorKind::Dwm) => Session::Windows,
         Some(_) => Session::Wayland,
+        None if e.id.0.starts_with("win:") => Session::Windows,
         None => Session::Unknown,
     }
 }
@@ -136,9 +150,19 @@ fn path_state(
     };
     match (path, session) {
         (_, Session::Unknown) => Ok(true),
+        (P::DxgiFlipHdr | P::DxgiFlip | P::DxgiExclusiveFullscreen | P::Gdi, s) => {
+            if s == Session::Windows {
+                Ok(false)
+            } else {
+                Err((
+                    UnknownReason::NotExposed,
+                    "a presentation path of Windows".into(),
+                ))
+            }
+        }
         (_, Session::Windows) => Err((
             UnknownReason::NotExposed,
-            "Windows has none of the Linux presentation paths; its own aren't modelled yet".into(),
+            "Windows has none of the Linux presentation paths".into(),
         )),
         (P::WaylandColorManaged, Session::Wayland) => match cm {
             Some(true) => Ok(false),
@@ -167,12 +191,22 @@ fn path_state(
     }
 }
 
-fn is_compositor_path(p: PresentationPath) -> bool {
-    p != PresentationPath::DirectKms
+/// Whether the compositor composes the path's surfaces into its own mode.
+pub(crate) fn is_compositor_path(p: PresentationPath) -> bool {
+    !matches!(
+        p,
+        PresentationPath::DirectKms | PresentationPath::DxgiExclusiveFullscreen
+    )
 }
 
 fn sdr_only(p: PresentationPath) -> bool {
-    matches!(p, PresentationPath::Wayland | PresentationPath::X11)
+    matches!(
+        p,
+        PresentationPath::Wayland
+            | PresentationPath::X11
+            | PresentationPath::DxgiFlip
+            | PresentationPath::Gdi
+    )
 }
 
 /// Two refresh rates are the same mode within 0.05% (75 Hz and 74.994 Hz; not 24 and 23.976).
@@ -330,19 +364,27 @@ fn effective(s: &Snapshot, e: &Endpoint, path: PresentationPath) -> EffectiveSet
         acc.partial = true;
     }
 
-    // KMS: the driver's mode list (what passed its link checks) and properties.
+    // KMS: the driver's mode list (what passed its link checks) and properties. Windows has no
+    // KMS: the modes it offers are in the driver layer.
+    let win = sess == Session::Windows;
     let kl = layer(e, LayerKind::Kms);
     let k = kms(e);
-    if unreadable(kl) {
+    let (modes_kind, ml) = if win {
+        (LayerKind::KernelDriver, layer(e, LayerKind::KernelDriver))
+    } else {
+        (LayerKind::Kms, kl)
+    };
+    let offered = ml.and_then(|l| l.caps.modes.as_ref());
+    if (win && offered.is_none_or(|m| m.known().is_none())) || (!win && unreadable(kl)) {
         acc.partial = true;
     }
-    if let Some(Value::Known { value: km, .. }) = kl.and_then(|l| l.caps.modes.as_ref()) {
+    if let Some(Value::Known { value: km, .. }) = offered {
         let sink_modes = acc.modes.take().unwrap_or_default();
         if sink_modes
             .iter()
             .any(|m| !km.iter().any(|x| same_mode(m, x)))
         {
-            acc.limit(LayerKind::Kms, FieldGroup::Modes);
+            acc.limit(modes_kind, FieldGroup::Modes);
         }
         // KMS modes, carrying the sink's flags (VIC, preferred, 4:2:0) where the sink lists them.
         acc.modes = Some(
@@ -389,7 +431,16 @@ fn effective(s: &Snapshot, e: &Endpoint, path: PresentationPath) -> EffectiveSet
             acc.limit(LayerKind::Kms, FieldGroup::ColorFormats);
         }
     } else if acc.static_hdr_only() {
-        acc.limit(LayerKind::Kms, FieldGroup::Hdr);
+        if win {
+            // Whether Windows passes HDR10+ or Dolby Vision on isn't known: left out, not denied.
+            acc.partial = true;
+        } else {
+            acc.limit(LayerKind::Kms, FieldGroup::Hdr);
+        }
+    }
+    // Windows doesn't say whether variable refresh is on for a display.
+    if win && acc.vrr.is_some() {
+        acc.partial = true;
     }
 
     // The link: its `max bpc` (a compositor path's current request).
@@ -408,8 +459,9 @@ fn effective(s: &Snapshot, e: &Endpoint, path: PresentationPath) -> EffectiveSet
         acc.link = Some(merged);
     }
 
-    // The compositor.
-    if is_compositor_path(path) {
+    // The compositor. Exclusive fullscreen isn't composed, but Windows' HDR switch holds for it.
+    let composed = is_compositor_path(path);
+    if composed || path == PresentationPath::DxgiExclusiveFullscreen {
         let cl = layer(e, LayerKind::Compositor);
         let c = compositor(e);
         if unreadable(cl) {
@@ -457,11 +509,35 @@ fn effective(s: &Snapshot, e: &Endpoint, path: PresentationPath) -> EffectiveSet
                 }
                 None => acc.partial = true,
             }
+            // Automatic colour management: wide colour is composed, but what is sent isn't known.
+            if win
+                && c.and_then(|c| c.wide_color_enabled.as_ref())
+                    .is_some_and(|w| w.known().is_none())
+            {
+                acc.partial = true;
+            }
             if wide_on == Some(false) && acc.narrow_colorimetry() {
                 acc.limit(LayerKind::Compositor, FieldGroup::Colorimetry);
             }
         }
-        if let Some(c) = c {
+        // Windows: a window keeps no more bits than DWM composes in (8 without Advanced Color, FP16
+        // with it). GDI surfaces are 8 bits either way.
+        if win && composed {
+            let max = if path == PresentationPath::Gdi {
+                Some(8)
+            } else {
+                c.and_then(|c| known(&c.composition_bit_depth)).copied()
+            };
+            match max {
+                Some(max) => {
+                    if acc.cap_depth(max) {
+                        acc.limit(LayerKind::Compositor, FieldGroup::ColorFormats);
+                    }
+                }
+                None => acc.partial = true,
+            }
+        }
+        if let Some(c) = c.filter(|_| composed) {
             if known(&c.vrr_policy) == Some(&VrrPolicy::Never) && acc.vrr.take().is_some() {
                 acc.limit(LayerKind::Compositor, FieldGroup::Vrr);
             }
@@ -520,20 +596,24 @@ fn effective(s: &Snapshot, e: &Endpoint, path: PresentationPath) -> EffectiveSet
     }
 }
 
-/// The effective sets of an endpoint, one per presentation path (none without a sink).
+/// The effective sets of an endpoint, one per presentation path of its system (none without a
+/// sink).
 pub fn effective_sets(s: &Snapshot, e: &Endpoint) -> Vec<EffectiveSet> {
     if e.sink.is_none() {
         return vec![];
     }
-    PresentationPath::ALL
-        .iter()
-        .map(|&p| effective(s, e, p))
-        .collect()
+    let paths = if session(s, e) == Session::Windows {
+        PresentationPath::WINDOWS
+    } else {
+        PresentationPath::LINUX
+    };
+    paths.iter().map(|&p| effective(s, e, p)).collect()
 }
 
 /// The path an application would use by default on this endpoint: the colour-managed Wayland path
-/// for HDR content when it is offered, else plain Wayland, X11, then direct KMS. `None` when no
-/// path can be evaluated.
+/// for HDR content when it is offered, else plain Wayland, X11, then direct KMS. On Windows the
+/// flip model (with an HDR colour space for HDR content), then exclusive fullscreen and GDI.
+/// `None` when no path can be evaluated.
 pub fn preferred_path(e: &Endpoint, content: Option<&ContentRequest>) -> Option<PresentationPath> {
     let usable = |p: PresentationPath| {
         e.effective.iter().any(|x| {
@@ -547,6 +627,10 @@ pub fn preferred_path(e: &Endpoint, content: Option<&ContentRequest>) -> Option<
             PresentationPath::Wayland,
             PresentationPath::X11,
             PresentationPath::DirectKms,
+            PresentationPath::DxgiFlipHdr,
+            PresentationPath::DxgiFlip,
+            PresentationPath::DxgiExclusiveFullscreen,
+            PresentationPath::Gdi,
         ]
     } else {
         &[
@@ -554,6 +638,10 @@ pub fn preferred_path(e: &Endpoint, content: Option<&ContentRequest>) -> Option<
             PresentationPath::WaylandColorManaged,
             PresentationPath::X11,
             PresentationPath::DirectKms,
+            PresentationPath::DxgiFlip,
+            PresentationPath::DxgiFlipHdr,
+            PresentationPath::DxgiExclusiveFullscreen,
+            PresentationPath::Gdi,
         ]
     };
     order.iter().copied().find(|p| usable(*p))
@@ -702,7 +790,17 @@ pub fn report(
     let path = eff.presentation_path;
     let k = kms(e);
     let lk = link(e);
-    let active = k.and_then(|k| k.active_mode.known()).cloned().flatten();
+    let win = session(s, e) == Session::Windows;
+    let active = active_mode(e).cloned();
+    // On Windows the active mode is the desktop's; the GPU can scale it to another signal, so
+    // past DWM it is inferred.
+    let sent = |f: VideoFormat| {
+        if win {
+            Value::inferred(f, p())
+        } else {
+            Value::measured(f, p())
+        }
+    };
     let mut hops = vec![];
 
     // The application and its content.
@@ -788,6 +886,14 @@ pub fn report(
                     "CONTENT_EXCEEDS_PATH".into(),
                 )),
             }),
+            Some(got) if got != want && win => r_losses.push(Loss {
+                kind: LossKind::DynamicHdr,
+                detail: format!(
+                    "{want:?} is taken as {got:?}: whether Windows passes its dynamic metadata \
+                     isn't known"
+                ),
+                finding: None,
+            }),
             Some(got) if got != want => r_losses.push(Loss {
                 kind: LossKind::DynamicHdr,
                 detail: format!("{want:?} is sent as {got:?} (static metadata only)"),
@@ -839,12 +945,18 @@ pub fn report(
                 .and_then(|s| known(&s.video.hdr))
                 .is_some_and(|h| !h.formats.is_empty())
         {
+            // Windows can offer no switch for a display that takes HDR (the port, the GPU, a
+            // switch in between, or battery power).
+            let there = !win || known(&c.hdr_available) == Some(&true);
             losses.push(Loss {
                 kind: LossKind::Hdr,
-                detail: "the compositor's HDR mode is off".into(),
-                finding: Some(displaycaps_model::FindingCode(
-                    "HDR_AVAILABLE_NOT_ENABLED".into(),
-                )),
+                detail: if there {
+                    "the compositor's HDR mode is off".into()
+                } else {
+                    "HDR is off, and Windows doesn't offer it for this display".into()
+                },
+                finding: there
+                    .then(|| displaycaps_model::FindingCode("HDR_AVAILABLE_NOT_ENABLED".into())),
             });
         }
         if let (Some(want), Some(max)) = (
@@ -900,7 +1012,7 @@ pub fn report(
         });
     }
 
-    // KMS and the driver.
+    // The driver: KMS on Linux.
     let mut k_losses = vec![];
     if let (Some(m), Some(fr)) = (&active, content.and_then(|c| c.frame_rate_millihz))
         && !rate_fits(m.refresh_millihz, fr)
@@ -932,37 +1044,38 @@ pub fn report(
     let drv = driver(e)
         .and_then(|d| d.driver.known())
         .cloned()
-        .unwrap_or_else(|| "KMS".into());
+        .unwrap_or_else(|| if win { "display driver" } else { "KMS" }.into());
     hops.push(Hop {
-        kind: HopKind::KmsDriver,
+        kind: if win {
+            HopKind::DisplayDriver
+        } else {
+            HopKind::KmsDriver
+        },
         label: match max_bpc {
             Some(b) => format!("{drv}, max bpc {b}"),
             None => drv,
         },
         format: match &active {
-            Some(m) => Value::measured(
-                VideoFormat {
-                    width: m.width,
-                    height: m.height,
-                    rate_millihz: m.refresh_millihz,
-                    color_format: k
-                        .and_then(|k| k.color_format.as_ref())
-                        .and_then(|v| v.known())
-                        .copied(),
-                    bit_depth: max_bpc,
-                    hdr: match k
-                        .and_then(|k| k.hdr_output_metadata.as_ref())
-                        .and_then(|v| v.known())
-                    {
-                        Some(Some(h)) if h.eotf == Eotf::Pq => Some(HdrFormat::Hdr10),
-                        Some(Some(h)) if h.eotf == Eotf::Hlg => Some(HdrFormat::Hlg),
-                        _ => None,
-                    },
-                    colorimetry: None,
-                    range: None,
+            Some(m) => sent(VideoFormat {
+                width: m.width,
+                height: m.height,
+                rate_millihz: m.refresh_millihz,
+                color_format: k
+                    .and_then(|k| k.color_format.as_ref())
+                    .and_then(|v| v.known())
+                    .copied(),
+                bit_depth: max_bpc,
+                hdr: match k
+                    .and_then(|k| k.hdr_output_metadata.as_ref())
+                    .and_then(|v| v.known())
+                {
+                    Some(Some(h)) if h.eotf == Eotf::Pq => Some(HdrFormat::Hdr10),
+                    Some(Some(h)) if h.eotf == Eotf::Hlg => Some(HdrFormat::Hlg),
+                    _ => None,
                 },
-                p(),
-            ),
+                colorimetry: None,
+                range: None,
+            }),
             None => unknown_v("no active mode is known"),
         },
         rate_kbps: None,
@@ -1050,19 +1163,16 @@ pub fn report(
             kind: HopKind::Sink,
             label,
             format: match &active {
-                Some(m) => Value::measured(
-                    VideoFormat {
-                        width: m.width,
-                        height: m.height,
-                        rate_millihz: m.refresh_millihz,
-                        color_format: None,
-                        bit_depth: None,
-                        hdr: None,
-                        colorimetry: None,
-                        range: None::<QuantRange>,
-                    },
-                    p(),
-                ),
+                Some(m) => sent(VideoFormat {
+                    width: m.width,
+                    height: m.height,
+                    rate_millihz: m.refresh_millihz,
+                    color_format: None,
+                    bit_depth: None,
+                    hdr: None,
+                    colorimetry: None,
+                    range: None::<QuantRange>,
+                }),
                 None => unknown_v("no active mode is known"),
             },
             rate_kbps: None,

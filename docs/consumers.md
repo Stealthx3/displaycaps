@@ -83,10 +83,12 @@ dc_snapshot_free(snap); dc_context_free(ctx);
 The `path` argument is a presentation path: `wayland_color_managed` (a Wayland surface with a
 color-management-v1 image description, the HDR path on Wayland), `wayland`, `x11` or `direct_kms`
 (your app is DRM master: kiosk, VT, its own Gamescope session). `NULL` picks the endpoint's
-preferred path for this session and content.
+preferred path for this session and content. On Windows the paths are `dxgi_flip_hdr`, `dxgi_flip`,
+`dxgi_exclusive_fullscreen` and `gdi`; an app that draws with OpenGL or Vulkan has to say which one it uses
+(see [WINDOWS.md](WINDOWS.md#opengl-and-vulkan)).
 
 - `dc_snapshot_can_show` returns `{"path":…,"answer":"yes"}`, `{"path":…,"answer":"no","hop":…,
-  "reason":…}` (the hop that blocks it: `sink`, `link`, `kms_driver`, `compositor`, …) or
+  "reason":…}` (the hop that blocks it: `sink`, `link`, `kms_driver` (`display_driver` on Windows), `compositor`, …) or
   `{"path":…,"answer":"unknown","missing":…}`. Show the reason to the user rather than re-deriving
   it. It checks that one mode carries the size, rate, depth and chroma together over the link.
   Hardware decode isn't part of the answer: software decode still shows the content.
@@ -94,7 +96,9 @@ preferred path for this session and content.
   that is a whole multiple of the frame rate, 1000/1001 rates included), `color_format` and
   `bit_depth` (what the driver would put on the link), `hdr` (the format to render for, absent for
   SDR), `target_peak_nits`, `compromises` (what it gives up) and `unverified` (what it couldn't
-  check, such as the GPU's link limits).
+  check, such as the GPU's link limits). On Windows, `changes_desktop_mode` is `true` when the mode isn't the
+  desktop's and the path is composed (`dxgi_flip_hdr`, `dxgi_flip`, `gdi`): your window alone can't use it, and
+  switching changes the desktop for every window. Ask the user first, and switch back afterwards.
 
 Both need the `effective` field group in the probe's scope. Passing your content in the probe
 options (`"content": {…}`) also adds a recommendation per endpoint and the content findings

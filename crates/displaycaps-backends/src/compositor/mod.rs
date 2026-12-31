@@ -419,6 +419,7 @@ fn name_of(kind: CompositorKind) -> &'static str {
         CompositorKind::Gamescope => "Gamescope",
         CompositorKind::Weston => "Weston",
         CompositorKind::Xorg => "X server",
+        CompositorKind::Dwm => "Desktop Window Manager",
         CompositorKind::Other => "unknown Wayland compositor",
     }
 }
@@ -1380,6 +1381,8 @@ fn layer_of(v: &View, kind: CompositorKind, scope: &ProbeScope, now: u64) -> Lay
             rgb_range: f.rgb_range.clone(),
             max_bpc: f.max_bpc.clone(),
             hdr: f.hdr.clone(),
+            hdr_available: None,
+            composition_bit_depth: None,
         })
     });
     let known = f.hdr_enabled.as_ref().is_some_and(|h| h.known().is_some())
