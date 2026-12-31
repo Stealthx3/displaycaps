@@ -121,6 +121,23 @@ fn link_layer(
     with_detail: bool,
     now: u64,
 ) -> LayerCapabilities {
+    // "Internal" and "other" don't say which interface carries the signal (an eDP, LVDS or DSI
+    // panel, a hypervisor's display), so the link can't be worked out: not exposed, rather than
+    // a connector the link maths don't cover.
+    if matches!(p.output_technology, i32::MIN | -1) {
+        return LayerCapabilities {
+            layer: LayerKind::Link,
+            availability: Availability::Unknown {
+                reason: UnknownReason::NotExposed,
+                detail: Some(format!(
+                    "Windows names the connector only as {}, not its interface",
+                    super::facts::connector_name(p.output_technology)
+                )),
+            },
+            caps: CapabilitySet::default(),
+            detail: None,
+        };
+    }
     let Some(sig) = p.signal.filter(|s| s.pixel_rate > 0) else {
         return LayerCapabilities {
             layer: LayerKind::Link,
@@ -715,6 +732,24 @@ mod tests {
             a => panic!("{a:?}"),
         }
         assert_eq!(avail[&LayerKind::Link], Availability::Partial);
+    }
+
+    #[test]
+    fn an_unnamed_internal_connector_leaves_the_link_not_exposed() {
+        let (signal, ac) = signal_1080p();
+        let mut f = facts();
+        f.paths[0].output_technology = i32::MIN;
+        f.paths[0].signal = signal;
+        f.paths[0].advanced_color = ac;
+        f.paths[1].output_technology = 0; // VGA: outside the link maths
+        f.paths[1].signal = signal;
+        let (eps, _) = endpoints(&f, &ProbeScope::everything(), &QuirkSet::default(), 7);
+        let reason = |e: &Endpoint| match &link_of(e).availability {
+            Availability::Unknown { reason, .. } => *reason,
+            a => panic!("{a:?}"),
+        };
+        assert_eq!(reason(&eps[0]), UnknownReason::NotExposed);
+        assert_eq!(reason(&eps[1]), UnknownReason::NotImplemented);
     }
 
     #[test]

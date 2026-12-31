@@ -121,6 +121,21 @@ fn windows_facts_and_the_snapshot_name_the_same_build() {
     // read on Windows yet, or (run outside the desktop, as over SSH) that there is no session.
     // Access denied (5) from either display-config call.
     let no_desktop = facts["paths_error_code"] == 5;
+    // The link maths cover HDMI, DisplayPort and virtual connectors; "internal" and "other" name
+    // no interface. Only displays on other connectors may leave the link not implemented.
+    let outside_link_maths = |c: &serde_json::Value| match c.as_str() {
+        Some(s) => !["hdmi", "display_port", "usb_c", "edp", "virtual"].contains(&s),
+        None => !matches!(c["other"].as_str(), Some("internal" | "other")),
+    };
+    let link_unimplemented_ok = snap["endpoints"].as_array().is_some_and(|e| {
+        !e.is_empty()
+            && e.iter()
+                .all(|e| outside_link_maths(&e["connector"]["value"]))
+    });
+    let connectors: Vec<_> = facts["paths"]
+        .as_array()
+        .map(|p| p.iter().map(|p| p["output_technology"].clone()).collect())
+        .unwrap_or_default();
     for l in snap["layers"].as_array().unwrap() {
         let state = &l["availability"]["state"];
         let reason = l["availability"]["reason"].as_str().unwrap_or("");
@@ -138,11 +153,12 @@ fn windows_facts_and_the_snapshot_name_the_same_build() {
                 state == "read"
                     || state == "partial"
                     || reason == "not_exposed"
+                    || (link_unimplemented_ok && reason == "not_implemented")
                     || (no_desktop && reason == "no_session")
             }
             _ => reason == "not_implemented",
         };
-        assert!(ok, "{l}");
+        assert!(ok, "{l}\noutput technologies: {connectors:?}");
     }
     let endpoints = snap["endpoints"].as_array().map_or(0, Vec::len);
     let displays = facts["displays"].as_array().map_or(0, Vec::len);
