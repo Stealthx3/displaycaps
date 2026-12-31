@@ -114,7 +114,11 @@ pub fn checked<T: serde::Serialize>(facts: &T, redactor: &Redactor) -> Result<St
     let text = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?;
     let mut kinds: Vec<String> = leaks(&text)
         .iter()
-        .map(|l| l.rsplit_once(' ').map_or("something", |(kind, _)| kind).to_string())
+        .map(|l| {
+            l.rsplit_once(' ')
+                .map_or("something", |(kind, _)| kind)
+                .to_string()
+        })
         .collect();
     kinds.sort();
     kinds.dedup();
@@ -282,7 +286,8 @@ mod tests {
         // A device no list has, so no rule knows its id.
         let stray = "8&1F2E3D4C&0&UID9";
         let mut f = facts();
-        f.errors.push(format!(r"open USB\VID_0000&PID_0000\{stray}: 5"));
+        f.errors
+            .push(format!(r"open USB\VID_0000&PID_0000\{stray}: 5"));
         let why = document(f, &names()).unwrap_err();
         assert!(why.contains("device instance"), "{why}");
         assert!(!why.contains(stray), "{why}");

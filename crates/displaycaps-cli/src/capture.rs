@@ -512,10 +512,7 @@ pub fn capture(opts: &Options) -> io::Result<PathBuf> {
 fn windows_commands(st: &mut Staging, opts: &Options) -> Vec<CapturedCommand> {
     use crate::windows::{checked, document, live};
     let display = live().and_then(|f| document(f, &st.redactor));
-    let decode = checked(
-        &displaycaps_backends::decode::live_facts(),
-        &st.redactor,
-    );
+    let decode = checked(&displaycaps_backends::decode::live_facts(), &st.redactor);
     let mut out = vec![];
     for (name, text) in [
         (displaycaps_backends::windows::CAPTURED, display),

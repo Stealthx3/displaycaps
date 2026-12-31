@@ -642,14 +642,14 @@ pub(crate) fn probe_after(
             availability: (win
                 && (layer == LayerKind::Decode
                     || crate::windows::endpoints::LAYERS.contains(&layer)))
-                .then(|| drm_avail.remove(&layer))
-                .flatten()
-                .or_else(|| elsewhere(layer, root, win))
-                .unwrap_or_else(|| {
-                    drm_avail
-                        .remove(&layer)
-                        .unwrap_or_else(|| availability(layer, &res))
-                }),
+            .then(|| drm_avail.remove(&layer))
+            .flatten()
+            .or_else(|| elsewhere(layer, root, win))
+            .unwrap_or_else(|| {
+                drm_avail
+                    .remove(&layer)
+                    .unwrap_or_else(|| availability(layer, &res))
+            }),
         })
         .collect();
     let mut snap = Snapshot {

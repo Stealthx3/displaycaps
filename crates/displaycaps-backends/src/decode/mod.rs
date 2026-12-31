@@ -19,9 +19,9 @@
 //! same, so a watch doesn't re-initialise drivers on every change. A fixture replays the facts a
 //! capture saved (`commands/displaycaps-decode.json`).
 
-pub mod facts;
 #[cfg(windows)]
 mod d3d11;
+pub mod facts;
 #[cfg(target_os = "linux")]
 mod vaapi;
 mod vulkan;
