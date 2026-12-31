@@ -60,6 +60,18 @@ _Standard: VM-LAB-STANDARD v1.4 · Created 2026-11-21_
 - That Sway has no logind session, so the unsandboxed baseline skips KMS (`no_session`); inside the snap the seat file is denied and KMS is read, since Sway holds DRM master.
 - The main guest's cloud kernel lacks vivid; Debian's standard kernel (`linux-image-amd64`) is installed there for the CEC checks and is the default boot entry.
 
+## Desktop part of a release gate (from 1.3; these scripts haven't run yet)
+- They replace the hand-written steps of 1.1.1's and 1.2.0's gates (31 Dec 2026): the passive check with its controls, a
+  capture searched for serials, and the Flatpak runs.
+- Unpack the release package to `~/release` and put its binaries in `~/portable` of the desktop guest: test the files that
+  ship, not a new build. Move an old `~/sandbox-gate` away, or its results count too.
+- `bash scripts/gate-desktop.sh edid on` gives the virtual monitor an invented serial and restarts the guest. Lab monitors
+  have none, and a search for nothing always passes. Undo it with `edid off` before the guest goes down.
+- Then `bash scripts/gate-desktop.sh run <gnome|plasma|sway|plasmax11>` for each session. `plasmax11` matters: only there
+  does `xrandr` print the EDID, in hex across lines. Plasma's own Wayland tools show no serial.
+- The main guest's disk fills up with old builds; a full disk shows as a linker "Bus error". Before a gate:
+  `rm -rf target/debug target/release target/portable target/dist target/examples-gate fuzz/target` in the guest.
+
 ## Commands
 - Build: `scripts/lab.sh run 'cargo build --workspace'`
 - Gate:  `scripts/lab.sh run 'bash scripts/gate.sh 2>&1 | tail -n 60'`
