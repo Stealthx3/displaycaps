@@ -726,7 +726,10 @@ pub(crate) mod tests {
         }
         let f = basic_display();
         let s = f.paths[0].signal.unwrap();
-        assert_eq!((s.pixel_rate, s.refresh.numerator), (4_294_967_294, 4_294_967_294));
+        assert_eq!(
+            (s.pixel_rate, s.refresh.numerator),
+            (4_294_967_294, 4_294_967_294)
+        );
         let d = &f.displays()[0];
         assert_eq!(d.refresh_millihertz, Some(64_000));
         assert_eq!(d.resolution, Some((1280, 800)));

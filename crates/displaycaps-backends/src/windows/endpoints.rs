@@ -27,9 +27,7 @@ use displaycaps_model::{
 };
 use displaycaps_rules::quirks::QuirkSet;
 
-use super::facts::{
-    PathFacts, SignalFacts, WindowsFacts, instance_of, is_pq, stated_size,
-};
+use super::facts::{PathFacts, SignalFacts, WindowsFacts, instance_of, is_pq, stated_size};
 use crate::compositor::facts::from_hex;
 use crate::drm::link;
 use crate::drm::sysfs;
