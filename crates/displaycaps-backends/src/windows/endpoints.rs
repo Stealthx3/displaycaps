@@ -891,7 +891,10 @@ mod tests {
             (known(&c.hdr_enabled), known(&c.wide_color_enabled)),
             (Some(true), Some(true))
         );
-        assert_eq!(c.sdr_brightness_nits.as_ref().unwrap().known(), Some(&200.0));
+        assert_eq!(
+            c.sdr_brightness_nits.as_ref().unwrap().known(),
+            Some(&200.0)
+        );
         let hdr = c.hdr.as_ref().unwrap().known().cloned().unwrap();
         assert_eq!(hdr.formats, [HdrFormat::Hdr10]);
         assert_eq!(hdr.max_luminance_nits, Some(800.0));

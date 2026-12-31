@@ -196,8 +196,7 @@ fn windows(hdr_on: bool) -> Snapshot {
             c.wide_color_enabled = Some(Value::measured(hdr_on, p.clone()));
             c.max_bpc = Some(Value::measured(10, p.clone()));
             c.hdr_available = Some(Value::measured(true, p.clone()));
-            c.composition_bit_depth =
-                Some(Value::inferred(if hdr_on { 16 } else { 8 }, p.clone()));
+            c.composition_bit_depth = Some(Value::inferred(if hdr_on { 16 } else { 8 }, p.clone()));
             c.image_description = None;
             c.hdr = hdr_on.then(|| {
                 Value::measured(

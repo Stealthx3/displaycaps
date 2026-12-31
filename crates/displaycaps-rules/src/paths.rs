@@ -955,9 +955,8 @@ pub fn report(
                 } else {
                     "HDR is off, and Windows doesn't offer it for this display".into()
                 },
-                finding: there.then(|| {
-                    displaycaps_model::FindingCode("HDR_AVAILABLE_NOT_ENABLED".into())
-                }),
+                finding: there
+                    .then(|| displaycaps_model::FindingCode("HDR_AVAILABLE_NOT_ENABLED".into())),
             });
         }
         if let (Some(want), Some(max)) = (
