@@ -1,6 +1,6 @@
 {
   "set": "icecaps-parity-edid",
-  "version": "1.1",
+  "version": "1.2",
   "schema": "icecaps-parity-edid-facts-v1",
   "generator": "tools/parity/build.py",
   "vectors": [
@@ -318,6 +318,50 @@
       "transforms": [
         "model name -> placeholder 'TV A', base checksum fixed",
         "from tv-hdmi: HDMI VSDB latency fields set (raw video 255, audio 0); VSDB and DTD offset grown, padding shortened, checksum fixed"
+      ]
+    },
+    {
+      "name": "synthetic-latency-limits",
+      "edid": "edid/synthetic-latency-limits.bin",
+      "expected": "expected/synthetic-latency-limits.json",
+      "sha256": "ddf383457dd906f3e41ffa51864f9ab8cf4d21ddb50faecb89524a17796ffdd8",
+      "length": 256,
+      "result": "ok",
+      "what": "tv-hdmi with the largest and the smallest latency HDMI 1.4b defines: video raw 251 (500 ms), audio raw 1 (0 ms, which is given, unlike raw 0). Made-up values",
+      "synthetic": true,
+      "base": "tv-hdmi",
+      "source": {
+        "repo": "audiocaps",
+        "tag": "v1.1.3",
+        "commit": "e9dfe6d367de2b50885a54f50a55bdca457dc406",
+        "path": "tests/fixtures/synthetic-hdmi-earc-cec/root/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/drm/card0/card0-HDMI-A-1/edid",
+        "sha256": "3f7f4b4f5418ea15660fbe2895eccf8e043e77d8f9d196d5e0c6d2baae673d4e"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed",
+        "from tv-hdmi: HDMI VSDB latency fields set (raw video 251, audio 1); VSDB and DTD offset grown, padding shortened, checksum fixed"
+      ]
+    },
+    {
+      "name": "synthetic-latency-reserved",
+      "edid": "edid/synthetic-latency-reserved.bin",
+      "expected": "expected/synthetic-latency-reserved.json",
+      "sha256": "a818db89e974a5b3cc28307c86a02d531de552b3c3af1be57860172f14b5c792",
+      "length": 256,
+      "result": "ok",
+      "what": "tv-hdmi with the first and the last reserved latency values, video raw 252 and audio raw 254: they give no latency, not 502 and 506 ms. Made-up values",
+      "synthetic": true,
+      "base": "tv-hdmi",
+      "source": {
+        "repo": "audiocaps",
+        "tag": "v1.1.3",
+        "commit": "e9dfe6d367de2b50885a54f50a55bdca457dc406",
+        "path": "tests/fixtures/synthetic-hdmi-earc-cec/root/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/drm/card0/card0-HDMI-A-1/edid",
+        "sha256": "3f7f4b4f5418ea15660fbe2895eccf8e043e77d8f9d196d5e0c6d2baae673d4e"
+      },
+      "transforms": [
+        "model name -> placeholder 'TV A', base checksum fixed",
+        "from tv-hdmi: HDMI VSDB latency fields set (raw video 252, audio 254); VSDB and DTD offset grown, padding shortened, checksum fixed"
       ]
     },
     {
