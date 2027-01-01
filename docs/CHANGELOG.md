@@ -64,6 +64,8 @@ the schema version.
   handler, signal mask and signals stay as they are.
 - An X server that goes away right after it accepted the connection no longer crashes the app, and one
   without RandR no longer makes a thread of DisplayCaps panic. Both are reported as unknown, with the reason.
+- A remote X11 `DISPLAY` whose host doesn't answer is given up after 3 seconds for each of its addresses. Before, it
+  held a thread, and a watch that was being stopped, for as long as the system waits: minutes.
 - Captures number serials, Windows container ids and MAC addresses (`redacted-serial-1`, `container1`) instead of hashing
   them, on Linux too: a hash is the same in every capture, so it linked two captures of one monitor. Live snapshots keep
   the hash.
