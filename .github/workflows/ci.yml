@@ -51,10 +51,3 @@ jobs:
         run: time bash scripts/x11-first-use.sh
       - name: An X server that hangs up
         run: time bash scripts/x11-sigpipe.sh
-      # TEMPORARY, removed before review: does the test notice a watch without the guard?
-      - name: Watch without the guard
-        run: |
-          perl -0pi -e 's/(pub\(crate\) fn watch.*?)    let _sigpipe = sigpipe::Blocked::new\(\);\n/$1/s' crates/displaycaps-backends/src/compositor/randr.rs
-          git diff --stat
-          cargo build -q --locked -p displaycaps-ffi
-          bash scripts/x11-sigpipe.sh || echo "red, as expected"
