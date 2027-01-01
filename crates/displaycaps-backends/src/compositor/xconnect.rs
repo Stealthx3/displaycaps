@@ -18,7 +18,7 @@
 //! The cookie is a secret: it's never copied, logged or part of an error, and its buffer is
 //! overwritten after the connection is set up.
 // The xcb crate's safe API takes the cookie as `&str` and rejects NUL bytes; a cookie is 16 random
-// bytes. So the three libxcb calls are made here.
+// bytes. So libxcb is called here.
 #![allow(unsafe_code)]
 
 use std::ffi::{CString, OsString, c_char, c_int};
