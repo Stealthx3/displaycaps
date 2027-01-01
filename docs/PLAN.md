@@ -18,6 +18,14 @@ Open items (not phase tasks):
 - At the start of 1.3:
   - Bring the 30 shared crates in `Cargo.lock` that differ from IceCaps' (`icesuite locks`) to IceCaps' versions, with a full test run in the lab.
   - In the same change: zbus and zbus_macros 6.12.0, zbus_utils 6.3.0, for RUSTSEC-2026-0752 (a D-Bus service can deadlock). DisplayCaps offers no service, so no released version is affected, but `cargo deny` fails until then.
+- For 1.3, found in InputCaps and AudioCaps and then here (read from the code on 2026-12-31, not reproduced; none of them ends the app's process):
+  - **A panic in a probe is lost.** In `watch.rs` it ends the watch's thread: no more updates, and neither `dc_watch_trigger` nor anything else tells the app. Wanted, the same in the three libraries (the coordinating session's ruling, the maintainer may still change it): the watch goes on, keeps its last snapshot, sends an update with the affected part unavailable and the reason `internal`, and tries again at the next change; if it can't go on, it ends with an error the app sees. `UnknownReason` has no `internal` yet: a schema addition.
+    - The same for a context's probe thread (`runtime.rs`): after one panic every later `dc_probe` of that context answers only "timeout".
+    - The same for the watch's event sources: a source that ends, by a panic or an error, leaves the watch without that kind of event.
+    - The decode reader: a panic leaves its read marked as pending (`PENDING`), so later decode checks time out, and with `"deadline_ms": 0` `dc_probe` never returns. CEC and DDC/CI: a panic while the lock is held makes every later read answer "still running".
+    - No C function catches a panic, so one on the app's own thread (`dc_snapshot_can_show`, `dc_snapshot_best_mode`, the JSON functions) would abort the app. No way to cause one was found. Catch it at the C boundary and return an error.
+  - **Calls that never return.** The compositor reader leaves one thread per probe behind (an X server that hangs: libxcb has no deadline; or a socket that doesn't accept). At most four, then answer without starting another. Decode shares one thread per plan, but starts one per probe when the plan has changed meanwhile. CEC and DDC/CI already let only one read run. sysfs and KMS are read on the context's own thread: no new threads, but requests queue up, and those whose caller has stopped waiting are still run; skip them. `dc_watch_free` waits for such a read, although its comment says the deadlines bound it.
+  - **Groups inside a Flatpak.** `access.rs` counts group 65534 as a match, though every unmapped group shows as 65534 there. Effect: a refused open can get the wrong reason (`not_granted` or `permission_denied`); nothing more is opened. Used for DRM nodes, VA-API, DDC/CI and the Wayland socket.
 
 ## Phase 1 — Scaffold and copied foundation (about 2 weeks)
 
