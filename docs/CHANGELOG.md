@@ -55,6 +55,8 @@ the schema version.
 
 - Everything in 1.1.1 and 1.1.2, on Windows too: Windows container ids are numbered per capture (`container1`), as serials
   are. The X11 fixes concern Linux only.
+- A remote X11 `DISPLAY` whose host doesn't answer is given up after 3 seconds for each of its addresses. Before, it
+  held a thread, and a watch that was being stopped, for as long as the system waits: minutes.
 - The Windows files hold no path of the machine that built them, and CI builds the Linux tarball too and searches both
   release files with `icesuite pii archive`.
 
