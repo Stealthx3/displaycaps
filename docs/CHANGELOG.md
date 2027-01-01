@@ -48,6 +48,8 @@ the schema version.
 
 ### Changed
 
+- zbus 6.12.0 (was 6.11.1), with zbus_macros 6.12.0 and zbus_utils 6.3.0. It fixes RUSTSEC-2026-0752, which
+  affects only programs that offer a D-Bus service; DisplayCaps offers none.
 - The locked versions of 30 crates match IceCaps' lock file, so the library is tested with the versions the bundle
   links.
 
