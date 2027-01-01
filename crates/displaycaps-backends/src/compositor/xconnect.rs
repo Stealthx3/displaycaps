@@ -23,10 +23,11 @@
 
 use std::ffi::{CString, OsString, c_char, c_int};
 use std::io::Read as _;
-use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs as _};
+use std::net::{IpAddr, Shutdown, SocketAddr, TcpStream, ToSocketAddrs as _};
 use std::os::fd::IntoRawFd;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
 
 use displaycaps_parse::xauthority::{
@@ -42,6 +43,10 @@ const FILE_LIMIT: u64 = 1 << 20;
 /// How long one address of a remote display may take to answer. The system would wait for minutes,
 /// and a watch can't stop meanwhile.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// How long a remote display may then take for its whole greeting. An SSH tunnel accepts at once,
+/// whether or not a server at its other end answers.
+const GREETING_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// `xcb_auth_info_t`.
 #[repr(C)]
@@ -66,6 +71,13 @@ unsafe extern "C" {
 
 /// Connects to `display` (e.g. `:0`) and returns the connection and the screen the name asks for.
 pub(super) fn connect(display: &str) -> Result<(xcb::Connection, i32), ConnError> {
+    connect_within(display, GREETING_TIMEOUT)
+}
+
+fn connect_within(
+    display: &str,
+    greeting: Duration,
+) -> Result<(xcb::Connection, i32), ConnError> {
     match parse(display) {
         Target::Tcp(t) => {
             let stream = open_tcp(&t).ok_or(ConnError::Connection)?;
@@ -73,11 +85,15 @@ pub(super) fn connect(display: &str) -> Result<(xcb::Connection, i32), ConnError
             let (family, address) = peer_address(peer.ip());
             let file = AuthFile::read();
             let cookie = file.cookie(family, &address, Some(t.number));
-            // SAFETY: `auth` and what it points to outlive the call, which only reads them, and the
-            // descriptor is handed over: libxcb closes it on every path.
-            let c = with_auth(cookie, |auth| unsafe {
-                xcb_connect_to_fd(stream.into_raw_fd(), auth)
-            });
+            let ours = stream.try_clone().map_err(|_| ConnError::Connection)?;
+            let c = or_shut_down(&ours, greeting, || {
+                // SAFETY: `auth` and what it points to outlive the call, which only reads them, and
+                // the descriptor is handed over: libxcb closes it on every path.
+                with_auth(cookie, |auth| unsafe {
+                    xcb_connect_to_fd(stream.into_raw_fd(), auth)
+                })
+            })
+            .ok_or(ConnError::Connection)?;
             let conn = adopt(c)?;
             // `xcb_connect` refuses a screen the server doesn't have; `xcb_connect_to_fd` has no name.
             let screens = conn.get_setup().roots().count();
@@ -98,6 +114,27 @@ pub(super) fn connect(display: &str) -> Result<(xcb::Connection, i32), ConnError
             Ok((adopt(c)?, screen))
         }
     }
+}
+
+/// Runs `call`, which waits for the other end of `stream`, and shuts the connection down if that takes
+/// longer than `limit`; the wait then ends with an error. A receive timeout on the socket would do
+/// nothing: libxcb doesn't block in the read but in a `poll` without a limit. `None` when there is no
+/// thread to keep the time, and `call` didn't run.
+fn or_shut_down<T>(stream: &TcpStream, limit: Duration, call: impl FnOnce() -> T) -> Option<T> {
+    std::thread::scope(|s| {
+        let (done, wait) = channel::<()>();
+        std::thread::Builder::new()
+            .name("displaycaps-x11-limit".into())
+            .spawn_scoped(s, move || {
+                if wait.recv_timeout(limit) == Err(RecvTimeoutError::Timeout) {
+                    let _ = stream.shutdown(Shutdown::Both);
+                }
+            })
+            .ok()?;
+        let result = call();
+        drop(done);
+        Some(result)
+    })
 }
 
 /// Runs `call` with the authorization to send: `cookie`, or an empty one. Never a null pointer, which
@@ -404,6 +441,73 @@ mod tests {
         let good_at = good.local_addr().unwrap();
         let s = first_answer([silent_at, good_at].into_iter(), limit).unwrap();
         assert_eq!(s.peer_addr().unwrap(), good_at);
+    }
+
+    /// A server that accepts and then says nothing, or too little too slowly, is given up. One that
+    /// greets in time is kept, also after the limit.
+    #[test]
+    fn silent_server() {
+        // A port that stands for a display number.
+        let (server, number) = (0..1000)
+            .map(|i| 45000 + (std::process::id() + i * 7) % 10000)
+            .find_map(|n| {
+                let l = TcpListener::bind(("127.0.0.1", 6000 + n as u16)).ok()?;
+                Some((l, n))
+            })
+            .unwrap();
+        let display = format!("127.0.0.1:{number}");
+        let limit = Duration::from_millis(300);
+        // The greeting: accepted, X11, no vendor, one screen without depths.
+        let mut greeting = vec![1, 0];
+        for v in [11_u16, 0, 18] {
+            greeting.extend(v.to_ne_bytes());
+        }
+        greeting.extend([0; 18]);
+        greeting.extend(0xffff_u16.to_ne_bytes());
+        greeting.extend([1, 0, 0, 0, 32, 32, 8, 255, 0, 0, 0, 0]);
+        greeting.extend([0; 40]);
+
+        // Each case: how many bytes of the greeting it sends, and the pause after each.
+        for (what, bytes, pause) in [
+            ("silent", 0, 0),
+            ("half a greeting", 40, 0),
+            ("a byte at a time", greeting.len(), 50),
+        ] {
+            std::thread::scope(|s| {
+                s.spawn(|| {
+                    let mut c = server.accept().unwrap().0;
+                    request(&mut c);
+                    for b in &greeting[..bytes] {
+                        // The client gives up in between.
+                        if c.write_all(&[*b]).is_err() {
+                            break;
+                        }
+                        std::thread::sleep(Duration::from_millis(pause));
+                    }
+                    // Keeps the connection open until the client is gone.
+                    let _ = c.read_to_end(&mut vec![]);
+                });
+                let start = Instant::now();
+                assert!(connect_within(&display, limit).is_err(), "{what}");
+                let took = start.elapsed();
+                assert!(took >= limit && took < limit * 10, "{what}: {took:?}");
+            });
+        }
+
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                let mut c = server.accept().unwrap().0;
+                request(&mut c);
+                c.write_all(&greeting).unwrap();
+                let _ = c.read_to_end(&mut vec![]);
+            });
+            let (conn, screen) = connect_within(&display, limit).unwrap();
+            assert_eq!(screen, 0);
+            std::thread::sleep(limit * 2);
+            assert!(conn.has_error().is_ok());
+            // Nothing has come, and the connection still stands.
+            assert!(matches!(conn.poll_for_event(), Ok(None)));
+        });
     }
 
     #[test]
