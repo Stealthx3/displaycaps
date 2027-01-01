@@ -139,3 +139,10 @@ path = "fuzz_targets/cec.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "xauthority"
+path = "fuzz_targets/xauthority.rs"
+test = false
+doc = false
+bench = false

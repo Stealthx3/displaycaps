@@ -17,7 +17,7 @@ It is one of three libraries a project can choose from:
 | Library | For apps that need |
 | --- | --- |
 | [AudioCaps](https://github.com/Stealthx3/audiocaps) | What audio the system can deliver (1.0.0 released) |
-| **DisplayCaps** (this repo) | What the display path can show (1.1.1 released) |
+| **DisplayCaps** (this repo) | What the display path can show (1.1.2 released) |
 | Combined library (planned) | Both in one bundle, plus audio-video checks such as lip sync |
 
 ## The problem
@@ -65,8 +65,8 @@ on screen: no modesets, no forced connector probes, no DDC/CI writes.
 ## Features
 
 The Linux 1.0 roadmap is complete; the progress page above tracks it.
-[Version 1.1.1](https://github.com/Stealthx3/displaycaps/releases/tag/v1.1.1) is the current release:
-privacy fixes for `displaycaps capture` on top of 1.1.0 (see the [changelog](docs/CHANGELOG.md)).
+[Version 1.1.2](https://github.com/Stealthx3/displaycaps/releases/tag/v1.1.2) is the current release:
+a fix for a crash at start in X11 sessions, on top of 1.1.1's privacy fixes (see the [changelog](docs/CHANGELOG.md)).
 
 - Scoped probing with immutable, lock-free snapshots and change events
 - Endpoints for HDMI, DisplayPort, USB-C, eDP panels and virtual outputs, through adapters, docks and MST hubs
@@ -86,13 +86,13 @@ Windows and macOS backends follow Linux 1.0 on the same OS-neutral core.
 
 ## Download
 
-[DisplayCaps 1.1.1](https://github.com/Stealthx3/displaycaps/releases/tag/v1.1.1)
-for Linux x86_64: `displaycaps-1.1.1-linux-x86_64.tar.gz` holds the library, C header, CLI, schema
+[DisplayCaps 1.1.2](https://github.com/Stealthx3/displaycaps/releases/tag/v1.1.2)
+for Linux x86_64: `displaycaps-1.1.2-linux-x86_64.tar.gz` holds the library, C header, CLI, schema
 and documentation. It needs glibc 2.39 or later. With the `.sha256` file next to it, check the
 download with:
 
 ```bash
-sha256sum -c displaycaps-1.1.1-linux-x86_64.tar.gz.sha256
+sha256sum -c displaycaps-1.1.2-linux-x86_64.tar.gz.sha256
 ```
 
 Bundle the library with your app: see [Using DisplayCaps from your application](docs/consumers.md).

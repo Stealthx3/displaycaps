@@ -18,7 +18,9 @@
 pub mod facts;
 mod mutter;
 mod randr;
+mod sigpipe;
 mod wayland;
+mod xconnect;
 
 use std::collections::BTreeMap;
 use std::sync::mpsc;

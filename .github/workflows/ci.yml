@@ -30,5 +30,38 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests
         run: cargo test --workspace
+      # A workspace of its own, so the steps above don't see it. Compiled with this repository's
+      # toolchain; the lab builds and runs the targets with the pinned nightly.
+      - name: Fuzz targets compile
+        run: cargo check --manifest-path fuzz/Cargo.toml
       - name: C header is current
         run: bash scripts/gen-header.sh --check
+  x11-first-use:
+    name: First X11 connects at once
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: System libraries
+        run: sudo apt-get update -q && sudo apt-get install -y -q pkg-config libxcb1-dev libxcb-randr0-dev xvfb
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Library
+        run: cargo build --locked -p displaycaps-ffi
+      - name: 8 threads, first use, with and without an X11 thread of the app
+        run: time bash scripts/x11-first-use.sh
+      - name: An X server that hangs up
+        run: time bash scripts/x11-sigpipe.sh
+  deny:
+    name: Licences and advisories
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: cargo-deny 0.22.0
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/deny.tar.gz" https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.0/cargo-deny-0.22.0-x86_64-unknown-linux-musl.tar.gz
+          echo "98c56e6a408bfa5c3c60744b6015aaa6aa08f743fdeb88386d06fca035bb1786  $RUNNER_TEMP/deny.tar.gz" | sha256sum -c
+          mkdir "$RUNNER_TEMP/deny"; tar -xzf "$RUNNER_TEMP/deny.tar.gz" -C "$RUNNER_TEMP/deny" --strip-components=1
+          echo "$RUNNER_TEMP/deny" >> "$GITHUB_PATH"
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo deny --locked check

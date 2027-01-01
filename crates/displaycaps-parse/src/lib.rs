@@ -17,6 +17,7 @@
 //! - [`ddc`] — DDC/CI read requests, replies and the capabilities string (MCCS 2.2 names).
 //! - [`cec`] — CEC message payloads.
 //! - [`os_release`] — `/etc/os-release`.
+//! - [`xauthority`] — `.Xauthority` entries (the X11 cookie).
 //!
 //! Parsers never panic on any input; malformed input yields an error, `None`, or a partial result
 //! with a `truncated` flag.
@@ -33,3 +34,4 @@ pub mod os_release;
 pub mod sad;
 pub mod timing;
 pub mod vic;
+pub mod xauthority;

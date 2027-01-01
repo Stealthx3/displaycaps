@@ -4,6 +4,27 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2027-01-01
+
+Three crash fixes for X11 sessions. The C ABI and the snapshot schema are unchanged.
+
+### Fixed
+
+- A crash at start in X11 sessions where `XAUTHORITY` isn't set. Two threads that opened their first X11
+  connection at the same time, both in DisplayCaps or one of them in the app, could damage the app's
+  memory inside libXau. DisplayCaps now finds the `.Xauthority` entry itself and never calls libXau. An
+  X server that accepts only `XDM-AUTHORIZATION-1` (some XDMCP logins) can no longer be read: the X11
+  facts are unknown there.
+- An X server that hangs up while DisplayCaps connects no longer ends the app with `SIGPIPE`. The app's own
+  handler, signal mask and signals stay as they are.
+- An X server that goes away right after it accepted the connection no longer crashes the app, and one
+  without RandR no longer makes a thread of DisplayCaps panic. Both are reported as unknown, with the reason.
+
+### Changed
+
+- zbus 6.12.0 (was 6.11.1) for the D-Bus reads, with zbus_macros 6.12.0 and zbus_utils 6.3.0. It fixes
+  RUSTSEC-2026-0752, which affects only programs that offer a D-Bus service; DisplayCaps offers none.
+
 ## [1.1.1] - 2026-12-31
 
 Privacy fixes for `displaycaps capture` on Linux. The library's C ABI and the snapshot schema are
