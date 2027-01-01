@@ -20,6 +20,11 @@ Three crash fixes for X11 sessions. The C ABI and the snapshot schema are unchan
 - An X server that goes away right after it accepted the connection no longer crashes the app, and one
   without RandR no longer makes a thread of DisplayCaps panic. Both are reported as unknown, with the reason.
 
+### Changed
+
+- zbus 6.12.0 (was 6.11.1) for the D-Bus reads, with zbus_macros 6.12.0 and zbus_utils 6.3.0. It fixes
+  RUSTSEC-2026-0752, which affects only programs that offer a D-Bus service; DisplayCaps offers none.
+
 ## [1.1.1] - 2026-12-31
 
 Privacy fixes for `displaycaps capture` on Linux. The library's C ABI and the snapshot schema are

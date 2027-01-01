@@ -137,6 +137,18 @@ session)
   cookies "$want"
   [ -n "$hosts" ] && { xhost $hosts >/dev/null; hosts=; }
   whole "the session as it is"
+  # On Wayland, what the compositor says itself: its protocols and, on GNOME, Mutter over D-Bus.
+  if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    for v in old new; do [ $v = old ] && b="$OLD" || b="$NEW"; "$b/bin/displaycaps" compositor-facts >"$T/$v" 2>"$T/$v.err"; done
+    python3 - "$T/new" "${XDG_CURRENT_DESKTOP:-}" <<'P' || fail=1
+import json, sys
+f = json.load(open(sys.argv[1])); need = ["wayland"] + (["mutter"] if "gnome" in sys.argv[2].lower() else [])
+bad = [k for k in need if "ok" not in (f.get(k) or {})]
+print(("FAIL" if bad else "ok  "), "the compositor's own sources:", ", ".join(k for k in f if f[k]), *(["- not read:", *bad] if bad else []))
+sys.exit(bool(bad))
+P
+    cmp -s "$T/old" "$T/new" && echo "ok   the compositor's own facts: the same" || { echo "FAIL the compositor's own facts: $(diff "$T/old" "$T/new" | head -n 6 | tr '\n' ' ')"; fail=1; }
+  fi
   whole "X11 alone" "${only_x11[@]}"
   threads
   ;;

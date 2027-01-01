@@ -51,19 +51,17 @@ jobs:
         run: time bash scripts/x11-first-use.sh
       - name: An X server that hangs up
         run: time bash scripts/x11-sigpipe.sh
-  # TEMPORARY, never merged: the cookie parser's first fuzz run.
-  fuzz-once:
+  deny:
+    name: Licences and advisories
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: sudo apt-get update -q && sudo apt-get install -y -q pkg-config libxcb1-dev libxcb-randr0-dev
-      - run: cd fuzz && (rustup show active-toolchain || rustup toolchain install) && cargo install --locked cargo-fuzz --version 0.13.2 --quiet
-      - run: |
-          export FUZZ_TARGETS=xauthority
-          bash scripts/fuzz.sh seed
-          bash scripts/fuzz.sh start 1800
-          sleep 1620; for i in $(seq 1 60); do grep -q number_of_executed fuzz/logs/xauthority.log && break; sleep 15; done
-          tail -n 15 fuzz/logs/xauthority.log
-          bash scripts/fuzz.sh summary
-          grep -q number_of_executed fuzz/logs/xauthority.log
-          for f in fuzz/artifacts/xauthority/*; do [ -f "$f" ] && od -An -tx1 "$f"; done; true
+      - name: cargo-deny 0.22.0
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/deny.tar.gz" https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.0/cargo-deny-0.22.0-x86_64-unknown-linux-musl.tar.gz
+          echo "98c56e6a408bfa5c3c60744b6015aaa6aa08f743fdeb88386d06fca035bb1786  $RUNNER_TEMP/deny.tar.gz" | sha256sum -c
+          mkdir "$RUNNER_TEMP/deny"; tar -xzf "$RUNNER_TEMP/deny.tar.gz" -C "$RUNNER_TEMP/deny" --strip-components=1
+          echo "$RUNNER_TEMP/deny" >> "$GITHUB_PATH"
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo deny --locked check

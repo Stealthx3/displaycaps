@@ -40,8 +40,8 @@ Vulkan loader are opened at run time, only for the decode opt-in.
 | `scripts/fuzz.sh`: the new target `xauthority` for 30 minutes | open |
 | `scripts/gate-examples.sh`: C, C++, Python and C# give identical output on five fixtures; header current; soname; exports; valgrind | open |
 | `scripts/gate-sandbox.sh check`: Flatpak on GNOME, Plasma and Sway; strict snap on Ubuntu 24.04 | open |
-| `scripts/gate-x11.sh`, 1.1.2 against 1.1.1: the same facts and the same whole snapshot over X11 and Xwayland (Plasma on X11, GNOME, Plasma, Sway); the right, a wrong and no cookie in those sessions; 300 processes of 8 threads each; a display over SSH; a server reached locally, over TCP, IPv4 and IPv6; Flatpak with the X11 socket only; strict snap | open; the server, session and SSH parts passed in CI ([run 53182174527](https://github.com/Stealthx3/displaycaps/actions/runs/53182174527)) |
-| `scripts/check-passive.sh` on the four desktops; `compositor-gate.sh`, `compositor-passive.sh` and `compositor-watch-check.sh` on Plasma with X11 | open |
+| `scripts/gate-x11.sh`, 1.1.2 against 1.1.1: the same facts and the same whole snapshot over X11, Xwayland and Wayland with Mutter's D-Bus (Plasma on X11, GNOME, Plasma, Sway); the right, a wrong and no cookie in those sessions; 300 processes of 8 threads each; a display over SSH; a server reached locally, over TCP, IPv4 and IPv6; Flatpak with the X11 socket only; strict snap | open; the server, session and SSH parts passed in CI ([run 53182174527](https://github.com/Stealthx3/displaycaps/actions/runs/53182174527)) |
+| `scripts/check-passive.sh` on the four desktops; `compositor-gate.sh`, `compositor-passive.sh` and `compositor-watch-check.sh` on the same four | open |
 | `scripts/x11-first-use.sh` and `scripts/x11-sigpipe.sh` with the packaged library | open |
 | `scripts/package-release.sh`: the tarball builds; the C example built against the shipped files matches the in-tree build | open |
 | CI (`.github/workflows/ci.yml`): fmt, clippy, tests, fuzz targets compile, header check | passed |
