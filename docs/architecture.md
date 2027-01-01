@@ -40,6 +40,10 @@ Crate boundaries as built. The design is in the development plan; this file trac
   two threads that connect to X11 at once (one can be the app's) damage the heap. `xconnect.rs` picks the
   entry itself, by the same rules, and hands it to libxcb, which then leaves libXau alone. Every X11
   connection goes through it. `scripts/x11-first-use.sh` checks that, and CI runs it.
+- **No `SIGPIPE` for the app.** libxcb writes without `MSG_NOSIGNAL`, so an X server that hangs up would end
+  an app that doesn't handle the signal. The thread that talks to X11 blocks it for that time, takes away
+  one its own write left and restores its mask (`sigpipe.rs`). Handlers are the app's and stay untouched.
+  `scripts/x11-sigpipe.sh` checks that in CI.
 - **Decode only when asked, and only queries.** The decode layer runs only after
   `ProbeOptions::with_decode_check` (otherwise `unknown`, `not_requested`, said once on the
   system layer). libva (`libva.so.2`, `libva-drm.so.2`) and the Vulkan loader are opened at

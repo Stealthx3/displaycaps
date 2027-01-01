@@ -5,7 +5,8 @@
 Status: **being prepared**, not tagged and not published. The lab gates and the tarball are still to do; the tag
 and the release need the maintainer's go-ahead. Release notes: `docs/release-notes/v1.1.2.md`.
 
-1.1.1 plus one fix: DisplayCaps no longer enters libXau, where two first X11 connects at once crashed the app.
+1.1.1 plus two fixes for X11 sessions: DisplayCaps no longer enters libXau, where two first connects at once
+crashed the app, and an X server that hangs up no longer ends the app with `SIGPIPE`.
 
 Previous release: 1.1.1, published 2027-01-01 as
 [`v1.1.1`](https://github.com/Stealthx3/displaycaps/releases/tag/v1.1.1) (tag on `b51667c`;
@@ -42,6 +43,7 @@ Vulkan loader are opened at run time, only for the decode opt-in.
 | `scripts/package-release.sh`: the tarball builds; the C example built against the shipped files matches the in-tree build | open |
 | CI (`.github/workflows/ci.yml`): fmt, clippy, tests, fuzz targets compile, header check | passed |
 | CI, `scripts/x11-first-use.sh`: DisplayCaps stays out of libXau; 3000 processes with first X11 connects at once | passed: none died ([run 53170129873](https://github.com/Stealthx3/displaycaps/actions/runs/53170129873)); with 1.1.1's library 20 of 3000 died ([run 53169338471](https://github.com/Stealthx3/displaycaps/actions/runs/53169338471)) |
+| CI, `scripts/x11-sigpipe.sh`: a server that hangs up ends no app; an app keeps its handler, mask and signals | passed; 1.1.1's library fails it ([run 53172065729](https://github.com/Stealthx3/displaycaps/actions/runs/53172065729)) |
 | PII scan of the tree and the redaction check of the fixtures | clean |
 
 ## Steps to cut the release

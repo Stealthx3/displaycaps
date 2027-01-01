@@ -51,9 +51,10 @@ jobs:
         run: time bash scripts/x11-first-use.sh
       - name: An X server that hangs up
         run: time bash scripts/x11-sigpipe.sh
-      # TEMPORARY, removed before review: the same test on the published 1.1.1.
-      - name: Before the fix (1.1.1)
-        if: always()
+      # TEMPORARY, removed before review: does the test notice a watch without the guard?
+      - name: Watch without the guard
         run: |
-          curl -sSfL https://github.com/Stealthx3/displaycaps/releases/download/v1.1.1/displaycaps-1.1.1-linux-x86_64.tar.gz | tar xz -C "$RUNNER_TEMP"
-          bash scripts/x11-sigpipe.sh "$RUNNER_TEMP/displaycaps-1.1.1-linux-x86_64/lib" || echo "red, as expected"
+          perl -0pi -e 's/(pub\(crate\) fn watch.*?)    let _sigpipe = sigpipe::Blocked::new\(\);\n/$1/s' crates/displaycaps-backends/src/compositor/randr.rs
+          git diff --stat
+          cargo build -q --locked -p displaycaps-ffi
+          bash scripts/x11-sigpipe.sh || echo "red, as expected"

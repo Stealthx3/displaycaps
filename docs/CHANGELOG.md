@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [1.1.2] - 2027-01-01
 
-A crash fix. The C ABI and the snapshot schema are unchanged.
+Two crash fixes for X11 sessions. The C ABI and the snapshot schema are unchanged.
 
 ### Fixed
 
@@ -15,6 +15,8 @@ A crash fix. The C ABI and the snapshot schema are unchanged.
   memory inside libXau. DisplayCaps now finds the `.Xauthority` entry itself and never calls libXau. An
   X server that accepts only `XDM-AUTHORIZATION-1` (some XDMCP logins) can no longer be read: the X11
   facts are unknown there.
+- An X server that hangs up while DisplayCaps connects no longer ends the app with `SIGPIPE`. The app's own
+  handler, signal mask and signals stay as they are.
 
 ## [1.1.1] - 2026-12-31
 
