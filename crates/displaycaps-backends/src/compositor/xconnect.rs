@@ -74,10 +74,7 @@ pub(super) fn connect(display: &str) -> Result<(xcb::Connection, i32), ConnError
     connect_within(display, GREETING_TIMEOUT)
 }
 
-fn connect_within(
-    display: &str,
-    greeting: Duration,
-) -> Result<(xcb::Connection, i32), ConnError> {
+fn connect_within(display: &str, greeting: Duration) -> Result<(xcb::Connection, i32), ConnError> {
     match parse(display) {
         Target::Tcp(t) => {
             let stream = open_tcp(&t).ok_or(ConnError::Connection)?;
