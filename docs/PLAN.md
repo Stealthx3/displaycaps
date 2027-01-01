@@ -15,6 +15,8 @@ Open items (not phase tasks):
 - Before 1.2 is released:
   - The hardware checklist in `docs/WINDOWS-GATE.md` is run and what it finds is fixed.
   - CI uses icesuite-devkit's first release with `pii archive` instead of the pinned commit (`.github/workflows/ci.yml`, job `release-files`).
+- At the start of 1.3:
+  - Bring the 30 shared crates in `Cargo.lock` that differ from IceCaps' (`icesuite locks`) to IceCaps' versions, with a full test run in the lab.
 
 ## Phase 1 — Scaffold and copied foundation (about 2 weeks)
 
