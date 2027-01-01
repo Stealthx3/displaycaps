@@ -21,6 +21,8 @@ mod mutter;
 #[cfg(target_os = "linux")]
 mod randr;
 #[cfg(target_os = "linux")]
+mod sigpipe;
+#[cfg(target_os = "linux")]
 mod wayland;
 #[cfg(target_os = "linux")]
 mod xconnect;

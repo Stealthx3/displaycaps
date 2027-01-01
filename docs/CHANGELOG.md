@@ -58,6 +58,8 @@ the schema version.
   memory inside libXau. DisplayCaps now finds the `.Xauthority` entry itself and never calls libXau. An
   X server that accepts only `XDM-AUTHORIZATION-1` (some XDMCP logins) can no longer be read: the X11
   facts are unknown there.
+- An X server that hangs up while DisplayCaps connects no longer ends the app with `SIGPIPE`. The app's own
+  handler, signal mask and signals stay as they are.
 - Captures number serials, Windows container ids and MAC addresses (`redacted-serial-1`, `container1`) instead of hashing
   them, on Linux too: a hash is the same in every capture, so it linked two captures of one monitor. Live snapshots keep
   the hash.

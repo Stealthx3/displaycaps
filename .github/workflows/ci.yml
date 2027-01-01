@@ -49,6 +49,8 @@ jobs:
         run: cargo build --locked -p displaycaps-ffi
       - name: 8 threads, first use, with and without an X11 thread of the app
         run: time bash scripts/x11-first-use.sh
+      - name: An X server that hangs up
+        run: time bash scripts/x11-sigpipe.sh
   windows:
     name: Windows (MSVC)
     runs-on: windows-latest
