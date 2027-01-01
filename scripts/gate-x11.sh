@@ -173,7 +173,7 @@ C
   reached "$T/new" && { echo "FAIL over SSH without the cookie: read"; fail=1; } || echo "ok   over SSH without the cookie: refused"
   # An untrusted client (ssh -X) isn't offered RandR.
   "${self[@]}" -X "$remote $NEW/bin/displaycaps compositor-facts" >"$T/new" 2>&1; r=$?
-  ! grep -q panicked "$T/new" && [ $r -lt 128 ] && echo "ok   over SSH, untrusted: rc $r, $(grep -o 'RandR: [^"]*' "$T/new" | head -n 1)" || { echo "FAIL over SSH, untrusted: rc $r $(head -c 300 "$T/new")"; fail=1; }
+  ! grep -q panicked "$T/new" && [ $r -lt 128 ] && echo "ok   over SSH, untrusted: rc $r, $(reached "$T/new" && echo read || grep -o '"detail": *"[^"]*"' "$T/new" | tail -n 1)" || { echo "FAIL over SSH, untrusted: rc $r $(head -c 300 "$T/new")"; fail=1; }
   [ $fail = 0 ] || tail -n 5 "$T/sshd.log"
   ;;
 server)
