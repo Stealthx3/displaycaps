@@ -5,6 +5,15 @@ What it finds out: whether DisplayCaps reads your monitor, TV and graphics card 
 Windows. Nothing is installed, and the test changes nothing on your PC. Step 1 takes about five
 minutes, everything about 20.
 
+Did you already send a file from an earlier copy of this test? Then the short run is enough, about
+five minutes. It checks that this copy, the one that will be released, does the same:
+  1. Delete the old test folder, extract this zip, and double-click "Run test".
+  2. Do step 1. You can press Enter to skip its questions, except the first one (did a screen
+     flicker?).
+  3. Answer N to steps 2, 3, 4 and 5.
+  4. Send back the new "SEND THIS.zip".
+Otherwise please do the whole test, as follows.
+
 You need: a Windows 10 or 11 PC. An HDR screen, a second screen or a laptop help, but aren't needed.
 
 1. Extract the whole zip on the Windows PC, for example to the desktop. Don't run it from inside

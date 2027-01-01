@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# cargo-deny over the lock file: licences, bans and sources, and advisories. A new advisory says nothing about
+# the change it turns up on, so it only warns there; it fails the weekly run, a run started by hand and a
+# release branch. The lab gate checks both as well (scripts/gate.sh).
+name: Dependencies
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deny:
+    name: Licences and advisories
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: cargo-deny 0.22.0
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/deny.tar.gz" https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.0/cargo-deny-0.22.0-x86_64-unknown-linux-musl.tar.gz
+          echo "98c56e6a408bfa5c3c60744b6015aaa6aa08f743fdeb88386d06fca035bb1786  $RUNNER_TEMP/deny.tar.gz" | sha256sum -c
+          mkdir "$RUNNER_TEMP/deny"; tar -xzf "$RUNNER_TEMP/deny.tar.gz" -C "$RUNNER_TEMP/deny" --strip-components=1
+          echo "$RUNNER_TEMP/deny" >> "$GITHUB_PATH"
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Licences, bans and sources
+        run: cargo deny --locked check licenses bans sources
+      - name: Advisories
+        if: always()
+        env:
+          MUST_PASS: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'chore/release-') }}
+        run: |
+          cargo deny --locked check advisories && exit
+          [ "$MUST_PASS" = true ] && exit 1
+          echo "::warning title=Advisory::cargo deny found an advisory; this fails the weekly run and a release branch."

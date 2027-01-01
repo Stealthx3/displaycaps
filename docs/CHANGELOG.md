@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-31
+## [1.2.0] - 2027-01-01
 
 DisplayCaps for Windows ([WINDOWS.md](WINDOWS.md)). No change to what Linux reports, apart from the schema version. The
 C ABI stays 1, and the snapshot schema moves to 1.2.0 (additive).
@@ -55,9 +55,34 @@ C ABI stays 1, and the snapshot schema moves to 1.2.0 (additive).
 
 ### Fixed
 
-- Everything in 1.1.1, on Windows too: Windows container ids are numbered per capture (`container1`), as serials are.
+- Everything in 1.1.1 and 1.1.2. On Windows too, captures number ids instead of hashing them: container ids become
+  `container1`, as serials do. The X11 fixes concern Linux only.
+- Linux: a remote X11 `DISPLAY` whose host doesn't answer is given up after 3 seconds for each of its addresses, and one that
+  accepts the connection and then says nothing, as an SSH tunnel to a dead server does, after 5 seconds. Before, they held a
+  thread, and a watch that was being stopped, for minutes or without an end.
 - The Windows files hold no path of the machine that built them. CI builds the Linux tarball too and searches both
   release files with `icesuite pii archive`.
+
+## [1.1.2] - 2027-01-01
+
+Three crash fixes for X11 sessions. The C ABI and the snapshot schema are unchanged.
+
+### Fixed
+
+- A crash at start in X11 sessions where `XAUTHORITY` isn't set. Two threads that opened their first X11
+  connection at the same time, both in DisplayCaps or one of them in the app, could damage the app's
+  memory inside libXau. DisplayCaps now finds the `.Xauthority` entry itself and never calls libXau. An
+  X server that accepts only `XDM-AUTHORIZATION-1` (some XDMCP logins) can no longer be read: the X11
+  facts are unknown there.
+- An X server that hangs up while DisplayCaps connects no longer ends the app with `SIGPIPE`. The app's own
+  handler, signal mask and signals stay as they are.
+- An X server that goes away right after it accepted the connection no longer crashes the app, and one
+  without RandR no longer makes a thread of DisplayCaps panic. Both are reported as unknown, with the reason.
+
+### Changed
+
+- zbus 6.12.0 (was 6.11.1) for the D-Bus reads, with zbus_macros 6.12.0 and zbus_utils 6.3.0. It fixes
+  RUSTSEC-2026-0752, which affects only programs that offer a D-Bus service; DisplayCaps offers none.
 
 ## [1.1.1] - 2026-12-31
 
