@@ -382,20 +382,12 @@ mod tests {
     /// An address that never answers is given up, and the next one is tried.
     #[test]
     fn silent_address() {
-        use nix::sys::socket::{self, AddressFamily, Backlog, SockFlag, SockType, SockaddrIn};
-        use std::os::fd::AsRawFd;
-        // A full queue: the system drops further connection requests without an answer.
-        let silent = socket::socket(
-            AddressFamily::Inet,
-            SockType::Stream,
-            SockFlag::SOCK_CLOEXEC,
-            None,
-        )
-        .unwrap();
-        socket::bind(silent.as_raw_fd(), &SockaddrIn::new(127, 0, 0, 1, 0)).unwrap();
-        socket::listen(&silent, Backlog::new(0).unwrap()).unwrap();
-        let name: SockaddrIn = socket::getsockname(silent.as_raw_fd()).unwrap();
-        let silent_at = SocketAddr::from(([127, 0, 0, 1], name.port()));
+        // A full queue: the system drops further connection requests without an answer. Listening
+        // again only makes the queue shorter.
+        let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+        let none = nix::sys::socket::Backlog::new(0).unwrap();
+        nix::sys::socket::listen(&silent, none).unwrap();
+        let silent_at = silent.local_addr().unwrap();
         let limit = Duration::from_millis(200);
         let mut queue = vec![];
         while let Ok(s) = TcpStream::connect_timeout(&silent_at, limit) {
