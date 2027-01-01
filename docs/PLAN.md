@@ -12,6 +12,9 @@ Open items (not phase tasks):
 - Decide whether DisplayCaps' video EDID additions are back-ported to AudioCaps in a later release.
 - Find an HDMI 2.1 FRL test sink, or accept fixture-only FRL coverage.
 - Later chore: move the retired `scripts/progress.mjs` and `scripts/phone-alerts.mjs` copies to the icesuite CLI (`icesuite progress`, `icesuite alert`), as `icesuite audit` suggests.
+- Known limits of the X11 reader, as with libxcb. Each can hold its thread, and the stopping of a watch:
+  - Looking up a remote display's host name has no time limit of its own; the system's resolver decides.
+  - A server that goes silent after its greeting, and a silent server on this machine's own socket (`:0`).
 - Before 1.2 is released:
   - The hardware checklist in `docs/WINDOWS-GATE.md` is run and what it finds is fixed.
   - CI uses icesuite-devkit's first release with `pii archive` instead of the pinned commit (`.github/workflows/ci.yml`, job `release-files`).
