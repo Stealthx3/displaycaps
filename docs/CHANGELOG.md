@@ -53,6 +53,15 @@ the schema version.
 
 ### Fixed
 
+- A crash at start in X11 sessions where `XAUTHORITY` isn't set. Two threads that opened their first X11
+  connection at the same time, both in DisplayCaps or one of them in the app, could damage the app's
+  memory inside libXau. DisplayCaps now finds the `.Xauthority` entry itself and never calls libXau. An
+  X server that accepts only `XDM-AUTHORIZATION-1` (some XDMCP logins) can no longer be read: the X11
+  facts are unknown there.
+- An X server that hangs up while DisplayCaps connects no longer ends the app with `SIGPIPE`. The app's own
+  handler, signal mask and signals stay as they are.
+- An X server that goes away right after it accepted the connection no longer crashes the app, and one
+  without RandR no longer makes a thread of DisplayCaps panic. Both are reported as unknown, with the reason.
 - Captures number serials, Windows container ids and MAC addresses (`redacted-serial-1`, `container1`) instead of hashing
   them, on Linux too: a hash is the same in every capture, so it linked two captures of one monitor. Live snapshots keep
   the hash.
