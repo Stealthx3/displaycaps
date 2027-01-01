@@ -10,6 +10,7 @@ use displaycaps_model::UnknownReason;
 use xcb::{Xid, randr, x};
 
 use super::facts::{RandrFacts, RandrMode, RandrOutput, Read, to_hex};
+use super::xconnect;
 
 /// Output settings the compositor layer reports (read when its fields are in scope).
 const SETTINGS: &[&str] = &["max bpc", "Colorspace", "Broadcast RGB"];
@@ -32,14 +33,12 @@ fn e(err: impl std::fmt::Display) -> Fail {
 }
 
 fn read_inner(display: &str, outputs: bool, settings: bool) -> Result<RandrFacts, Fail> {
-    let (conn, screen) =
-        xcb::Connection::connect_with_extensions(Some(display), &[xcb::Extension::RandR], &[])
-            .map_err(|err| {
-                (
-                    UnknownReason::ServiceNotRunning,
-                    format!("X display {display}: {err}"),
-                )
-            })?;
+    let (conn, screen) = xconnect::connect(display).map_err(|err| {
+        (
+            UnknownReason::ServiceNotRunning,
+            format!("X display {display}: {err}"),
+        )
+    })?;
     let setup = conn.get_setup();
     let root = setup
         .roots()
@@ -194,9 +193,7 @@ pub(crate) fn watch(
     poll_every: std::time::Duration,
 ) {
     use std::sync::atomic::Ordering;
-    let Ok((conn, screen)) =
-        xcb::Connection::connect_with_extensions(Some(display), &[xcb::Extension::RandR], &[])
-    else {
+    let Ok((conn, screen)) = xconnect::connect(display) else {
         return;
     };
     let Some(root) = conn

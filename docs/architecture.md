@@ -36,6 +36,10 @@ Crate boundaries as built. The design is in the development plan; this file trac
   color-management image description, then `wl_output`. HDR on wlroots without
   color-management is `unknown`; on X11 it is `false` (no HDR output path).
   `scripts/compositor-passive.sh` logs every request (WAYLAND_DEBUG, dbus-monitor, xtrace).
+- **libXau is never entered.** It keeps the path of `.Xauthority` in a static buffer without a lock, so
+  two threads that connect to X11 at once (one can be the app's) damage the heap. `xconnect.rs` picks the
+  entry itself, by the same rules, and hands it to libxcb, which then leaves libXau alone. Every X11
+  connection goes through it. `scripts/x11-first-use.sh` checks that, and CI runs it.
 - **Decode only when asked, and only queries.** The decode layer runs only after
   `ProbeOptions::with_decode_check` (otherwise `unknown`, `not_requested`, said once on the
   system layer). libva (`libva.so.2`, `libva-drm.so.2`) and the Vulkan loader are opened at

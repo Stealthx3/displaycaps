@@ -22,6 +22,8 @@ mod mutter;
 mod randr;
 #[cfg(target_os = "linux")]
 mod wayland;
+#[cfg(target_os = "linux")]
+mod xconnect;
 
 #[cfg(not(target_os = "linux"))]
 use elsewhere::{mutter, randr, wayland};
