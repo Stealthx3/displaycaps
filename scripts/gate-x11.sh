@@ -20,7 +20,17 @@ fail=0
 only_x11=(-u WAYLAND_DISPLAY -u XDG_CURRENT_DESKTOP XDG_SESSION_TYPE=x11)
 facts() { # output file, then env's arguments and the command
   local out="$1"; shift
-  env "${only_x11[@]}" "$@" compositor-facts >"$out" 2>"$out.err"
+  env "${only_x11[@]}" env "$@" compositor-facts >"$out" 2>"$out.err"
+}
+# Inside a sandbox the other sources can differ, which isn't this gate's question.
+randr_only() { # file...
+  python3 - "$@" <<'P'
+import json, sys
+for p in sys.argv[1:]:
+    try: d = json.load(open(p)).get("randr")
+    except ValueError: d = "no facts: " + open(p + ".err").read()[:300]
+    json.dump(d, open(p, "w"), indent=1, sort_keys=True)
+P
 }
 reached() { grep -q '"vendor"' "$1"; }
 report() { # label, read|refused, file A, file B
@@ -51,7 +61,7 @@ no_cookie_in_output() {
 case "$part" in
 session)
   : "${DISPLAY:?run inside a session (scripts/desktop-session.sh)}"
-  echo "XAUTHORITY: ${XAUTHORITY:+set}${XAUTHORITY-not set}" | sed 's|set/.*|set|'
+  [ -n "${XAUTHORITY:-}" ] && echo "XAUTHORITY is set" || echo "XAUTHORITY is not set"
   both "the session as it is" read
   mkdir "$T/h"
   if [ -n "${XAUTHORITY:-}" ]; then cp "$XAUTHORITY" "$T/h/.Xauthority"; fi
@@ -83,6 +93,7 @@ flatpak)
   facts "$T/old" "$NEW/bin/displaycaps"
   facts "$T/new" flatpak run --command=displaycaps --nosocket=wayland --nosocket=fallback-x11 --socket=x11 \
     --env=XDG_SESSION_TYPE=x11 --unset-env=WAYLAND_DISPLAY --unset-env=XDG_CURRENT_DESKTOP io.github.stealthx3.DisplayCapsProbe
+  randr_only "$T/old" "$T/new"
   report "Flatpak with the X11 socket only, against the host" read "$T/old" "$T/new"
   ;;
 snap)
@@ -91,6 +102,7 @@ snap)
   mine="$XDG_RUNTIME_DIR/gate-x11.auth"; entry "$mine" ":$n"
   export DISPLAY=":$n" XAUTHORITY="$mine"
   facts "$T/old" "$NEW/bin/displaycaps"; facts "$T/new" displaycaps-probe
+  randr_only "$T/old" "$T/new"
   report "strict snap on X11, against the host" read "$T/old" "$T/new"
   no_cookie_in_output; rm -f "$mine"
   ;;
