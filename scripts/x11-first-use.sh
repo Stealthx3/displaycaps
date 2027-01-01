@@ -20,7 +20,8 @@ cc -std=gnu11 -Wall -Werror -O1 -Iinclude tests/x11/first-use.c -o "$T/first-use
 cc -std=gnu11 -Wall -Werror -shared -fPIC tests/x11/no-libxau.c -o "$T/no-libxau.so" || exit 2
 
 mkfifo "$T/display"
-Xvfb -displayfd 3 -screen 0 1280x720x24 -nolisten tcp 3>"$T/display" 2>/dev/null & x=$!
+# -noreset: without it the server starts over, and drops everyone, when the last client leaves.
+Xvfb -displayfd 3 -screen 0 1280x720x24 -nolisten tcp -noreset 3>"$T/display" 2>/dev/null & x=$!
 read -r n <"$T/display" || { echo "Xvfb did not start"; exit 2; }
 # No XAUTHORITY: with it set libXau returns it and touches no buffer.
 unset XAUTHORITY WAYLAND_DISPLAY
@@ -39,14 +40,16 @@ once "a watch stays out of libXau" env LD_PRELOAD="$T/no-libxau.so" "$T/first-us
 env LD_PRELOAD="$T/no-libxau.so" "$T/first-use" 1 1 2>/dev/null
 [ $? = 99 ] && echo "the stub catches a plain xcb_connect: ok" || { echo "the stub catches a plain xcb_connect: FAIL"; fail=1; }
 
-many() { # label, app thread
+many() { # label, app thread, threads
   local i; : >"$T/rc"
   for ((i = 0; i < runs; i++)); do
-    (GLIBC_TUNABLES=glibc.malloc.tcache_count=0 timeout 60 "$T/first-use" 8 "$2"; echo $? >>"$T/rc") 2>/dev/null
+    (GLIBC_TUNABLES=glibc.malloc.tcache_count=0 timeout 60 "$T/first-use" "$3" "$2"; echo $? >>"$T/rc") 2>/dev/null
   done
   echo "$1: $(sort -n "$T/rc" | uniq -c | awk '{printf "%s runs rc %s; ", $1, $2}')"
   [ "$(grep -cvx 0 "$T/rc")" = 0 ] && [ "$(wc -l <"$T/rc")" = "$runs" ] || fail=1
 }
-many "8 threads" 0 2>/dev/null
-many "8 threads and the app's own connect" 1 2>/dev/null
+for t in ${THREADS:-8}; do
+  many "$t threads" 0 "$t" 2>/dev/null
+  many "$t threads and the app's own connect" 1 "$t" 2>/dev/null
+done
 [ $fail = 0 ] && echo "x11-first-use: PASS" || { echo "x11-first-use: FAIL"; exit 1; }
