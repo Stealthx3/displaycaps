@@ -57,6 +57,8 @@ the schema version.
   are. The X11 fixes concern Linux only.
 - A remote X11 `DISPLAY` whose host doesn't answer is given up after 3 seconds for each of its addresses. Before, it
   held a thread, and a watch that was being stopped, for as long as the system waits: minutes.
+- A remote X11 `DISPLAY` that accepts the connection and then says nothing, as an SSH tunnel to a dead server does, is
+  given up after 5 seconds. Before, it held them without an end.
 - The Windows files hold no path of the machine that built them, and CI builds the Linux tarball too and searches both
   release files with `icesuite pii archive`.
 
