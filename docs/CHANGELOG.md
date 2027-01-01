@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [1.1.2] - 2027-01-01
 
-Two crash fixes for X11 sessions. The C ABI and the snapshot schema are unchanged.
+Three crash fixes for X11 sessions. The C ABI and the snapshot schema are unchanged.
 
 ### Fixed
 
