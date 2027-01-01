@@ -43,17 +43,20 @@ code-signed.
 | --- | --- |
 | Phases 1–10 met their gates (`docs/PLAN.md`, 49/49), each approved by the maintainer | done |
 | The locked crates match IceCaps' | done, 0 of 117 shared crates differ (IceCaps `b323f00`) |
-| CI on the pull request: Linux and Windows lints and tests, licences and advisories, both packages, the hardware test kit run without questions, and both packages searched for personal data | open |
+| CI on the pull request: Linux and Windows lints and tests, licences and advisories, both packages, the hardware test kit run without questions, and both packages searched for personal data | passed: run 53195676117 on `2da22ad` |
 | CI uses icesuite-devkit's first release with `pii archive` instead of a pinned commit | after 1.2.0: that release wasn't out before the build, so 1.2.0 keeps the pinned commit |
 | **The maintainer's hardware test on Windows** (`scripts/hardware-test/`, with the package of that CI run), and what it finds is fixed | open |
-| `scripts/gate.sh`: fmt, clippy `-D warnings`, tests, cargo-deny (also for fuzz), fuzz targets build, SPDX and provenance headers | open |
-| `scripts/gate-examples.sh`: C, C++, Python and C# give identical output on five fixtures; header current; soname; exports; valgrind | open |
-| `scripts/gate-sandbox.sh check`: Flatpak on GNOME, Plasma and Sway; strict snap on Ubuntu 24.04. The results go here: `packaging/README.md` is in the Linux package, so it can't change after the build | open |
-| `scripts/gate-x11.sh`, 1.2.0 against 1.1.2: the same facts and, apart from the schema version, the same whole snapshot over X11, Xwayland and Wayland on the four desktops; the right, a wrong and no cookie; over SSH; a server reached locally and over TCP; Flatpak and strict snap | open |
-| `scripts/x11-first-use.sh` and `scripts/x11-sigpipe.sh` with the packaged library | open |
-| `scripts/check-passive.sh`: a capture, a probe and a watch under strace in a GNOME, Plasma and Sway session change nothing on screen; the captures hold no serial | open |
-| The Windows 11 lab guest's desktop: `windows-facts`, `probe`, the watch and a capture searched for the guest's names | open |
-| PII scan of the tree and the redaction check of the fixtures | open |
+| `scripts/gate.sh`: fmt, clippy `-D warnings`, tests, cargo-deny (also for fuzz), fuzz targets build, SPDX and provenance headers | passed, 2027-01-01; also 10 minutes of fuzzing the `.Xauthority` parser: 81.5 million inputs, no crash |
+| `scripts/gate-examples.sh`: C, C++, Python and C# give identical output on five fixtures; header current; soname; exports; valgrind | passed, 2027-01-01; CI's package gives the same output |
+| `scripts/gate-sandbox.sh check`: Flatpak on GNOME, Plasma and Sway; strict snap on Ubuntu 24.04. The results go here: `packaging/README.md` is in the Linux package, so it can't change after the build | passed, 2027-01-01, 18 Flatpak runs; the strict snap reads on Sway and on X11 |
+| `scripts/gate-x11.sh`, 1.2.0 against 1.1.2: the same facts and, apart from the schema version, the same whole snapshot over X11, Xwayland and Wayland on the four desktops; the right, a wrong and no cookie; over SSH; a server reached locally and over TCP; Flatpak and strict snap | passed, 2027-01-01. Xwayland under Sway asks for no cookie, so the cookie cases prove nothing there |
+| `scripts/x11-first-use.sh` and `scripts/x11-sigpipe.sh` with the packaged library | passed, 2027-01-01, 3 × 1,000 processes and 300 for SIGPIPE |
+| `scripts/check-passive.sh`: a capture, a probe and a watch under strace in a GNOME, Plasma and Sway session change nothing on screen; the captures hold no serial | passed, 2027-01-01, on Plasma X11 too |
+| The Windows 11 lab guest's desktop: `windows-facts`, `probe`, the watch and a capture searched for the guest's names | passed, 2027-01-01: one virtual display; 18 files of the test's result hold none of the guest's names or ids. The watch ran, but the guest has no change to show it |
+| PII scan of the tree and the redaction check of the fixtures | passed, 2027-01-01; `scripts/scan-history.sh` names seven known cases: a driver version, a loopback address, a version string and four made-up EDIDs of the parity set |
+
+The lab gates ran on 2027-01-01 on commit `2da22adde25711af9d883852ad8cac42e5f613ab`, with the two packages of CI run
+53195676117. Those are the packages to release if the hardware test finds nothing.
 
 A first candidate, commit `8166977`, passed these gates on 2026-12-31 (without `gate-x11.sh`, which is newer). It isn't the one
 that ships: the X11 fixes of 1.1.2, zbus 6.12.0 and the limits for silent X11 displays came after it. They change nothing
