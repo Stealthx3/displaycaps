@@ -2,8 +2,8 @@
 <!-- Adapted from AudioCaps v1.0.0 (commit 24ef6cd) docs/RELEASE.md. -->
 # Release 1.1.2 (Linux)
 
-Status: **being prepared**, not tagged and not published. The lab gates passed on 2027-01-01; the tag
-and the release need the maintainer's go-ahead. Release notes: `docs/release-notes/v1.1.2.md`.
+Status: **released 2027-01-01** as [`v1.1.2`](https://github.com/Stealthx3/displaycaps/releases/tag/v1.1.2)
+(tag on `38de14c`), on the maintainer's go-ahead. Release notes: `docs/release-notes/v1.1.2.md`.
 
 1.1.1 plus three fixes for X11 sessions: DisplayCaps no longer enters libXau, where two first connects at once
 crashed the app, an X server that hangs up no longer ends the app with `SIGPIPE`, and one that
