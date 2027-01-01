@@ -51,3 +51,19 @@ jobs:
         run: time bash scripts/x11-first-use.sh
       - name: An X server that hangs up
         run: time bash scripts/x11-sigpipe.sh
+  # TEMPORARY, never merged: the cookie parser's first fuzz run.
+  fuzz-once:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q pkg-config libxcb1-dev libxcb-randr0-dev
+      - run: cd fuzz && (rustup show active-toolchain || rustup toolchain install) && cargo install --locked cargo-fuzz --version 0.13.2 --quiet
+      - run: |
+          export FUZZ_TARGETS=xauthority
+          bash scripts/fuzz.sh seed
+          bash scripts/fuzz.sh start 1800
+          sleep 1620; for i in $(seq 1 60); do grep -q number_of_executed fuzz/logs/xauthority.log && break; sleep 15; done
+          tail -n 15 fuzz/logs/xauthority.log
+          bash scripts/fuzz.sh summary
+          grep -q number_of_executed fuzz/logs/xauthority.log
+          for f in fuzz/artifacts/xauthority/*; do [ -f "$f" ] && od -An -tx1 "$f"; done; true
