@@ -1,6 +1,6 @@
 # DisplayCaps for Windows (WS4, release 1.2)
 
-Status: **part of 1.2.0.** What it was tested on, and what not, is under [Tested so far](#tested-so-far). The library and the command-line tool build and run on Windows, and
+Status: **part of DisplayCaps since 1.2.0.** What it was tested on before the 1.2.0 packages were built is under [Tested before the build](#tested-before-the-build); what came after is in the [release notes](https://github.com/Stealthx3/displaycaps/releases/tag/v1.2.0). The library and the command-line tool build and run on Windows, and
 `displaycaps windows-facts` reads the displays. Snapshots list one endpoint per active display, with the sink chain,
 host hardware, driver, link and compositor (DWM) layers, and an effective set and path report for each of Windows' presentation paths. Tasks are in [PLAN.md](PLAN.md) (Phase 10).
 
@@ -59,7 +59,7 @@ Limits:
 - **A monitor sharing a container with its HDMI audio or USB hub is unverified.** Each endpoint whose monitor
   device has a Plug and Play container carries it as the correlation key `pnp_container` (InputCaps uses the same
   form), so IceCaps can join devices that share it and tell two monitors of one model apart. Whether Windows puts
-  a monitor and its HDMI audio in one container isn't known until real hardware shows it. The computer's own null
+  a monitor and its HDMI audio in one container is a question for real hardware; it was open when 1.2.0 was built. The computer's own null
   container is never a key. Microsoft documents that the id is often derived from the serial number, so it is
   a sensitive value with the serial kind: the app's redaction policy decides whether the snapshot has it in the
   clear or as a hash, and `windows-facts` always prints the hash.
@@ -109,7 +109,7 @@ DisplayCaps can't see from outside an app which way it presents, and for OpenGL 
 
 ## Next steps
 
-1. A run on real displays: SDR, HDR10, two monitors, a laptop's built-in panel and a hybrid laptop;
+1. Runs on real displays (the [release notes](https://github.com/Stealthx3/displaycaps/releases/tag/v1.2.0) say what has been covered): SDR, HDR10, two monitors, a laptop's built-in panel and a hybrid laptop;
    plugging and unplugging a display and switching HDR during a watch (each should give one event);
    and whether a monitor, its HDMI audio and its USB hub share a `pnp_container`, and two monitors of one model don't.
 2. Telling a laptop's eDP panel apart when Windows says only "internal", if a passive source does so reliably.
@@ -121,7 +121,9 @@ while HDR is switched, a cable is unplugged or a second screen connected, and le
 out, `scripts/hardware-test/make-bundle.sh` makes one zip from CI's Windows package. CI runs
 it without questions on every pull request.
 
-## Tested so far
+## Tested before the build
+
+Up to the build of the 1.2.0 packages:
 
 - Unit tests of the facts and the join on every OS, with a made-up HDR TV and SDR monitor.
 - GitHub's Windows runner (MSVC): lints, tests, the package, and the CLI alone from Command Prompt and PowerShell.
@@ -131,4 +133,6 @@ it without questions on every pull request.
   Basic Display adapter: `windows-facts`, `probe`, the decode check, the watch, and a capture that was searched for the
   guest's own names and ids. The capture is a test fixture, so CI replays it on Linux. The guest couldn't show a mode
   change, a link, the presentation paths' sets, a real graphics driver or a decoder list.
-- **Not tested: a real monitor on Windows**, HDR in particular.
+
+A real monitor, HDR in particular, comes after the build, because that test uses the finished package. What it covered is in the
+[release notes of 1.2.0](https://github.com/Stealthx3/displaycaps/releases/tag/v1.2.0).

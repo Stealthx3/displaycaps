@@ -44,7 +44,7 @@ code-signed.
 | Phases 1–10 met their gates (`docs/PLAN.md`, 49/49), each approved by the maintainer | done |
 | The locked crates match IceCaps' | done, 0 of 117 shared crates differ (IceCaps `b323f00`) |
 | CI on the pull request: Linux and Windows lints and tests, licences and advisories, both packages, the hardware test kit run without questions, and both packages searched for personal data | open |
-| CI uses icesuite-devkit's first release with `pii archive` instead of a pinned commit | goes in if that release is out before the build, else after 1.2.0 |
+| CI uses icesuite-devkit's first release with `pii archive` instead of a pinned commit | after 1.2.0: that release wasn't out before the build, so 1.2.0 keeps the pinned commit |
 | **The maintainer's hardware test on Windows** (`scripts/hardware-test/`, with the package of that CI run), and what it finds is fixed | open |
 | `scripts/gate.sh`: fmt, clippy `-D warnings`, tests, cargo-deny (also for fuzz), fuzz targets build, SPDX and provenance headers | open |
 | `scripts/gate-examples.sh`: C, C++, Python and C# give identical output on five fixtures; header current; soname; exports; valgrind | open |
