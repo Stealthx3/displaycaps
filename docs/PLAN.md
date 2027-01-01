@@ -17,8 +17,8 @@ Open items (not phase tasks):
   - A server that goes silent after its greeting, and a silent server on this machine's own socket (`:0`).
 - Before 1.2 is released:
   - The hardware checklist in `docs/WINDOWS-GATE.md` is run and what it finds is fixed.
+- Before 1.3 is released:
   - CI uses icesuite-devkit's first release with `pii archive` instead of the pinned commit (`.github/workflows/ci.yml`, job `release-files`).
-  - The release notes say in one sentence that Linux captures made by 1.0 and 1.1 can hold a monitor's serial.
 
 ## Phase 1 — Scaffold and copied foundation (about 2 weeks)
 

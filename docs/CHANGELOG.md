@@ -6,8 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-First steps on Windows (WS4, [WINDOWS.md](WINDOWS.md)). No change to what Linux reports, apart from
-the schema version.
+## [1.2.0] - 2027-01-01
+
+DisplayCaps for Windows ([WINDOWS.md](WINDOWS.md)). No change to what Linux reports, apart from the schema version. The
+C ABI stays 1, and the snapshot schema moves to 1.2.0 (additive).
 
 ### Added
 
@@ -21,7 +23,7 @@ the schema version.
   states, are reported as measured; DisplayPort link rates stay unknown, and so does the link of a
   connector Windows names only "internal" or "other" (often a laptop's own panel). The driver layer
   names the adapter's driver service and version from SetupAPI, with the modes Windows offers (source `os`, exact
-  refresh rates) apart from the EDID's modes in the sink chain; Windows states no VRR range, so that stays the EDID's, KMS is `not_exposed`, and the compositor and decode layers aren't read there yet.
+  refresh rates) apart from the EDID's modes in the sink chain; Windows states no VRR range, so that stays the EDID's, and KMS is `not_exposed`.
 - Snapshot schema 1.2.0, additive. `DriverDetail` gains an optional `version` (filled on Windows) and `ModeSource` gains `os`. The new values appear only on Windows: `DistroFamily` `windows`,
   `SessionKind` `windows` and `Sandbox` `app_container`.
 - Windows: a watch re-probes on `WM_DISPLAYCHANGE`, on DXGI's factory going stale (an output
@@ -53,13 +55,12 @@ the schema version.
 
 ### Fixed
 
-- Everything in 1.1.1 and 1.1.2, on Windows too: Windows container ids are numbered per capture (`container1`), as serials
-  are. The X11 fixes concern Linux only.
-- A remote X11 `DISPLAY` whose host doesn't answer is given up after 3 seconds for each of its addresses. Before, it
-  held a thread, and a watch that was being stopped, for as long as the system waits: minutes.
-- A remote X11 `DISPLAY` that accepts the connection and then says nothing, as an SSH tunnel to a dead server does, is
-  given up after 5 seconds. Before, it held them without an end.
-- The Windows files hold no path of the machine that built them, and CI builds the Linux tarball too and searches both
+- Everything in 1.1.1 and 1.1.2. On Windows too, captures number ids instead of hashing them: container ids become
+  `container1`, as serials do. The X11 fixes concern Linux only.
+- Linux: a remote X11 `DISPLAY` whose host doesn't answer is given up after 3 seconds for each of its addresses, and one that
+  accepts the connection and then says nothing, as an SSH tunnel to a dead server does, after 5 seconds. Before, they held a
+  thread, and a watch that was being stopped, for minutes or without an end.
+- The Windows files hold no path of the machine that built them. CI builds the Linux tarball too and searches both
   release files with `icesuite pii archive`.
 
 ## [1.1.2] - 2027-01-01

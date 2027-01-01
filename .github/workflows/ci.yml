@@ -208,3 +208,11 @@ jobs:
       # anything it can't read. .pii-redaction.json's `allow` list applies.
       - name: Search the release files
         run: node target/devkit/bin/icesuite.mjs pii archive target/release-files/*.zip target/release-files/*.tar.gz
+      # The zip a person gets for the test on real hardware, made as it is for them.
+      - name: The hardware test bundle
+        run: |
+          mkdir -p target/bundle
+          bash scripts/hardware-test/make-bundle.sh target/release-files/*-windows-x86_64.zip "$COMMIT" "$GITHUB_RUN_ID" target/bundle
+          node target/devkit/bin/icesuite.mjs pii archive target/bundle/*.zip
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}

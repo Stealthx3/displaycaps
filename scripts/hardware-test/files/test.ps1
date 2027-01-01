@@ -8,6 +8,7 @@ $exe = Join-Path $PSScriptRoot 'displaycaps.exe'
 $work = Join-Path $here 'results'
 $send = Join-Path $here 'SEND THIS.zip'
 $steps = @()
+$answers = @()
 
 function Say($text) { Write-Host ''; foreach ($l in $text) { Write-Host "  $l" } }
 function Ask($question) {
@@ -19,6 +20,15 @@ function Ask($question) {
   }
 }
 function Ready($text) { Say $text; if (-not $Auto) { [void](Read-Host '  Press Enter when that is done') } }
+
+# What Windows itself says or the person sees, to compare with what the test reads. Enter skips one.
+function Note($label, $questions) {
+  if ($Auto) { return }
+  foreach ($q in $questions) {
+    Write-Host ''; $a = Read-Host "  $q"
+    if ($a.Trim()) { $script:answers += "$label | $q | $($a.Trim())" }
+  }
+}
 
 # One capture. Its own masking runs first; it leaves out what it can't mask.
 function Snapshot($label) {
@@ -92,6 +102,15 @@ $steps += "Windows $([Environment]::OSVersion.Version)"
 Say '--- STEP 1: your screens as they are now ---'
 Snapshot '1-now'
 Containers '1-devices'
+Say 'Now a few short questions, so we can compare. Press Enter to skip one.'
+Note '1-now' 'Did any screen flicker or go black while the test was looking (not before)? Y or N'
+Say 'Open Settings > System > Display > Advanced display. Pick each screen at the top of that page.'
+Note '1-now' @(
+  'Screen 1: what does it say for the resolution and refresh rate ("Active signal mode")?',
+  'Screen 1: what does it say for bit depth, colour format and colour space?',
+  'Screen 1: how is it connected (HDMI, DisplayPort, USB-C, built in; through a receiver or dock)?',
+  'Screen 2, if you have one: the same three things in one line',
+  'Is HDR switched on for one of them? Which one?')
 
 Say '--- STEP 2: HDR ---'
 if (Ask 'Can one of your screens or TVs show HDR?') {
@@ -99,6 +118,7 @@ if (Ask 'Can one of your screens or TVs show HDR?') {
   Say 'Now switch "Use HDR": on if it is off, off if it is on. The screen may go black for a moment.'
   Listen '2-hdr-switch' 40
   Snapshot '2-hdr-switched'
+  Note '2-hdr' 'Is "Use HDR" on or off at this moment?'
   Ready 'You can switch "Use HDR" back to how you like it.'
 }
 
@@ -122,7 +142,9 @@ if (Ask 'Is this a laptop?') {
   Snapshot '5-laptop-screen'
 }
 
+Note 'end' 'Anything odd you noticed? (please no names or addresses)'
 $steps | Out-File (Join-Path $work 'steps.txt') -Encoding utf8
+$answers | Out-File (Join-Path $work 'answers.txt') -Encoding utf8
 Compress-Archive -Path (Join-Path $work '*') -DestinationPath $send -Force
 if (Test-Path $send) {
   Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue

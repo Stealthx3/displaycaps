@@ -2,25 +2,36 @@ Screen test for DisplayCaps
 ===========================
 
 What it finds out: whether DisplayCaps reads your monitor, TV and graphics card correctly on
-Windows. Nothing is installed, and the test changes nothing on your PC. Step 1 takes about two
-minutes, everything about ten.
+Windows. Nothing is installed, and the test changes nothing on your PC. Step 1 takes about five
+minutes, everything about 20.
+
+Did you already send a file from an earlier copy of this test? Then the short run is enough, about
+five minutes. It checks that this copy, the one that will be released, does the same:
+  1. Delete the old test folder, extract this zip, and double-click "Run test".
+  2. Do step 1. You can press Enter to skip its questions, except the first one (did a screen
+     flicker?).
+  3. Answer N to steps 2, 3, 4 and 5.
+  4. Send back the new "SEND THIS.zip".
+Otherwise please do the whole test, as follows.
 
 You need: a Windows 10 or 11 PC. An HDR screen, a second screen or a laptop help, but aren't needed.
 
-1. Copy this whole folder to the Windows PC, for example to the desktop.
+1. Extract the whole zip on the Windows PC, for example to the desktop. Don't run it from inside
+   the zip.
 2. Double-click "Run test".
    If Windows shows a blue warning, that's because the program has no paid signature:
    click "More info", then "Run anyway".
 3. Follow the black window. It asks before each step, and you can answer N to skip one:
-     Step 1  your screens as they are now (everyone; it runs by itself)
+     Step 1  your screens as they are now, and a few questions about what Windows says (everyone)
      Step 2  switch HDR on or off while the test listens
      Step 3  unplug a monitor and plug it back in while the test listens
      Step 4  connect a second screen
      Step 5  a laptop's own screen
 4. Send back the one file it makes in this folder: "SEND THIS.zip".
 
-What's in the file: the models of your monitors and graphics cards, their settings, which video
-formats the graphics card can play, your Windows version, and which kinds of device belong to a screen.
+What's in the file: your answers, the models of your monitors and graphics cards, their settings,
+which video formats the graphics card can play, your Windows version, and which kinds of device
+belong to a screen.
 What isn't in it: your name, your PC's name, serial numbers, or the numbers Windows gives your
 devices. They are removed before anything is saved.
 
@@ -28,6 +39,6 @@ Will the screen flicker? Not from the test itself. It goes black for a moment wh
 (step 2) or unplug the cable (step 3); that's normal. On a laptop with two graphics cards the
 second one may wake up, so a fan can start.
 
-If you see "The test program is damaged or was changed", copy the folder again.
+If you see "The test program is damaged or was changed", extract the zip again.
 
 You can run it again at any time. It replaces the file, so send the first one before you do.

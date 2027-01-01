@@ -2,6 +2,7 @@
 * text=auto eol=lf
 # Opened and run on Windows by people who get the folder.
 scripts/hardware-test/** text eol=crlf
+scripts/hardware-test/*.sh text eol=lf
 
 *.pdf   binary
 *.png   binary

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from AudioCaps main (commit c4b72e7) .github/workflows/release.yml.
+# Publishes a GitHub release when a version tag is pushed. Nothing is built here: scripts/release-packages.sh
+# takes the two packages the hardware test ran on and stops if the tagged commit has other files. Tags are the
+# maintainer's to push; docs/release-notes/<tag>.md and <tag>.build must exist. See docs/RELEASE.md.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  actions: read
+  contents: write
+  pull-requests: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: The tested packages
+        run: bash scripts/release-packages.sh "$TAG" HEAD target/release-files
+      - name: Publish
+        run: gh release create "$TAG" target/release-files/* --verify-tag --title "DisplayCaps ${TAG#v}" --notes-file "docs/release-notes/$TAG.md"
