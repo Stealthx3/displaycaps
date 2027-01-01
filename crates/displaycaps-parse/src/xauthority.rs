@@ -92,7 +92,7 @@ mod tests {
         f
     }
 
-    fn local<'a>(f: &'a [u8]) -> Option<&'a [u8]> {
+    fn local(f: &[u8]) -> Option<&[u8]> {
         mit_cookie(f, FAMILY_LOCAL, b"box", b"7")
     }
 
