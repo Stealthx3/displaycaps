@@ -131,8 +131,7 @@ fn adopt(c: *mut xcb_connection_t) -> Result<xcb::Connection, ConnError> {
                 _ => ConnError::Connection,
             });
         }
-        let conn =
-            xcb::Connection::from_raw_conn_and_extensions(c, &[xcb::Extension::RandR], &[]);
+        let conn = xcb::Connection::from_raw_conn_and_extensions(c, &[xcb::Extension::RandR], &[]);
         conn.has_error().map(|()| conn)
     }
 }
@@ -334,7 +333,16 @@ mod tests {
         assert_eq!(parse("host:10.0"), tcp("host", 10, 0));
         assert_eq!(parse("tcp/host:1.2"), tcp("host", 1, 2));
         assert_eq!(parse("[2001:db8::1]:1"), tcp("[2001:db8::1]", 1, 0));
-        for odd in ["", "host", ":", ":x", ":1.", ":1.x", "host:-1", ":99999999999"] {
+        for odd in [
+            "",
+            "host",
+            ":",
+            ":x",
+            ":1.",
+            ":1.x",
+            "host:-1",
+            ":99999999999",
+        ] {
             assert_eq!(parse(odd), Target::Local(None), "{odd}");
         }
     }
@@ -346,7 +354,10 @@ mod tests {
         assert_eq!(of("::1"), (FAMILY_LOCAL, host_name()));
         assert_eq!(of("::ffff:127.0.0.1"), (FAMILY_LOCAL, host_name()));
         assert_eq!(of("127.0.0.2"), (FAMILY_INTERNET, vec![127, 0, 0, 2]));
-        assert_eq!(of("::ffff:192.0.2.9"), (FAMILY_INTERNET, vec![192, 0, 2, 9]));
+        assert_eq!(
+            of("::ffff:192.0.2.9"),
+            (FAMILY_INTERNET, vec![192, 0, 2, 9])
+        );
         let (family, address) = of("2001:db8::1");
         assert_eq!((family, address.len()), (FAMILY_INTERNET6, 16));
     }
@@ -569,7 +580,10 @@ mod tests {
         assert!(sends(&got, c1), "XAUTHORITY goes before HOME");
         for (what, env) in [
             ("neither", vec![]),
-            ("empty XAUTHORITY", vec![("HOME", &*home), ("XAUTHORITY", Path::new(""))]),
+            (
+                "empty XAUTHORITY",
+                vec![("HOME", &*home), ("XAUTHORITY", Path::new(""))],
+            ),
             ("no such file", vec![("XAUTHORITY", Path::new("/nowhere"))]),
             ("a directory", vec![("XAUTHORITY", &*home)]),
         ] {

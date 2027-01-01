@@ -63,8 +63,7 @@ pub fn mit_cookie<'a>(
 ) -> Option<&'a [u8]> {
     let mut rest = file;
     while let Some(e) = entry(&mut rest) {
-        let address_fits =
-            e.family == FAMILY_WILD || (e.family == family && e.address == address);
+        let address_fits = e.family == FAMILY_WILD || (e.family == family && e.address == address);
         let number_fits = e.number.is_empty() || e.number == number;
         if address_fits && number_fits && e.name == MIT_MAGIC_COOKIE {
             return (!e.data.is_empty()).then_some(e.data);
@@ -110,10 +109,7 @@ mod tests {
             (FAMILY_LOCAL, [b"box", b"7", M, b"later"]),
         ]);
         assert_eq!(local(&f), Some(&b"\0\xff\0"[..]));
-        assert_eq!(
-            mit_cookie(&f, FAMILY_INTERNET, &[192, 0, 2, 1], b"7"),
-            None
-        );
+        assert_eq!(mit_cookie(&f, FAMILY_INTERNET, &[192, 0, 2, 1], b"7"), None);
         let wild = file(&[(FAMILY_WILD, [b"x", b"", M, b"w"])]);
         assert_eq!(local(&wild), Some(&b"w"[..]));
         let no_number = file(&[(FAMILY_LOCAL, [b"box", b"", M, b"n"])]);

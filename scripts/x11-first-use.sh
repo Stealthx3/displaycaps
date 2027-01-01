@@ -10,7 +10,8 @@
 #     wants a cookie is still reached;
 #   - by chance, as it happened: RUNS processes of 8 threads in their first probe, without and with
 #     the app's thread, with glibc's per-thread cache off, which makes the damage show more often.
-#     On CI's machines 13 of 1000 died before the fix, so 1000 runs miss it about twice in a million.
+#     Of 1000 processes on CI's machines 11 and 13 died before the fix, 6 next to the app's thread
+#     and 3 with one thread and the app's.
 #   scripts/x11-first-use.sh [LIBDIR]     # holds libdisplaycaps.so; default target/debug
 # Needs cc, Xvfb and libxcb's headers. In the lab: scripts/lab.sh run 'bash scripts/x11-first-use.sh'
 set -uo pipefail
