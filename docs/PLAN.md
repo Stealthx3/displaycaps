@@ -17,6 +17,7 @@ Open items (not phase tasks):
   - CI uses icesuite-devkit's first release with `pii archive` instead of the pinned commit (`.github/workflows/ci.yml`, job `release-files`).
 - At the start of 1.3:
   - Bring the 30 shared crates in `Cargo.lock` that differ from IceCaps' (`icesuite locks`) to IceCaps' versions, with a full test run in the lab.
+  - In the same change: zbus and zbus_macros 6.12.0, zbus_utils 6.3.0, for RUSTSEC-2026-0752 (a D-Bus service can deadlock). DisplayCaps offers no service, so no released version is affected, but `cargo deny` fails until then.
 
 ## Phase 1 — Scaffold and copied foundation (about 2 weeks)
 
