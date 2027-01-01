@@ -66,6 +66,8 @@ the schema version.
   without RandR no longer makes a thread of DisplayCaps panic. Both are reported as unknown, with the reason.
 - A remote X11 `DISPLAY` whose host doesn't answer is given up after 3 seconds for each of its addresses. Before, it
   held a thread, and a watch that was being stopped, for as long as the system waits: minutes.
+- A remote X11 `DISPLAY` that accepts the connection and then says nothing, as an SSH tunnel to a dead server does, is
+  given up after 5 seconds. Before, it held them without an end.
 - Captures number serials, Windows container ids and MAC addresses (`redacted-serial-1`, `container1`) instead of hashing
   them, on Linux too: a hash is the same in every capture, so it linked two captures of one monitor. Live snapshots keep
   the hash.
