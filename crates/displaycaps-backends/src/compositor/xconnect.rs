@@ -23,10 +23,11 @@
 
 use std::ffi::{CString, OsString, c_char, c_int};
 use std::io::Read as _;
-use std::net::{IpAddr, TcpStream};
+use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs as _};
 use std::os::fd::IntoRawFd;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use displaycaps_parse::xauthority::{
     FAMILY_INTERNET, FAMILY_INTERNET6, FAMILY_LOCAL, MIT_MAGIC_COOKIE, mit_cookie,
@@ -37,6 +38,10 @@ use xcb::ffi::xcb_connection_t;
 /// The most that is read of an authorization file. An entry has about 60 bytes, so this is room for
 /// thousands; entries past it are not seen.
 const FILE_LIMIT: u64 = 1 << 20;
+
+/// How long one address of a remote display may take to answer. The system would wait for minutes,
+/// and a watch can't stop meanwhile.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// `xcb_auth_info_t`.
 #[repr(C)]
@@ -205,10 +210,18 @@ fn open_tcp(t: &Tcp) -> Option<TcpStream> {
         .strip_prefix('[')
         .and_then(|h| h.strip_suffix(']'))
         .unwrap_or(&t.host);
-    let stream = TcpStream::connect((host, port)).ok()?;
+    let stream = first_answer((host, port).to_socket_addrs().ok()?, CONNECT_TIMEOUT)?;
     let _ = stream.set_nodelay(true);
     let _ = nix::sys::socket::setsockopt(&stream, nix::sys::socket::sockopt::KeepAlive, &true);
     Some(stream)
+}
+
+/// The connection to the first of `addresses` that answers within `limit`.
+fn first_answer(
+    mut addresses: impl Iterator<Item = SocketAddr>,
+    limit: Duration,
+) -> Option<TcpStream> {
+    addresses.find_map(|a| TcpStream::connect_timeout(&a, limit).ok())
 }
 
 /// The family and address an entry for the server at `ip` has. The loopback addresses are this
@@ -315,7 +328,7 @@ mod tests {
     use std::os::unix::net::UnixListener;
     use std::process::Command;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::time::Duration;
+    use std::time::Instant;
 
     use displaycaps_parse::xauthority::FAMILY_WILD;
 
@@ -364,6 +377,41 @@ mod tests {
         );
         let (family, address) = of("2001:db8::1");
         assert_eq!((family, address.len()), (FAMILY_INTERNET6, 16));
+    }
+
+    /// An address that never answers is given up, and the next one is tried.
+    #[test]
+    fn silent_address() {
+        use nix::sys::socket::{self, AddressFamily, Backlog, SockFlag, SockType, SockaddrIn};
+        use std::os::fd::AsRawFd;
+        // A full queue: the system drops further connection requests without an answer.
+        let silent = socket::socket(
+            AddressFamily::Inet,
+            SockType::Stream,
+            SockFlag::SOCK_CLOEXEC,
+            None,
+        )
+        .unwrap();
+        socket::bind(silent.as_raw_fd(), &SockaddrIn::new(127, 0, 0, 1, 0)).unwrap();
+        socket::listen(&silent, Backlog::new(0).unwrap()).unwrap();
+        let name: SockaddrIn = socket::getsockname(silent.as_raw_fd()).unwrap();
+        let silent_at = SocketAddr::from(([127, 0, 0, 1], name.port()));
+        let limit = Duration::from_millis(200);
+        let mut queue = vec![];
+        while let Ok(s) = TcpStream::connect_timeout(&silent_at, limit) {
+            queue.push(s);
+            assert!(queue.len() < 50, "the queue never fills");
+        }
+
+        let start = Instant::now();
+        assert!(first_answer([silent_at].into_iter(), limit).is_none());
+        let took = start.elapsed();
+        assert!(took >= limit && took < limit * 20, "{took:?}");
+
+        let good = TcpListener::bind("127.0.0.1:0").unwrap();
+        let good_at = good.local_addr().unwrap();
+        let s = first_answer([silent_at, good_at].into_iter(), limit).unwrap();
+        assert_eq!(s.peer_addr().unwrap(), good_at);
     }
 
     #[test]
