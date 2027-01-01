@@ -65,6 +65,15 @@ try; r=$?
 grep -qaiE "secretcookie|$hex" "$T/out" && { echo "the cookie is in the output: FAIL"; fail=1; } || echo "the cookie is not in the output: ok"
 rm "$HOME/.Xauthority"
 
+# A server without RandR: DisplayCaps says so, and neither panics nor ends the app.
+mkfifo "$T/plain"
+Xvfb -displayfd 3 -screen 0 1280x720x24 -nolisten tcp -noreset -extension RANDR 3>"$T/plain" 2>/dev/null & x="$x $!"
+read -r plain <"$T/plain" || { echo "Xvfb without RandR did not start"; exit 2; }
+DISPLAY=":$plain" "$T/first-use" 1 0 print >"$T/out" 2>&1; r=$?
+[ $r = 3 ] && ! grep -q panicked "$T/out" && echo "a server without RandR: ok" || { echo "a server without RandR: FAIL (rc $r) $(grep -m 1 panicked "$T/out")"; fail=1; }
+DISPLAY=":$plain" "$T/first-use" 1 0 watch >"$T/out" 2>&1; r=$?
+[ $r = 0 ] && ! grep -q panicked "$T/out" && echo "a watch of it: ok" || { echo "a watch of it: FAIL (rc $r) $(grep -m 1 panicked "$T/out")"; fail=1; }
+
 many() { # label, app thread, threads
   local i; : >"$T/rc"
   for ((i = 0; i < runs; i++)); do # the app's delay sweeps 0 to 5 ms: a probe connects somewhere in there
