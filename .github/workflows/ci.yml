@@ -51,14 +51,3 @@ jobs:
         run: time bash scripts/x11-first-use.sh
       - name: An X server that hangs up
         run: time bash scripts/x11-sigpipe.sh
-      # TEMPORARY, never merged: tries the lab's gate-x11.sh before its slot.
-      - name: gate-x11.sh
-        run: |
-          sudo apt-get install -y -q xauth
-          curl -sSfL https://github.com/Stealthx3/displaycaps/releases/download/v1.1.1/displaycaps-1.1.1-linux-x86_64.tar.gz | tar xz -C "$RUNNER_TEMP"
-          cargo build -q --locked -p displaycaps-cli
-          mkdir -p "$RUNNER_TEMP/new/bin"; cp target/debug/displaycaps "$RUNNER_TEMP/new/bin/"
-          old="$RUNNER_TEMP/displaycaps-1.1.1-linux-x86_64"
-          bash scripts/gate-x11.sh server "$old" "$RUNNER_TEMP/new" || a=1
-          xvfb-run -a bash scripts/gate-x11.sh session "$old" "$RUNNER_TEMP/new" || b=1
-          exit $((${a:-0} + ${b:-0}))

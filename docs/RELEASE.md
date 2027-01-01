@@ -36,10 +36,12 @@ Vulkan loader are opened at run time, only for the decode opt-in.
 | --- | --- |
 | Phases 1–9 met their gates (`docs/PLAN.md`, 41/41), each approved by the maintainer | done |
 | `scripts/gate.sh`: fmt, clippy `-D warnings`, tests, cargo-deny (also for fuzz), fuzz targets build, SPDX and provenance headers | open |
-| `scripts/fuzz.sh` with the new target `xauthority` | open |
+| `scripts/fuzz.sh`: the new target `xauthority` for 30 minutes | open |
 | `scripts/gate-examples.sh`: C, C++, Python and C# give identical output on five fixtures; header current; soname; exports; valgrind | open |
 | `scripts/gate-sandbox.sh check`: Flatpak on GNOME, Plasma and Sway; strict snap on Ubuntu 24.04 | open |
-| `scripts/check-passive.sh` and `scripts/compositor-gate.sh x11`: on Plasma with X11 and the other desktops | open |
+| `scripts/gate-x11.sh`: the packaged program reads the same over X11 as 1.1.1's: the sessions of Plasma on X11, GNOME, Plasma and Sway (Xwayland), a server that wants a cookie (local, TCP, IPv4, IPv6), Flatpak with the X11 socket only, strict snap | open; the server part passed in CI ([run 53178688361](https://github.com/Stealthx3/displaycaps/actions/runs/53178688361)) |
+| `scripts/check-passive.sh` on the four desktops; `compositor-gate.sh`, `compositor-passive.sh` and `compositor-watch-check.sh` on Plasma with X11 | open |
+| `scripts/x11-first-use.sh` and `scripts/x11-sigpipe.sh` with the packaged library | open |
 | `scripts/package-release.sh`: the tarball builds; the C example built against the shipped files matches the in-tree build | open |
 | CI (`.github/workflows/ci.yml`): fmt, clippy, tests, fuzz targets compile, header check | passed |
 | CI, `scripts/x11-first-use.sh`: DisplayCaps stays out of libXau; 3000 processes with first X11 connects at once | passed: none died ([run 53170129873](https://github.com/Stealthx3/displaycaps/actions/runs/53170129873)); with 1.1.1's library 20 of 3000 died ([run 53169338471](https://github.com/Stealthx3/displaycaps/actions/runs/53169338471)) |
