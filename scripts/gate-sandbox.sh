@@ -84,7 +84,7 @@ record() { # $1 label, then the command producing a snapshot on stdout
 
 cmd_setup() {
   if [ "${SNAP:-0}" = 1 ]; then
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq snapd python3 >/dev/null
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq snapd python3 xvfb xauth >/dev/null
     sudo systemctl enable --now snapd.socket snapd.apparmor >/dev/null 2>&1 || true
     sudo snap wait system seed.loaded
     snap list core24 >/dev/null 2>&1 || sudo snap install core24 >/dev/null
