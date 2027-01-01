@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 /* An X server that hangs up must not end the app with SIGPIPE, nor change how the app gets its own.
- *   sigpipe server SOCKET  the server: closes each connection at once (from IceCaps' x11.c)
+ *   sigpipe server SOCKET MS  the server: closes each connection after MS (from IceCaps' x11.c)
  *   sigpipe probe|watch    an app that leaves SIGPIPE alone: it dies of one
  *   sigpipe handler        an app with a handler: none of ours may reach it, all of its own must
  *   sigpipe blocked        an app that blocks it everywhere: one waiting for it must still wait
@@ -29,14 +29,18 @@ static void update(void *user, const dc_snapshot *snapshot, const char *diff) {
   (void)user, (void)snapshot, (void)diff;
 }
 
-static int server(const char *path) {
+static int server(const char *path, int ms) {
   struct sockaddr_un a = {.sun_family = AF_UNIX};
   int s = socket(AF_UNIX, SOCK_STREAM, 0);
   strncpy(a.sun_path, path, sizeof a.sun_path - 1);
   if (bind(s, (struct sockaddr *)&a, sizeof a) || listen(s, 64)) return 3;
   puts("ready");
   fflush(stdout);
-  for (;;) close(accept(s, NULL, NULL));
+  for (;;) {
+    int c = accept(s, NULL, NULL);
+    if (ms) usleep((useconds_t)ms * 1000);
+    close(c);
+  }
 }
 
 static void expect(int want, const char *what) {
@@ -54,7 +58,7 @@ static void same(int ok, const char *what) {
 
 int main(int argc, char **argv) {
   const char *mode = argc > 1 ? argv[1] : "";
-  if (!strcmp(mode, "server") && argc == 3) return server(argv[2]);
+  if (!strcmp(mode, "server") && argc == 4) return server(argv[2], atoi(argv[3]));
 
   struct sigaction mine = {.sa_handler = note}, after;
   sigset_t before, now, one;

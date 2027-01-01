@@ -18,6 +18,8 @@
 pub mod facts;
 mod mutter;
 mod randr;
+#[cfg(target_os = "linux")]
+mod sigpipe;
 mod wayland;
 #[cfg(target_os = "linux")]
 mod xconnect;

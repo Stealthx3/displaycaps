@@ -10,7 +10,7 @@ use displaycaps_model::UnknownReason;
 use xcb::{Xid, randr, x};
 
 use super::facts::{RandrFacts, RandrMode, RandrOutput, Read, to_hex};
-use super::xconnect;
+use super::{sigpipe, xconnect};
 
 /// Output settings the compositor layer reports (read when its fields are in scope).
 const SETTINGS: &[&str] = &["max bpc", "Colorspace", "Broadcast RGB"];
@@ -20,6 +20,8 @@ const SETTINGS: &[&str] = &["max bpc", "Colorspace", "Broadcast RGB"];
 /// properties only with `settings`. libxcb's replies have no deadline: a hung X server holds the
 /// reader thread (never the probe, whose backend deadline still applies).
 pub(crate) fn read(display: &str, outputs: bool, settings: bool) -> Read<RandrFacts> {
+    // Until the connection is closed again, which `read_inner` does on every path.
+    let _sigpipe = sigpipe::Blocked::new();
     match read_inner(display, outputs, settings) {
         Ok(f) => Read::Ok(f),
         Err((r, d)) => Read::err(r, d),
@@ -193,6 +195,8 @@ pub(crate) fn watch(
     poll_every: std::time::Duration,
 ) {
     use std::sync::atomic::Ordering;
+    // First, so that it outlives the connection on every return.
+    let _sigpipe = sigpipe::Blocked::new();
     let Ok((conn, screen)) = xconnect::connect(display) else {
         return;
     };
