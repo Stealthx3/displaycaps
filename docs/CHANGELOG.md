@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- A crash at start in X11 sessions where `XAUTHORITY` isn't set. Two threads that opened their first X11
+  connection at the same time, both in DisplayCaps or one of them in the app, could damage the app's
+  memory inside libXau. DisplayCaps now finds the `.Xauthority` entry itself and never calls libXau. An
+  X server that accepts only `XDM-AUTHORIZATION-1` (some XDMCP logins) can no longer be read: the X11
+  facts are unknown there.
+
 ## [1.1.1] - 2026-12-31
 
 Privacy fixes for `displaycaps capture` on Linux. The library's C ABI and the snapshot schema are

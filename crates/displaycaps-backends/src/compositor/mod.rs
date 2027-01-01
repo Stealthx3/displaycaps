@@ -19,6 +19,8 @@ pub mod facts;
 mod mutter;
 mod randr;
 mod wayland;
+#[cfg(target_os = "linux")]
+mod xconnect;
 
 use std::collections::BTreeMap;
 use std::sync::mpsc;

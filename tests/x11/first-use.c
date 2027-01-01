@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-/* first-use THREADS APP [watch]: the first X11 connects of a process, all at once.
+/* first-use THREADS APP [watch|print]: the first X11 connects of a process, all at once.
  *
  * THREADS threads each probe with a context of their own, or with `watch` keep a watch open for a
- * moment. With APP 1 one more thread, the application's own, opens an X11 connection at the same
- * time. libXau keeps the path of .Xauthority in a static buffer without a lock, so two threads in it
+ * moment; `print` prints the snapshots. With APP 1 one more thread, the application's own, opens an X11 connection at the same
+ * time, APP_DELAY_US microseconds after the start: a probe connects a little after it begins. libXau keeps the path of .Xauthority in a static buffer without a lock, so two threads in it
  * damage the heap; see scripts/x11-first-use.sh. Exit 3: the probe never reached the X server, so
  * the run proves nothing. */
 #include <pthread.h>
@@ -16,7 +16,7 @@
 #include "displaycaps.h"
 
 static pthread_barrier_t start;
-static int watching;
+static int watching, printing;
 static int missed;
 
 static void update(void *user, const dc_snapshot *snapshot, const char *diff) {
@@ -36,6 +36,7 @@ static void *probe(void *x) {
     /* Xvfb's only output is called "screen"; without the X server there is no such endpoint. */
     char *json = s ? dc_snapshot_json(s) : NULL;
     if (!json || !strstr(json, "compositor-screen")) __atomic_store_n(&missed, 1, __ATOMIC_SEQ_CST);
+    if (json && printing) puts(json);
     dc_string_free(json);
     dc_snapshot_free(s);
   }
@@ -44,7 +45,9 @@ static void *probe(void *x) {
 }
 
 static void *app(void *x) {
+  const char *after = getenv("APP_DELAY_US");
   pthread_barrier_wait(&start);
+  if (after) usleep((useconds_t)atoi(after));
   xcb_disconnect(xcb_connect(NULL, NULL));
   return x;
 }
@@ -53,6 +56,7 @@ int main(int argc, char **argv) {
   if (argc < 3) return 2;
   int n = atoi(argv[1]), with_app = atoi(argv[2]);
   watching = argc > 3 && strcmp(argv[3], "watch") == 0;
+  printing = argc > 3 && strcmp(argv[3], "print") == 0;
   pthread_t t[65];
   if (n < 1 || n > 64) return 2;
   pthread_barrier_init(&start, NULL, (unsigned)(n + with_app));

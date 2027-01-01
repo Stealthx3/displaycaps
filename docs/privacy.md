@@ -35,6 +35,12 @@ same key. As facts:
   serials until one matches.
 - Two reports that show the same hash show the same device.
 
+### The X11 cookie
+
+In an X11 session DisplayCaps reads the `.Xauthority` file to connect, as every X11 program does. The
+cookie in it goes to the X server only. It is in no snapshot, report, capture, error or log, and the
+memory that held the file is overwritten once the connection is made.
+
 ### The sink key
 
 `sink_key` is `<PNP id>-<product hex>-<serial hash>`, or `<PNP id>-<product hex>` when the EDID has
