@@ -41,7 +41,7 @@ Vulkan loader are opened at run time, only for the decode opt-in.
 | `scripts/fuzz.sh`: the new target `xauthority` for 10 minutes | passed: 47 million executions, no crash; 63 million in 10 minutes in CI |
 | `scripts/gate-examples.sh`: C, C++, Python and C# give identical output on five fixtures; header current; soname; exports; valgrind | passed |
 | `scripts/gate-sandbox.sh check`: Flatpak on GNOME, Plasma and Sway; strict snap on Ubuntu 24.04 | passed |
-| `scripts/gate-x11.sh`, 1.1.2 against 1.1.1: the same facts and the same whole snapshot over X11, Xwayland and Wayland with Mutter's D-Bus (Plasma on X11, GNOME, Plasma, Sway); the right, a wrong and no cookie in those sessions; 300 processes of 8 threads each; a display over SSH; a server reached locally, over TCP, IPv4 and IPv6; Flatpak with the X11 socket only; strict snap | passed: everything the same, none died. Sway's Xwayland asks for no cookie, so a wrong one is accepted there. The strict snap passed in the second run: in the first the gate had put the cookie file where snapd doesn't let a snap read it |
+| `scripts/gate-x11.sh`, 1.1.2 against 1.1.1: the same facts and the same whole snapshot over X11, Xwayland and Wayland with Mutter's D-Bus (Plasma on X11, GNOME, Plasma, Sway); the right, a wrong and no cookie in those sessions; 300 processes of 8 threads each; a display over SSH; a server reached locally, over TCP, IPv4 and IPv6; Flatpak with the X11 socket only; strict snap | passed: everything the same, none died. Sway's Xwayland asks for no cookie, so the cookie cases prove nothing there; the other three desktops cover them. The strict snap passed in the second run: in the first the gate had put the cookie file where snapd doesn't let a snap read it |
 | `scripts/check-passive.sh` on the four desktops; `compositor-gate.sh`, `compositor-passive.sh` and `compositor-watch-check.sh` on the same four | passed |
 | `scripts/x11-first-use.sh` and `scripts/x11-sigpipe.sh` with the packaged library | passed |
 | `scripts/package-release.sh`: the tarball builds; the C example built against the shipped files matches the in-tree build | passed |
@@ -53,7 +53,8 @@ Vulkan loader are opened at run time, only for the decode opt-in.
 ## Steps to cut the release
 
 1. Merge the release-prep branch into `release/1.1.x` (the coordinating session reviews and merges).
-2. The coordinating session tags `v1.1.2` on that `release/1.1.x` commit and pushes the tag.
+2. The tag `v1.1.2` goes on `38de14ca4219b68d6f0f0a04360adb214f312a75`, the merge of pull request 60, and not on a
+   later commit: its tree is that of `75eb35f`, which the gates tested and the tarball was built from.
 3. A GitHub release with the notes in `docs/release-notes/v1.1.2.md` (the full list is the
    `[1.1.2]` section of `docs/CHANGELOG.md`), with the tarball and its
    `.sha256` attached: the file the gates ran on, not a new build.
