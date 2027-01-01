@@ -219,13 +219,18 @@ flatpak)
   ;;
 snap)
   serve -nolisten tcp
-  # snapd hands the file on to the snap only from a place it can read.
-  mine="$XDG_RUNTIME_DIR/gate-x11.auth"; entry "$mine" ":$n"
+  # snapd copies the file to where a snap may read it only if it's in /tmp (migrateXauthority).
+  mine="$(mktemp /tmp/gate-x11.XXXXXX)"; entry "$mine" ":$n"
   export DISPLAY=":$n" XAUTHORITY="$mine"
+  # The control: a file that snapd leaves alone and its X11 profile doesn't allow.
+  kept="$XDG_RUNTIME_DIR/gate-x11.auth"; entry "$kept" ":$n"
+  facts "$T/old-kept" XAUTHORITY="$kept" "$NEW/bin/displaycaps"; facts "$T/new-kept" XAUTHORITY="$kept" displaycaps-probe
+  if reached "$T/old-kept" && ! reached "$T/new-kept"; then echo "ok   control: a cookie file the snap may not read is refused, the host reads it"
+  else echo "FAIL control: a cookie file the snap may not read"; fail=1; fi
   facts "$T/old" "$NEW/bin/displaycaps"; facts "$T/new" displaycaps-probe
   randr_only "$T/old" "$T/new"
   report "strict snap on X11, against the host" read "$T/old" "$T/new"
-  no_cookie_in_output; rm -f "$mine"
+  no_cookie_in_output; rm -f "$mine" "$kept"
   ;;
 *) sed -n '4,22p' "$0"; exit 2 ;;
 esac
