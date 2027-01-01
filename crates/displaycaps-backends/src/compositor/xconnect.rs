@@ -315,6 +315,8 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
 
+    use displaycaps_parse::xauthority::FAMILY_WILD;
+
     #[test]
     fn display_names() {
         let tcp = |host: &str, number, screen| {
