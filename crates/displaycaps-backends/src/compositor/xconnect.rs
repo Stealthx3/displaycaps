@@ -59,8 +59,7 @@ unsafe extern "C" {
     fn xcb_disconnect(c: *mut xcb_connection_t);
 }
 
-/// Connects to `display` (e.g. `:0`) and returns the connection, with RandR's extension data, and
-/// the screen the name asks for.
+/// Connects to `display` (e.g. `:0`) and returns the connection and the screen the name asks for.
 pub(super) fn connect(display: &str) -> Result<(xcb::Connection, i32), ConnError> {
     match parse(display) {
         Target::Tcp(t) => {
@@ -131,7 +130,10 @@ fn adopt(c: *mut xcb_connection_t) -> Result<xcb::Connection, ConnError> {
                 _ => ConnError::Connection,
             });
         }
-        let conn = xcb::Connection::from_raw_conn_and_extensions(c, &[xcb::Extension::RandR], &[]);
+        // Without extensions: the crate's lookup of one panics when the server lacks it, and reads
+        // through a null pointer when the server is gone by then. libxcb checks for RandR itself
+        // at the first request, which then fails with an error.
+        let conn = xcb::Connection::from_raw_conn(c);
         conn.has_error().map(|()| conn)
     }
 }

@@ -5,8 +5,9 @@
 Status: **being prepared**, not tagged and not published. The lab gates and the tarball are still to do; the tag
 and the release need the maintainer's go-ahead. Release notes: `docs/release-notes/v1.1.2.md`.
 
-1.1.1 plus two fixes for X11 sessions: DisplayCaps no longer enters libXau, where two first connects at once
-crashed the app, and an X server that hangs up no longer ends the app with `SIGPIPE`.
+1.1.1 plus three fixes for X11 sessions: DisplayCaps no longer enters libXau, where two first connects at once
+crashed the app, an X server that hangs up no longer ends the app with `SIGPIPE`, and one that
+leaves right after the setup no longer crashes it.
 
 Previous release: 1.1.1, published 2027-01-01 as
 [`v1.1.1`](https://github.com/Stealthx3/displaycaps/releases/tag/v1.1.1) (tag on `b51667c`;

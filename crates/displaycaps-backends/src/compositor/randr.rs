@@ -233,3 +233,118 @@ pub(crate) fn watch(
         std::thread::sleep(poll_every);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use std::io::{Read as _, Write as _};
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::path::Path;
+    use std::sync::atomic::AtomicBool;
+    use std::time::Duration;
+
+    /// What the server does once a client has set up its connection.
+    #[derive(Clone, Copy, Debug)]
+    enum Then {
+        /// Hangs up at once.
+        Leave,
+        /// Hangs up when asked for RandR.
+        LeaveWhenAsked,
+        /// Has no RandR.
+        Without,
+        /// Answers the question for RandR with an error.
+        Fail,
+        /// Has RandR, and hangs up at the first request for it.
+        LeaveLater,
+    }
+
+    fn serve(mut s: UnixStream, then: Then) -> std::io::Result<()> {
+        let mut head = [0; 12];
+        s.read_exact(&mut head)?;
+        let len = |at: usize| usize::from(u16::from_ne_bytes([head[at], head[at + 1]]));
+        let mut auth = vec![0; len(6).next_multiple_of(4) + len(8).next_multiple_of(4)];
+        s.read_exact(&mut auth)?;
+        // Accepted, X11, and the length of what follows in units of 4 bytes.
+        let mut setup = vec![1, 0];
+        for v in [11_u16, 0, 19] {
+            setup.extend(v.to_ne_bytes());
+        }
+        // Release, resource ids, motion buffer; vendor length and largest request; one screen, no formats.
+        for v in [1_u32, 0x20_0000, 0x1f_ffff, 0] {
+            setup.extend(v.to_ne_bytes());
+        }
+        for v in [4_u16, 0xffff] {
+            setup.extend(v.to_ne_bytes());
+        }
+        setup.extend([1, 0, 0, 0, 32, 32, 8, 255, 0, 0, 0, 0]);
+        setup.extend(b"test");
+        // The screen: its root window, and no depths.
+        setup.extend(0x100_u32.to_ne_bytes());
+        setup.extend([0; 36]);
+        s.write_all(&setup)?;
+        if matches!(then, Then::Leave) {
+            return Ok(());
+        }
+        // QueryExtension with the name "RANDR".
+        let mut ask = [0; 16];
+        s.read_exact(&mut ask)?;
+        assert_eq!((ask[0], &ask[8..13]), (98, &b"RANDR"[..]));
+        let mut answer = [0; 32];
+        answer[2..4].copy_from_slice(&1_u16.to_ne_bytes());
+        match then {
+            Then::Leave | Then::LeaveWhenAsked => return Ok(()),
+            Then::Without => answer[0] = 1,
+            Then::Fail => answer[1] = 17,
+            Then::LeaveLater => {
+                answer[0] = 1;
+                answer[8..12].copy_from_slice(&[1, 140, 89, 147]);
+            }
+        }
+        s.write_all(&answer)?;
+        if matches!(then, Then::LeaveLater) {
+            s.read_exact(&mut [0; 4])?;
+            return Ok(());
+        }
+        // The client is the one to close.
+        s.read_to_end(&mut Vec::new()).map(|_| ())
+    }
+
+    /// Without RandR, or when the server goes away at any point after the setup, a read gives a
+    /// reason and a watch ends. The xcb crate's own lookup of the extension panics in the one case
+    /// and reads through a null pointer in the other, so it isn't used.
+    #[test]
+    fn servers_without_randr_or_gone() {
+        let number = 40000 + std::process::id() % 10000;
+        let dir = Path::new("/tmp/.X11-unix");
+        std::fs::create_dir_all(dir).unwrap();
+        let socket = dir.join(format!("X{number}"));
+        let display = format!(":{number}");
+        for then in [
+            Then::Leave,
+            Then::LeaveWhenAsked,
+            Then::Without,
+            Then::Fail,
+            Then::LeaveLater,
+        ] {
+            let _ = std::fs::remove_file(&socket);
+            let server = UnixListener::bind(&socket).unwrap();
+            std::thread::scope(|s| {
+                s.spawn(|| {
+                    for _ in 0..2 {
+                        // A client that is gone first isn't an error of the server.
+                        let _ = serve(server.accept().unwrap().0, then);
+                    }
+                });
+                match read(&display, true, true) {
+                    Read::Ok(_) => panic!("{then:?}: read"),
+                    Read::Err { detail, .. } => assert!(!detail.is_empty(), "{then:?}"),
+                }
+                let (tx, _rx) = std::sync::mpsc::channel();
+                let stop = AtomicBool::new(false);
+                watch(&display, &tx, &stop, Duration::from_millis(1));
+            });
+        }
+        std::fs::remove_file(&socket).unwrap();
+    }
+}

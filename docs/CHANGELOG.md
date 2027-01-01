@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [1.1.2] - 2027-01-01
 
-Two crash fixes for X11 sessions. The C ABI and the snapshot schema are unchanged.
+Three crash fixes for X11 sessions. The C ABI and the snapshot schema are unchanged.
 
 ### Fixed
 
@@ -17,6 +17,8 @@ Two crash fixes for X11 sessions. The C ABI and the snapshot schema are unchange
   facts are unknown there.
 - An X server that hangs up while DisplayCaps connects no longer ends the app with `SIGPIPE`. The app's own
   handler, signal mask and signals stay as they are.
+- An X server that goes away right after it accepted the connection no longer crashes the app, and one
+  without RandR no longer makes a thread of DisplayCaps panic. Both are reported as unknown, with the reason.
 
 ## [1.1.1] - 2026-12-31
 
