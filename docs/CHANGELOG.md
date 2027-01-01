@@ -48,10 +48,19 @@ the schema version.
 
 ### Changed
 
-- zbus 6.12.0 (was 6.11.1), with zbus_macros 6.12.0 and zbus_utils 6.3.0. It fixes RUSTSEC-2026-0752, which
-  affects only programs that offer a D-Bus service; DisplayCaps offers none.
 - The locked versions of 30 crates match IceCaps' lock file, so the library is tested with the versions the bundle
   links.
+
+### Fixed
+
+- Everything in 1.1.1 and 1.1.2, on Windows too: Windows container ids are numbered per capture (`container1`), as serials
+  are. The X11 fixes concern Linux only.
+- The Windows files hold no path of the machine that built them, and CI builds the Linux tarball too and searches both
+  release files with `icesuite pii archive`.
+
+## [1.1.2] - 2027-01-01
+
+Three crash fixes for X11 sessions. The C ABI and the snapshot schema are unchanged.
 
 ### Fixed
 
@@ -64,17 +73,29 @@ the schema version.
   handler, signal mask and signals stay as they are.
 - An X server that goes away right after it accepted the connection no longer crashes the app, and one
   without RandR no longer makes a thread of DisplayCaps panic. Both are reported as unknown, with the reason.
-- Captures number serials, Windows container ids and MAC addresses (`redacted-serial-1`, `container1`) instead of hashing
-  them, on Linux too: a hash is the same in every capture, so it linked two captures of one monitor. Live snapshots keep
-  the hash.
-- Linux: a capture no longer holds a monitor's serial in the saved output of Mutter, `xrandr --verbose` (inside the EDID's
-  hex), `wayland-info` or `wlr-randr`. Captures made by 1.0 and 1.1 can.
-- A capture masks a network address after a word that ends in hex digits (`Pad_…`), and searches every file once more
-  before it is written: one that still holds something is left out, with the reason in the manifest.
-- Masking leaves ordinary numbers alone: a monitor's serial made of digits can equal a clock or a time stamp. A serial
-  given as a JSON number is masked too.
-- The Windows files hold no path of the machine that built them, and CI builds the Linux tarball too and searches both
-  release files with `icesuite pii archive`.
+
+### Changed
+
+- zbus 6.12.0 (was 6.11.1) for the D-Bus reads, with zbus_macros 6.12.0 and zbus_utils 6.3.0. It fixes
+  RUSTSEC-2026-0752, which affects only programs that offer a D-Bus service; DisplayCaps offers none.
+
+## [1.1.1] - 2026-12-31
+
+Privacy fixes for `displaycaps capture` on Linux. The library's C ABI and the snapshot schema are
+unchanged.
+
+### Fixed
+
+- A capture no longer holds a monitor's serial in the saved output of Mutter, `xrandr --verbose`
+  (inside the EDID's hex), `wayland-info` or `wlr-randr`. Captures made by 1.0 and 1.1.0 can.
+- Captures number serials and MAC addresses (`redacted-serial-1`) instead of hashing them. A hash is
+  the same in every capture, so it linked two captures of one monitor. Live snapshots keep the hash, and
+  replaying a capture passes its numbers on.
+- A network address after a word that ends in hex digits (`Pad_…`) is masked.
+- Every file is searched once more before it is written. One that still holds something is left out,
+  with the reason in the manifest.
+- Masking leaves ordinary numbers alone: a monitor's serial made of digits can equal a clock or a time
+  stamp. A serial given as a JSON number is masked too.
 
 ## [1.1.0] - 2026-12-30
 
