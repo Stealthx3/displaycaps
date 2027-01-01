@@ -15,6 +15,7 @@ Open items (not phase tasks):
 - Before 1.2 is released:
   - The hardware checklist in `docs/WINDOWS-GATE.md` is run and what it finds is fixed.
   - CI uses icesuite-devkit's first release with `pii archive` instead of the pinned commit (`.github/workflows/ci.yml`, job `release-files`).
+  - A remote X11 `DISPLAY` whose host doesn't answer holds the reader thread for as long as the system waits, and a watch can't be stopped meanwhile (libxcb does the same): a connect timeout for each address. `inet6/host:0` may connect over IPv4, as with libxcb.
   - The release notes say in one sentence that Linux captures made by 1.0 and 1.1 can hold a monitor's serial.
 
 ## Phase 1 — Scaffold and copied foundation (about 2 weeks)
